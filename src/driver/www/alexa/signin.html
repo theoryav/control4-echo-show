@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alexa Sign-in</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 22px 26px; background: #f6f7f9; color: #1d2330; font: 400 14px/1.45 "Segoe UI", Roboto, Arial, sans-serif; }
+  h1 { margin: 0 0 4px; font-size: 20px; font-weight: 600; }
+  .sub { color: #5b6475; margin-bottom: 18px; max-width: 46em; }
+  .step { background: #fff; border: 1px solid #dde1e8; border-radius: 8px; padding: 16px 18px; margin-bottom: 14px; max-width: 46em; }
+  .step h2 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+  .num { display: inline-block; width: 22px; height: 22px; margin-right: 8px; border-radius: 11px; background: #1f6fd1; color: #fff; text-align: center; font-size: 13px; line-height: 22px; }
+  button { font: inherit; padding: 8px 16px; border: 0; border-radius: 6px; background: #1f6fd1; color: #fff; cursor: pointer; }
+  button.secondary { background: #e7ebf2; color: #1d2330; }
+  button:disabled { opacity: .5; cursor: default; }
+  textarea, input.link { width: 100%; margin: 8px 0; padding: 8px; border: 1px solid #c8ced9; border-radius: 6px; font: 12px/1.4 Consolas, Menlo, monospace; color: #1d2330; background: #fbfcfd; }
+  textarea { height: 78px; resize: vertical; }
+  .hint { color: #5b6475; font-size: 13px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  #status { max-width: 46em; padding: 10px 14px; border-radius: 6px; background: #eef2f8; }
+  #status.ok { background: #e3f4e5; color: #1f6b2c; }
+  #status.bad { background: #fbe9e9; color: #9b2121; }
+  code { background: #eef0f4; padding: 1px 4px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>Alexa sign-in</h1>
+<div class="sub">Signs this Echo Show driver in to Amazon so it can set the Echo's volume. You sign in to Amazon yourself; your password never goes into Control4.</div>
+
+<div class="step">
+  <h2><span class="num">1</span>Sign in to Amazon</h2>
+  <div class="row">
+    <button id="open" type="button">Open Amazon sign-in</button>
+    <button id="copy" type="button" class="secondary" disabled>Copy link</button>
+  </div>
+  <input id="link" class="link" readonly placeholder="The sign-in link appears here">
+  <div class="hint">If no browser window opens, copy the link into any browser, on this computer or your phone. Sign in to the Amazon account the Echo Show is registered to.</div>
+</div>
+
+<div class="step">
+  <h2><span class="num">2</span>Paste the address of the page you land on</h2>
+  <div class="hint">After signing in, Amazon shows a mostly blank page (often "Looking for something?"). That is expected. Copy the full address from the browser's address bar; it starts with <code>https://www.amazon.com/ap/maplanding?</code></div>
+  <textarea id="address" placeholder="https://www.amazon.com/ap/maplanding?..."></textarea>
+  <button id="finish" type="button" disabled>Finish sign-in</button>
+</div>
+
+<div id="status">Status: waiting for the driver...</div>
+
+<script>
+(function () {
+  'use strict';
+  var q = new URLSearchParams(window.location.search);
+  var api = { host: q.get('apihost'), id: q.get('driverid'), token: q.get('apitoken') };
+  var pending = null;
+  var B64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+  function $(id) { return document.getElementById(id); }
+  function setStatus(text, kind) {
+    var el = $('status');
+    el.textContent = 'Status: ' + text;
+    el.className = kind || '';
+  }
+  function base() { return 'https://' + api.host + '/api/v1/items/' + api.id; }
+
+  function send(command, params) {
+    if (!api.token) { setStatus('Open this tab from the Echo Show driver in Composer.', 'bad'); return Promise.reject(); }
+    return window.fetch(base() + '/commands', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + api.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ command: command, tParams: params || {}, async: true })
+    }).then(function (r) {
+      if (r.status === 401) setStatus('Composer session expired - close and reopen this tab.', 'bad');
+      return r;
+    });
+  }
+
+  // ---- random values and SHA-256 (WebCrypto, with a plain-JS fallback) ----
+  function randomBytes(n) {
+    var a = new Uint8Array(n);
+    (window.crypto || window.msCrypto).getRandomValues(a);
+    return a;
+  }
+  function hex(bytes) {
+    var s = '';
+    for (var i = 0; i < bytes.length; i++) s += ('0' + bytes[i].toString(16)).slice(-2);
+    return s;
+  }
+  function ascii(str) {
+    var a = new Uint8Array(str.length);
+    for (var i = 0; i < str.length; i++) a[i] = str.charCodeAt(i) & 255;
+    return a;
+  }
+  function sha256js(bytes) {
+    var K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+    var H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    var l = bytes.length, n = ((l + 9 + 63) >> 6) << 6, m = new Uint8Array(n), i, j;
+    m.set(bytes); m[l] = 0x80;
+    var bits = l * 8;
+    m[n - 4] = (bits >>> 24) & 255; m[n - 3] = (bits >>> 16) & 255; m[n - 2] = (bits >>> 8) & 255; m[n - 1] = bits & 255;
+    var w = new Array(64);
+    function r(x, k) { return (x >>> k) | (x << (32 - k)); }
+    for (i = 0; i < n; i += 64) {
+      for (j = 0; j < 16; j++) w[j] = (m[i + j * 4] << 24) | (m[i + j * 4 + 1] << 16) | (m[i + j * 4 + 2] << 8) | m[i + j * 4 + 3];
+      for (j = 16; j < 64; j++) {
+        var s0 = r(w[j - 15], 7) ^ r(w[j - 15], 18) ^ (w[j - 15] >>> 3);
+        var s1 = r(w[j - 2], 17) ^ r(w[j - 2], 19) ^ (w[j - 2] >>> 10);
+        w[j] = (w[j - 16] + s0 + w[j - 7] + s1) | 0;
+      }
+      var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (j = 0; j < 64; j++) {
+        var t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[j] + w[j]) | 0;
+        var t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
+      H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+    }
+    var out = new Uint8Array(32);
+    for (i = 0; i < 8; i++) { out[i * 4] = (H[i] >>> 24) & 255; out[i * 4 + 1] = (H[i] >>> 16) & 255; out[i * 4 + 2] = (H[i] >>> 8) & 255; out[i * 4 + 3] = H[i] & 255; }
+    return out;
+  }
+  function sha256(str) {
+    var data = ascii(str);
+    if (window.crypto && window.crypto.subtle && window.isSecureContext) {
+      return window.crypto.subtle.digest('SHA-256', data).then(function (b) { return new Uint8Array(b); })
+        .catch(function () { return sha256js(data); });
+    }
+    return Promise.resolve(sha256js(data));
+  }
+  function base64url(bytes) {
+    var s = '';
+    for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function makeLink() {
+    // client id: hex of a random 32-character hex string, plus hex of "#A2IVLV5VM2W81" (the Alexa app device type)
+    var deviceId = hex(ascii(hex(randomBytes(16)))) + '23413249564c5635564d32573831';
+    var rb = randomBytes(43), verifier = '';
+    for (var i = 0; i < rb.length; i++) verifier += B64URL.charAt(rb[i] & 63);
+    return sha256(verifier).then(function (digest) {
+      var b = 'amazon.com';
+      var link = 'https://www.' + b + '/ap/signin?openid.return_to=https%3A%2F%2Fwww.' + b + '%2Fap%2Fmaplanding'
+        + '&openid.assoc_handle=amzn_dp_project_dee_ios'
+        + '&openid.identity=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select'
+        + '&pageId=amzn_dp_project_dee_ios&accountStatusPolicy=P1'
+        + '&openid.claimed_id=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select'
+        + '&openid.mode=checkid_setup'
+        + '&openid.ns.oa2=http%3A%2F%2Fwww.' + b + '%2Fap%2Fext%2Foauth%2F2'
+        + '&openid.oa2.client_id=device%3A' + deviceId
+        + '&openid.ns.pape=http%3A%2F%2Fspecs.openid.net%2Fextensions%2Fpape%2F1.0'
+        + '&openid.oa2.response_type=code'
+        + '&openid.ns=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0'
+        + '&openid.pape.max_auth_age=0&openid.oa2.scope=device_auth_access'
+        + '&openid.oa2.code_challenge_method=S256&openid.oa2.code_challenge=' + base64url(digest)
+        + '&language=en_US';
+      return { link: link, deviceId: deviceId, verifier: verifier };
+    });
+  }
+
+  $('open').onclick = function () {
+    makeLink().then(function (p) {
+      pending = p;
+      try { sessionStorage.setItem('echoAlexaSignIn', JSON.stringify({ deviceId: p.deviceId, verifier: p.verifier })); } catch (e) {}
+      $('link').value = p.link;
+      $('copy').disabled = false;
+      $('finish').disabled = false;
+      window.open(p.link, '_blank');
+      setStatus('Sign in to Amazon in the browser, then paste the final page address in step 2.');
+    });
+  };
+  $('copy').onclick = function () {
+    $('link').select();
+    try { document.execCommand('copy'); setStatus('Link copied. Open it in a browser and sign in.'); } catch (e) {}
+  };
+  $('finish').onclick = function () {
+    var address = $('address').value.trim();
+    if (!/[?&]openid\.oa2\.authorization_code=/.test(address)) {
+      setStatus('That address has no sign-in code. Copy the full address of the page Amazon shows after you sign in.', 'bad');
+      return;
+    }
+    if (!pending) {
+      try { pending = JSON.parse(sessionStorage.getItem('echoAlexaSignIn') || 'null'); } catch (e) {}
+    }
+    if (!pending) { setStatus('Click "Open Amazon sign-in" first, and sign in with that link.', 'bad'); return; }
+    $('finish').disabled = true;
+    setStatus('Sending to the driver...');
+    send('ALEXA_SIGNIN_COMPLETE', { ADDRESS: address, VERIFIER: pending.verifier, DEVICE_ID: pending.deviceId })
+      .then(function (r) {
+        $('finish').disabled = false;
+        if (r && r.ok) {
+          $('address').value = '';
+          setStatus('Sent. Registering with Amazon...');
+          watchStatus();
+        }
+      }).catch(function () { $('finish').disabled = false; });
+  };
+
+  // ---- status from the driver: C4:SendDataToUI('ALEXA_SIGNIN', { STATUS, SIGNED_IN }) ----
+  function onData(data) {
+    try {
+      var d = typeof data === 'string' ? JSON.parse(data) : data;
+      var cmd = d && d.devicecommand;
+      if (!cmd || cmd.command !== 'ALEXA_SIGNIN') return;
+      var p = {};
+      [].concat(cmd.params && (cmd.params.param || cmd.params) || []).forEach(function (x) {
+        if (!x || !x.name) return;
+        p[x.name] = (x.value && typeof x.value === 'object') ? x.value.static : x.value;
+      });
+      if (p.STATUS) {
+        var bad = /fail|refused|rejected|no sign-in|not signed|expired/i.test(p.STATUS);
+        setStatus(p.STATUS, p.STATUS === 'Connected' ? 'ok' : (bad ? 'bad' : ''));
+      }
+    } catch (e) { /* ignore malformed updates */ }
+  }
+  var subscribed = false;
+  function subscribe() {
+    if (subscribed || !api.token) return;
+    subscribed = true;
+    var s = document.createElement('script');
+    s.src = 'https://' + api.host + '/socket.io/socket.io.js?JWT=' + encodeURIComponent(api.token);
+    s.onload = function () {
+      var io = window.io.connect('https://' + api.host, { forceNew: true, query: 'JWT=' + api.token, transports: ['polling', 'websocket'] });
+      io.once('connect', function () {
+        var qs = new URLSearchParams({ messagefilterq: JSON.stringify({ 'data.devicecommand.command': 'ALEXA_SIGNIN' }), SubscriptionClient: io.io.engine.id });
+        window.fetch(base() + '/datatoui?' + qs, { headers: { Authorization: 'Bearer ' + api.token } })
+          .then(function (r) { return r.json(); })
+          .then(function (t) {
+            io.on(t.subscriptionId, function (msg) { [].concat(msg).forEach(function (m) { if (m && m.data) onData(m.data); }); });
+            io.emit('startSubscription', t.subscriptionId);
+            send('ALEXA_STATUS_REQUEST', {});
+          }).catch(function () {});
+      });
+    };
+    s.onerror = function () { setStatus('Live status unavailable here - check Alexa Status in the Properties tab.'); };
+    document.head.appendChild(s);
+  }
+  function watchStatus() {
+    subscribe();
+    setTimeout(function () {
+      if (/Registering|Sending/.test($('status').textContent)) setStatus('Still waiting - check Alexa Status in the Properties tab.');
+    }, 20000);
+  }
+
+  if (!api.token) setStatus('Open this tab from the Echo Show driver in Composer (Advanced Properties).', 'bad');
+  else { subscribe(); setStatus('Ready. Start with step 1.'); }
+  window.EchoSignIn = { makeLink: makeLink, sha256js: sha256js, base64url: base64url, onData: onData };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,984 @@
+<devicedata>
+	<manufacturer>THEORY</manufacturer>
+	<name>Echo Show (Fire TV)</name>
+	<model>Echo Show 15 / 21 with Fire TV</model>
+	<creator>Steven Stogrin</creator>
+	<created>12/10/2026 19:00</created>
+	<modified>12/30/2026 18:00</modified>
+	<version>2026123001</version>
+	<control>lua_gen</control>
+	<controlmethod>ip</controlmethod>
+	<driver>DriverWorks</driver>
+	<small image_source="c4z">icons/device_sm.png</small>
+	<large image_source="c4z">icons/device_lg.png</large>
+	<minimum_os_version>3.0.0</minimum_os_version>
+	<composer_categories>
+		<category>Audio/Video</category>
+	</composer_categories>
+	<config>
+		<script file="driver.lua" jit="0"/>
+		<documentation file="www/documentation.html"/>
+		<properties>
+			<property>
+				<name>Header Connection</name>
+				<type>LABEL</type>
+				<default>Connection</default>
+			</property>
+			<property>
+				<name>Device IP</name>
+				<type>STRING</type>
+				<default></default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Status</name>
+				<type>STRING</type>
+				<default>Not configured</default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Paired</name>
+				<type>STRING</type>
+				<default>No</default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Pairing Name</name>
+				<type>STRING</type>
+				<default>Control4</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Pairing PIN</name>
+				<type>STRING</type>
+				<default></default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Header Power</name>
+				<type>LABEL</type>
+				<default>Power (always-on display)</default>
+			</property>
+			<property>
+				<name>On Power On</name>
+				<type>LIST</type>
+				<items>
+					<item>Open Fire TV</item>
+					<item>Do Nothing</item>
+				</items>
+				<default>Open Fire TV</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>On Power Off</name>
+				<type>LIST</type>
+				<items>
+					<item>Sleep (Alexa home screen)</item>
+					<item>Fire TV Home</item>
+					<item>Do Nothing</item>
+				</items>
+				<default>Sleep (Alexa home screen)</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Header Controls</name>
+				<type>LABEL</type>
+				<default>Controls</default>
+			</property>
+			<property>
+				<name>Volume Control</name>
+				<type>LIST</type>
+				<items>
+					<item>Off</item>
+					<item>Alexa Cloud</item>
+					<item>Fire TV Key</item>
+				</items>
+				<default>Off</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>MENU Button</name>
+				<type>LIST</type>
+				<items>
+					<item>Home</item>
+					<item>Back</item>
+					<item>Menu</item>
+					<item>Guide</item>
+					<item>Backspace</item>
+					<item>Play/Pause</item>
+					<item>Fire TV Settings</item>
+					<item>Open Fire TV</item>
+					<item>Sleep</item>
+					<item>Do Nothing</item>
+				</items>
+				<default>Menu</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>GUIDE Button</name>
+				<type>LIST</type>
+				<items>
+					<item>Home</item>
+					<item>Back</item>
+					<item>Menu</item>
+					<item>Guide</item>
+					<item>Backspace</item>
+					<item>Play/Pause</item>
+					<item>Fire TV Settings</item>
+					<item>Open Fire TV</item>
+					<item>Sleep</item>
+					<item>Do Nothing</item>
+				</items>
+				<default>Home</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>INFO Button</name>
+				<type>LIST</type>
+				<items>
+					<item>Home</item>
+					<item>Back</item>
+					<item>Menu</item>
+					<item>Guide</item>
+					<item>Backspace</item>
+					<item>Play/Pause</item>
+					<item>Fire TV Settings</item>
+					<item>Open Fire TV</item>
+					<item>Sleep</item>
+					<item>Do Nothing</item>
+				</items>
+				<default>Menu</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Red Button</name>
+				<type>LIST</type>
+				<items>
+					<item>Home</item>
+					<item>Back</item>
+					<item>Menu</item>
+					<item>Guide</item>
+					<item>Backspace</item>
+					<item>Play/Pause</item>
+					<item>Fire TV Settings</item>
+					<item>Open Fire TV</item>
+					<item>Sleep</item>
+					<item>Do Nothing</item>
+				</items>
+				<default>Do Nothing</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Green Button</name>
+				<type>LIST</type>
+				<items>
+					<item>Home</item>
+					<item>Back</item>
+					<item>Menu</item>
+					<item>Guide</item>
+					<item>Backspace</item>
+					<item>Play/Pause</item>
+					<item>Fire TV Settings</item>
+					<item>Open Fire TV</item>
+					<item>Sleep</item>
+					<item>Do Nothing</item>
+				</items>
+				<default>Do Nothing</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Yellow Button</name>
+				<type>LIST</type>
+				<items>
+					<item>Home</item>
+					<item>Back</item>
+					<item>Menu</item>
+					<item>Guide</item>
+					<item>Backspace</item>
+					<item>Play/Pause</item>
+					<item>Fire TV Settings</item>
+					<item>Open Fire TV</item>
+					<item>Sleep</item>
+					<item>Do Nothing</item>
+				</items>
+				<default>Do Nothing</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Blue Button</name>
+				<type>LIST</type>
+				<items>
+					<item>Home</item>
+					<item>Back</item>
+					<item>Menu</item>
+					<item>Guide</item>
+					<item>Backspace</item>
+					<item>Play/Pause</item>
+					<item>Fire TV Settings</item>
+					<item>Open Fire TV</item>
+					<item>Sleep</item>
+					<item>Do Nothing</item>
+				</items>
+				<default>Do Nothing</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>STAR Button</name>
+				<type>LIST</type>
+				<items>
+					<item>Home</item>
+					<item>Back</item>
+					<item>Menu</item>
+					<item>Guide</item>
+					<item>Backspace</item>
+					<item>Play/Pause</item>
+					<item>Fire TV Settings</item>
+					<item>Open Fire TV</item>
+					<item>Sleep</item>
+					<item>Do Nothing</item>
+				</items>
+				<default>Backspace</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>POUND Button</name>
+				<type>LIST</type>
+				<items>
+					<item>Home</item>
+					<item>Back</item>
+					<item>Menu</item>
+					<item>Guide</item>
+					<item>Backspace</item>
+					<item>Play/Pause</item>
+					<item>Fire TV Settings</item>
+					<item>Open Fire TV</item>
+					<item>Sleep</item>
+					<item>Do Nothing</item>
+				</items>
+				<default>Do Nothing</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Number Buttons</name>
+				<type>LIST</type>
+				<items>
+					<item>Type Digits</item>
+					<item>Do Nothing</item>
+				</items>
+				<default>Type Digits</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Remote Tile Selects Echo Show</name>
+				<type>LIST</type>
+				<items>
+					<item>On</item>
+					<item>Off</item>
+				</items>
+				<default>On</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Reselect Room Source</name>
+				<type>LIST</type>
+				<items>
+					<item>Off</item>
+					<item>On</item>
+				</items>
+				<default>Off</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Header Alexa</name>
+				<type>LABEL</type>
+				<default>Alexa Cloud Volume (used when Volume Control = Alexa Cloud)</default>
+			</property>
+			<property>
+				<name>Alexa Region</name>
+				<type>LIST</type>
+				<items>
+					<item>amazon.ca</item>
+					<item>amazon.com</item>
+					<item>amazon.co.uk</item>
+					<item>amazon.com.au</item>
+					<item>amazon.de</item>
+				</items>
+				<default>amazon.ca</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Alexa Sign-in Link</name>
+				<type>STRING</type>
+				<default></default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Alexa Sign-in Address</name>
+				<type>STRING</type>
+				<default></default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Alexa Refresh Token</name>
+				<type>STRING</type>
+				<password>true</password>
+				<default></default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Alexa Device</name>
+				<type>DYNAMIC_LIST</type>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Volume Step</name>
+				<type>LIST</type>
+				<items>
+					<item>1</item>
+					<item>2</item>
+					<item>5</item>
+					<item>10</item>
+				</items>
+				<default>5</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Volume Method</name>
+				<type>LIST</type>
+				<items>
+					<item>Auto</item>
+					<item>Direct</item>
+					<item>Routine</item>
+				</items>
+				<default>Auto</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Volume Refresh</name>
+				<type>LIST</type>
+				<items>
+					<item>Off</item>
+					<item>15 seconds</item>
+					<item>30 seconds</item>
+					<item>60 seconds</item>
+				</items>
+				<default>30 seconds</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Volume Level</name>
+				<type>STRING</type>
+				<default>unknown</default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Alexa Status</name>
+				<type>STRING</type>
+				<default>Not used</default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Header Diagnostics</name>
+				<type>LABEL</type>
+				<default>Diagnostics</default>
+			</property>
+			<property>
+				<name>Mini Apps</name>
+				<type>STRING</type>
+				<default>none</default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Last Commands Received</name>
+				<type>STRING</type>
+				<default></default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Header Updates</name>
+				<type>LABEL</type>
+				<default>Updates</default>
+			</property>
+			<property>
+				<name>Current Version</name>
+				<type>STRING</type>
+				<default></default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Server Version</name>
+				<type>STRING</type>
+				<default>Not checked yet</default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Available Versions</name>
+				<type>LIST</type>
+				<items>
+					<item>(none)</item>
+				</items>
+				<default>(none)</default>
+			</property>
+			<property>
+				<name>Automatic Updates</name>
+				<type>LIST</type>
+				<items>
+					<item>Off</item>
+					<item>On</item>
+				</items>
+				<default>Off</default>
+			</property>
+			<property>
+				<name>Stable Days</name>
+				<type>RANGED_INTEGER</type>
+				<minimum>0</minimum>
+				<maximum>90</maximum>
+				<default>7</default>
+			</property>
+			<property>
+				<name>Update Status</name>
+				<type>STRING</type>
+				<default></default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Debug Mode</name>
+				<type>LIST</type>
+				<items>
+					<item>Off</item>
+					<item>On</item>
+				</items>
+				<default>Off</default>
+				<readonly>false</readonly>
+			</property>
+		</properties>
+		<tabs>
+			<tab name="Alexa Sign-in" file="alexa/signin.html"/>
+		</tabs>
+		<actions>
+			<action>
+				<name>Show Pairing PIN on Echo</name>
+				<command>PAIR_START</command>
+			</action>
+			<action>
+				<name>Unpair</name>
+				<command>UNPAIR</command>
+			</action>
+			<action>
+				<name>Open Fire TV</name>
+				<command>OPEN_FIRETV</command>
+			</action>
+			<action>
+				<name>Open Fire TV Settings</name>
+				<command>OPEN_SETTINGS</command>
+			</action>
+			<action>
+				<name>Sleep (Alexa home screen)</name>
+				<command>SLEEP</command>
+			</action>
+			<action>
+				<name>Alexa: Create Sign-in Link</name>
+				<command>ALEXA_SIGNIN_LINK</command>
+			</action>
+			<action>
+				<name>Alexa: Test Sign-in and Read Volume</name>
+				<command>ALEXA_TEST</command>
+			</action>
+			<action>
+				<name>Print Installed Apps</name>
+				<command>LIST_APPS</command>
+			</action>
+			<action>
+				<name>Refresh Mini Apps</name>
+				<command>REFRESH_MINIAPPS</command>
+			</action>
+			<action>
+				<name>Print Diagnostics</name>
+				<command>DIAGNOSTICS</command>
+			</action>
+			<action>
+				<name>Check for Updates</name>
+				<command>UpdCheck</command>
+			</action>
+			<action>
+				<name>Install Selected Version</name>
+				<command>UpdInstallSelected</command>
+			</action>
+			<action>
+				<name>Update to Latest Stable</name>
+				<command>UpdInstallStable</command>
+			</action>
+		</actions>
+		<commands>
+			<command>
+				<name>Launch App</name>
+				<description>Launch app PARAM1 on NAME</description>
+				<params>
+					<param>
+						<name>Package</name>
+						<type>STRING</type>
+						<default>com.amazon.firetv.youtube</default>
+					</param>
+				</params>
+			</command>
+			<command>
+				<name>Open Fire TV</name>
+				<description>Open the Fire TV home screen on NAME</description>
+			</command>
+			<command>
+				<name>Open Fire TV Settings</name>
+				<description>Open the Fire TV settings on NAME</description>
+			</command>
+			<command>
+				<name>Send Text</name>
+				<description>Type PARAM1 into the text field on NAME</description>
+				<params>
+					<param>
+						<name>Text</name>
+						<type>STRING</type>
+						<default></default>
+					</param>
+				</params>
+			</command>
+			<command>
+				<name>Sleep</name>
+				<description>Send NAME to sleep (back to the Alexa home screen)</description>
+			</command>
+			<command>
+				<name>Set Volume</name>
+				<description>Set NAME volume to PARAM1 (Alexa Cloud)</description>
+				<params>
+					<param>
+						<name>Level</name>
+						<type>RANGED_INTEGER</type>
+						<minimum>0</minimum>
+						<maximum>100</maximum>
+						<default>30</default>
+					</param>
+				</params>
+			</command>
+			<command>
+				<name>Send Key</name>
+				<description>Send key PARAM1 to NAME</description>
+				<params>
+					<param>
+						<name>Key</name>
+						<type>LIST</type>
+						<items><item>home</item><item>back</item><item>menu</item><item>select</item><item>dpad_up</item><item>dpad_down</item><item>dpad_left</item><item>dpad_right</item><item>volume_up</item><item>volume_down</item><item>mute</item><item>sleep</item><item>wakeup</item><item>epg</item><item>power</item><item>backspace</item></items>
+					</param>
+				</params>
+			</command>
+		</commands>
+	</config>
+	<proxies>
+		<proxy proxybindingid="5001" name="Echo Show" primary="True" image_source="c4z" small_image="icons/device_sm.png" large_image="icons/device_lg.png">tv</proxy>
+		<proxy proxybindingid="5002" name="Echo Show Search" image_source="c4z" small_image="icons/search/search_sm.png" large_image="icons/search/search_lg.png">uibutton</proxy>
+	</proxies>
+	<capabilities>
+		<web_view_url proxybindingid="5002">controller://driver/echo_show_firetv/search/index.html</web_view_url>
+		<mobile_web_view_enabled>True</mobile_web_view_enabled>
+		<navigator_display_option proxybindingid="5002">
+			<display_icons>
+				<Icon width="300" height="300">controller://driver/echo_show_firetv/icons/search/search_300.png</Icon>
+				<Icon width="90" height="90">controller://driver/echo_show_firetv/icons/search/search_90.png</Icon>
+				<Icon width="70" height="70">controller://driver/echo_show_firetv/icons/search/search_70.png</Icon>
+			</display_icons>
+		</navigator_display_option>
+		<has_audio>True</has_audio>
+		<audio_consumer_count>0</audio_consumer_count>
+		<audio_provider_count>1</audio_provider_count>
+		<video_consumer_count>1</video_consumer_count>
+		<video_provider_count>0</video_provider_count>
+		<has_discrete_input_select>True</has_discrete_input_select>
+		<has_toad_input_select>False</has_toad_input_select>
+		<requires_channel_after_input>False</requires_channel_after_input>
+		<has_up_down_volume_control>True</has_up_down_volume_control>
+		<has_discrete_volume_control>True</has_discrete_volume_control>
+		<has_toggle_mute_control>True</has_toggle_mute_control>
+		<has_discrete_mute_control>False</has_discrete_mute_control>
+		<has_channel_up_down>False</has_channel_up_down>
+		<has_discrete_channel_select>False</has_discrete_channel_select>
+		<has_discrete_balance_control>False</has_discrete_balance_control>
+		<has_discrete_bass_control>False</has_discrete_bass_control>
+		<has_discrete_treble_control>False</has_discrete_treble_control>
+		<has_discrete_loudness_control>False</has_discrete_loudness_control>
+		<has_toggle_loudness_control>False</has_toggle_loudness_control>
+		<has_up_down_balance_control>False</has_up_down_balance_control>
+		<has_up_down_bass_control>False</has_up_down_bass_control>
+		<has_up_down_treble_control>False</has_up_down_treble_control>
+	</capabilities>
+	<events>
+		<event>
+			<id>1</id>
+			<name>Paired</name>
+			<description>NAME was paired</description>
+		</event>
+		<event>
+			<id>2</id>
+			<name>Pairing Lost</name>
+			<description>NAME rejected the stored token and needs pairing again</description>
+		</event>
+	</events>
+	<connections>
+		<connection>
+			<id>5001</id>
+			<type>2</type>
+			<connectionname>TV</connectionname>
+			<consumer>False</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>TV</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection>
+			<id>5002</id>
+			<facing>6</facing>
+			<connectionname>UIBUTTON</connectionname>
+			<type>2</type>
+			<consumer>False</consumer>
+			<audiosource>False</audiosource>
+			<videosource>False</videosource>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>UIBUTTON</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>7000</id>
+			<facing>6</facing>
+			<connectionname>Room Selection - Output</connectionname>
+			<type>7</type>
+			<consumer>False</consumer>
+			<audiosource>True</audiosource>
+			<videosource>True</videosource>
+			<linelevel>True</linelevel>
+			<classes>
+				<class>
+					<classname>VIDEO_SELECTION</classname>
+				</class>
+				<class>
+					<classname>AUDIO_VOLUME</classname>
+				</class>
+				<class>
+					<classname>AUDIO_SELECTION</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>1001</id>
+			<type>5</type>
+			<connectionname>Fire TV</connectionname>
+			<consumer>True</consumer>
+			<linelevel>True</linelevel>
+			<classes>
+				<class>
+					<classname>HDMI</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3051</id>
+			<type>5</type>
+			<connectionname>App 1</connectionname>
+			<consumer>True</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>RF_MINI_APP</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3052</id>
+			<type>5</type>
+			<connectionname>App 2</connectionname>
+			<consumer>True</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>RF_MINI_APP</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3053</id>
+			<type>5</type>
+			<connectionname>App 3</connectionname>
+			<consumer>True</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>RF_MINI_APP</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3054</id>
+			<type>5</type>
+			<connectionname>App 4</connectionname>
+			<consumer>True</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>RF_MINI_APP</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3055</id>
+			<type>5</type>
+			<connectionname>App 5</connectionname>
+			<consumer>True</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>RF_MINI_APP</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3056</id>
+			<type>5</type>
+			<connectionname>App 6</connectionname>
+			<consumer>True</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>RF_MINI_APP</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3057</id>
+			<type>5</type>
+			<connectionname>App 7</connectionname>
+			<consumer>True</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>RF_MINI_APP</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3058</id>
+			<type>5</type>
+			<connectionname>App 8</connectionname>
+			<consumer>True</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>RF_MINI_APP</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3059</id>
+			<type>5</type>
+			<connectionname>App 9</connectionname>
+			<consumer>True</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>RF_MINI_APP</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3060</id>
+			<type>5</type>
+			<connectionname>App 10</connectionname>
+			<consumer>True</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>RF_MINI_APP</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3061</id>
+			<type>5</type>
+			<connectionname>App 11</connectionname>
+			<consumer>True</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>RF_MINI_APP</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3062</id>
+			<type>5</type>
+			<connectionname>App 12</connectionname>
+			<consumer>True</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>RF_MINI_APP</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3063</id>
+			<type>5</type>
+			<connectionname>App 13</connectionname>
+			<consumer>True</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>RF_MINI_APP</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3064</id>
+			<type>5</type>
+			<connectionname>App 14</connectionname>
+			<consumer>True</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>RF_MINI_APP</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3065</id>
+			<type>5</type>
+			<connectionname>App 15</connectionname>
+			<consumer>True</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>RF_MINI_APP</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3066</id>
+			<type>5</type>
+			<connectionname>App 16</connectionname>
+			<consumer>True</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>RF_MINI_APP</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3067</id>
+			<type>5</type>
+			<connectionname>App 17</connectionname>
+			<consumer>True</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>RF_MINI_APP</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3068</id>
+			<type>5</type>
+			<connectionname>App 18</connectionname>
+			<consumer>True</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>RF_MINI_APP</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3069</id>
+			<type>5</type>
+			<connectionname>App 19</connectionname>
+			<consumer>True</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>RF_MINI_APP</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3070</id>
+			<type>5</type>
+			<connectionname>App 20</connectionname>
+			<consumer>True</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>RF_MINI_APP</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3071</id>
+			<type>5</type>
+			<connectionname>App 21</connectionname>
+			<consumer>True</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>RF_MINI_APP</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3072</id>
+			<type>5</type>
+			<connectionname>App 22</connectionname>
+			<consumer>True</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>RF_MINI_APP</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3073</id>
+			<type>5</type>
+			<connectionname>App 23</connectionname>
+			<consumer>True</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>RF_MINI_APP</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3074</id>
+			<type>5</type>
+			<connectionname>App 24</connectionname>
+			<consumer>True</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>RF_MINI_APP</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3075</id>
+			<type>5</type>
+			<connectionname>App 25</connectionname>
+			<consumer>True</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>RF_MINI_APP</classname>
+				</class>
+			</classes>
+		</connection>
+	</connections>
+</devicedata>

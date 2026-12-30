@@ -1,0 +1,20 @@
+{
+  "family": "echo-show",
+  "releases": [
+    {
+      "version": "2026.12.30.1",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-30",
+      "stable_since": null,
+      "notes": "First public release. Volume rework: the level updates the moment you press, holds ramp smoothly, the Echo's own mute, Control4 follows volume changes made by voice or on the Echo, and Amazon's direct speaker-volume call with routines as the fallback. Date-based versions, GitHub updates and Driver Hub reports.",
+      "files": {
+        "echo_show_firetv.c4z": {
+          "version": "2026.12.30.1",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.1/echo_show_firetv.c4z",
+          "sha256": "6ed5f02a38928827a9e17c1feadb04b5220e1af53840ee21b8ba10383b5406e7"
+        }
+      }
+    }
+  ]
+}
