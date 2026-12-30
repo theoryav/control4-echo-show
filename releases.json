@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.30.5",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-30",
+      "stable_since": null,
+      "notes": "Echo Device - Volume Only moves to the amplifier proxy (was AV switch), with no inputs, and connects itself to its room's Audio Volume when first added (only if the room has none; once only). New Room Volume status and Connect to Room Volume action. The proxy changed: delete and re-add the driver rather than updating it.",
+      "files": {
+        "echo_device_volume.c4z": {
+          "version": "2026.12.30.5",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.5/echo_device_volume.c4z",
+          "sha256": "68239b551c565dc580ce68590c5588dcbfa93077f6c81113da6fa7e8711cb88a"
+        }
+      }
+    },
+    {
       "version": "2026.12.30.4",
       "status": "beta",
       "critical": false,

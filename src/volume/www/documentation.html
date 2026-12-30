@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Echo Device - Volume Only</h1>
-<p>Version 2026.12.30.4 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.30.5 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>Volume, mute and Do Not Disturb in Control4 for an Amazon Echo without Fire TV, such as an Echo, Echo Dot, Echo Studio or Echo Show. It uses Amazon's Alexa web service through the <strong>Alexa Account Agent</strong>, which holds the Amazon sign-in.</p>
 <div class="note">This uses Amazon's Alexa web service, which Amazon does not publish. An Amazon change can stop it working.</div>
@@ -24,7 +24,7 @@ th { background: #f5f5f5; }
 <ol>
 <li>Add the <strong>Alexa Account Agent</strong> and sign it in (see its documentation). One agent serves every Echo.</li>
 <li>Add <strong>Echo Device - Volume Only</strong> for each Echo and choose the Echo in <em>Alexa Device</em>. <em>Status</em> shows Connected.</li>
-<li>For room volume buttons, connect the driver's <em>Room Selection - Output</em> as the room's audio end-point. Room volume controls then reach the Echo whenever the room is on.</li>
+<li>Room volume: when the driver is first added, it connects its <em>Room Selection - Output</em> to its room's <em>Audio Volume</em>, if the room has none yet. It never replaces an existing connection, and it only does this once, so a connection you remove stays removed. <em>Room Volume</em> shows the result. Run <em>Connect to Room Volume</em> to try again, or make the connection in Connections.</li>
 <li>For a keypad, connect a button to <em>Do Not Disturb</em>, <em>Mute</em>, <em>Volume Up</em> or <em>Volume Down</em>, and set its LED behaviour to <em>Follow Connection</em>.</li>
 </ol>
 
@@ -43,6 +43,7 @@ th { background: #f5f5f5; }
 <table>
 <tr><th>Property</th><th>Description</th></tr>
 <tr><td>Status</td><td>Read only. Connected, or what is missing.</td></tr>
+<tr><td>Room Volume</td><td>Read only. Whether the driver is connected to its room's Audio Volume.</td></tr>
 <tr><td>Alexa Account Agent</td><td>Read only. The agent this driver found and its state (connected, not signed in...). There is one agent per project and it is found by itself.</td></tr>
 <tr><td>Alexa Device</td><td>The Echo this driver controls, from the agent's device list. The choice is remembered.</td></tr>
 <tr><td>Volume Step</td><td>Volume change per press: 1, 2, 5 (default) or 10.</td></tr>
@@ -59,6 +60,7 @@ th { background: #f5f5f5; }
 <table>
 <tr><th>Action</th><th>Description</th></tr>
 <tr><td>Read Volume Now</td><td>Reads the Echo's volume and Do Not Disturb now and prints the volume.</td></tr>
+<tr><td>Connect to Room Volume</td><td>Connects Room Selection - Output to the room's Audio Volume, if the room has none.</td></tr>
 <tr><td>Reconnect to Agent</td><td>Links to the agent again.</td></tr>
 <tr><td>Print Diagnostics</td><td>Prints the link, volume, mute and Do Not Disturb state. No account details.</td></tr>
 <tr><td>Check for Updates / Install Selected Version / Update to Latest Stable</td><td>Updates from GitHub.</td></tr>
@@ -77,8 +79,8 @@ th { background: #f5f5f5; }
 <h2>Connections</h2>
 <table>
 <tr><th>Id</th><th>Name</th><th>Class</th></tr>
-<tr><td>5001</td><td>AVSWITCH</td><td>AVSWITCH (proxy)</td></tr>
-<tr><td>7000</td><td>Room Selection - Output</td><td>AUDIO_VOLUME, AUDIO_SELECTION</td></tr>
+<tr><td>5001</td><td>Echo Device - Volume Only</td><td>Amplifier proxy</td></tr>
+<tr><td>7000</td><td>Room Selection - Output</td><td>AUDIO_SELECTION, AUDIO_VOLUME</td></tr>
 <tr><td>300 / 301 / 302 / 303</td><td>Do Not Disturb / Mute / Volume Up / Volume Down</td><td>BUTTON_LINK for keypad buttons.</td></tr>
 </table>
 
@@ -92,6 +94,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.30.5 - Uses the amplifier proxy (was AV switch), with no inputs. Connects to its room's Audio Volume when first added. New <em>Room Volume</em> status and <em>Connect to Room Volume</em> action. Delete and re-add the driver to move to this version.</li>
 <li>2026.12.30.4 - <em>Alexa Account Agent</em> is now a read-only line showing the agent found and its state.</li>
 <li>2026.12.30.3 - First release.</li>
 </ul>

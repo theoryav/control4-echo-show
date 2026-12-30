@@ -518,7 +518,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.30.3' and dot.DRIVER_VERSION == '2026.12.30.4' and show.DRIVER_VERSION == '2026.12.30.4', 'versions (agent .3, Echo drivers .4)')
+check(agent.DRIVER_VERSION == '2026.12.30.3' and dot.DRIVER_VERSION == '2026.12.30.5' and show.DRIVER_VERSION == '2026.12.30.4', 'versions (agent .3, Show .4, Volume Only .5)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -652,6 +652,55 @@ sh = upgradedShow(10)
 start(sh) advance(50) amazon() advance(50)
 check(sh.Properties['Alexa Refresh Token'] == 'Atnr|show-token', 'other account: Show keeps its own sign-in')
 check(sh.AccountMode() == 'own', 'other account: Show stays on its own sign-in')
+
+-- 11. Room volume connection (Echo Device - Volume Only, amplifier proxy).
+resetWorld()
+local function roomWorld(roomBound)
+	local v = newDriver(40, 'volume', 'echo_device_volume.c4z')
+	local binds = {}
+	v.binds = binds
+	function v.C4:GetProxyDevices() return 41 end
+	function v.C4:GetRoomID(p) return (p == 41) and 70 or 0 end
+	function v.C4:GetBindingsByDevice(room)
+		if (room ~= 70) then return nil end
+		return { bindings = {
+			{ bindingid = 4001, name = 'Video End-Point', class = 'VIDEO_SELECTION', consumer = 'True', bound = 'True' },
+			{ bindingid = 4004, name = 'Video Volume', class = 'VIDEO_VOLUME', consumer = 'True', bound = 'False' },
+			{ bindingid = 4006, name = 'Audio Volume', class = 'AUDIO_VOLUME', consumer = 'True', bound = roomBound and 'True' or 'False' },
+			{ bindingid = 4007, name = 'Audio Volume 2', class = 'AUDIO_VOLUME', consumer = 'True', bound = 'False' },
+		} }
+	end
+	function v.C4:Bind(pd, pb, cd, cb, cls) binds[#binds + 1] = { pd, pb, cd, cb, cls } end
+	return v
+end
+local rv = roomWorld(false)
+start(rv) advance(6000)
+check(#rv.binds == 1 and rv.binds[1][1] == 41 and rv.binds[1][2] == 7000 and rv.binds[1][3] == 70 and rv.binds[1][4] == 4006 and rv.binds[1][5] == 'AUDIO_VOLUME',
+	'room volume: first add connects 7000 to the room Audio Volume (4006)')
+check(rv.Properties['Room Volume'] == "Connected to the room's Audio Volume", 'room volume: status says connected')
+check(rv.PersistData.roomVolumeTried == true, 'room volume: remembered as tried')
+-- reboot after Steven removed it: not connected again
+local again = roomWorld(false)
+again.PersistData = { roomVolumeTried = true }
+start(again) advance(6000)
+check(#again.binds == 0, 'room volume: not reconnected after a reboot once tried')
+again.ExecuteCommand('ROOM_VOLUME_CONNECT', {})
+check(#again.binds == 1, 'room volume: action connects on demand')
+-- room already has a volume device: left alone
+local taken = roomWorld(true)
+start(taken) advance(6000)
+check(#taken.binds == 0, 'room volume: never replaces an existing Audio Volume device')
+check(string.find(taken.Properties['Room Volume'] or '', 'already has', 1, true) ~= nil, 'room volume: status says the room already has one')
+-- room bindings unreadable: no guess
+local blind = roomWorld(false)
+function blind.C4:GetBindingsByDevice() return nil end
+start(blind) advance(6000)
+check(#blind.binds == 0 and string.find(blind.Properties['Room Volume'] or '', 'Connections', 1, true) ~= nil, 'room volume: unreadable room bindings -> asks to connect by hand')
+-- volume feedback goes to the room output
+local fb = false
+for _, n in ipairs(rv.notes) do if (n.cmd == 'VOLUME_LEVEL_CHANGED') then fb = true end end
+rv.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = '20', OUTPUT = '7000' })
+check(rv.Link.output == 7000, 'room volume: proxy OUTPUT tracked (7000)')
 
 io.write(string.format('%d passed, %d failed\n', passed, failed))
 os.exit(failed == 0 and 0 or 1)

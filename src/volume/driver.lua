@@ -6,14 +6,16 @@
 	through the Alexa cloud, by way of the Alexa Account Agent, which holds the
 	one Amazon sign-in for the project.
 
-	Proxy: avswitch (5001) with a room audio connection, so the room's volume
-	controls reach the Echo. Keypad button links, variables, events and
+	Proxy: amplifier (5001) with a room connection (7000, Audio Volume / Audio
+	End Point), so the room's volume controls reach the Echo. When first added
+	the driver connects 7000 to its room's Audio Volume, once, if the room has
+	none (RoomVolume below). Keypad button links, variables, events and
 	programming commands for Do Not Disturb and mute come from echo_controls.lua.
 
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.4'
+DRIVER_VERSION = '2026.12.30.5'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -23,7 +25,8 @@ require('echo_controls')
 require('alexa_link')
 
 local BINDING_PROXY = 5001
-local DEFAULT_OUTPUT = 4000
+local DEFAULT_OUTPUT = 7000
+local BINDING_ROOM = 7000
 local DEBUG_TIMEOUT_MS = 10 * 60 * 1000
 
 Echo = Echo or {}            -- volume model state (see echo_volume.lua)
@@ -206,6 +209,7 @@ function ExecuteCommand(strCommand, tParams)
 			Link.readOnce = false
 			SayHello()
 		elseif (strCommand == 'DIAGNOSTICS') then print(EchoDeviceReport())
+		elseif (strCommand == 'ROOM_VOLUME_CONNECT') then RoomVolume.connect(true)
 		elseif (EchoControls.execute(strCommand, tParams)) then -- Do Not Disturb, Mute, Volume Up/Down
 		else
 			dbg('unhandled command: %s', tostring(strCommand))
@@ -233,11 +237,165 @@ function OnPropertyChanged(strProperty)
 	end
 end
 
+--------------------------------------------------------------------------------
+-- Room volume: connect Room Selection - Output (7000) to the room's
+-- Audio Volume. Automatic once, when the driver is first added; never replaces
+-- a connection. 'Connect to Room Volume' runs it again on demand.
+--------------------------------------------------------------------------------
+
+RoomVolume = RoomVolume or {}
+
+local function lower(v) return string.lower(tostring(v or '')) end
+
+-- Flatten whatever C4:GetBindingsByDevice returns into a list of bindings
+-- {id, name, classes = {CLASS = true}, consumer, bound = true/false/nil}.
+function RoomVolume.parseBindings(data)
+	local out = {}
+	local function isBinding(t)
+		return type(t) == 'table' and (t.bindingid or t.bindingId or t.id or t.BindingID) ~= nil
+			and (t.name or t.connectionname or t.class or t.classes or t.type) ~= nil
+	end
+	local function classesOf(t)
+		local set = {}
+		local function add(v)
+			if (type(v) == 'string') then
+				for c in string.gmatch(v, '[%w_]+') do set[string.upper(c)] = true end
+			elseif (type(v) == 'table') then
+				for k, x in pairs(v) do
+					if (type(k) == 'string' and (k == 'class' or k == 'classname' or k == 'name')) then add(x)
+					elseif (type(x) == 'table' or type(x) == 'string') then add(x) end
+				end
+			end
+		end
+		add(t.class) add(t.classes) add(t.classname)
+		return set
+	end
+	local function boundOf(t)
+		local b = t.bound or t.isBound or t.IsBound or t.partners or t.boundTo or t.connections or t.devices
+		if (b == nil) then return nil end
+		if (type(b) == 'boolean') then return b end
+		if (type(b) == 'string') then return (b ~= '' and b ~= '0' and lower(b) ~= 'false') end
+		if (type(b) == 'number') then return b ~= 0 end
+		if (type(b) == 'table') then return next(b) ~= nil end
+		return nil
+	end
+	local seen = {}
+	local function walk(t, depth)
+		if (type(t) ~= 'table' or depth > 6 or seen[t]) then return end
+		seen[t] = true
+		if (isBinding(t)) then
+			local consumer = t.consumer or t.isConsumer
+			if (type(consumer) == 'string') then consumer = (lower(consumer) == 'true' or consumer == '1') end
+			out[#out + 1] = { id = tonumber(t.bindingid or t.bindingId or t.id or t.BindingID),
+				name = tostring(t.name or t.connectionname or ''), classes = classesOf(t),
+				consumer = consumer, bound = boundOf(t) }
+		end
+		for _, v in pairs(t) do walk(v, depth + 1) end
+	end
+	walk(data, 0)
+	return out
+end
+
+-- The room's first Audio Volume binding.
+function RoomVolume.findTarget(list)
+	local best
+	for _, b in ipairs(list) do
+		local byName = string.find(lower(b.name), 'audio volume', 1, true)
+		if (b.id and b.consumer ~= false and (byName or b.classes.AUDIO_VOLUME)
+			and not b.classes.VIDEO_VOLUME and not string.find(lower(b.name), 'video', 1, true)) then
+			if (best == nil or (byName and not best.byName) or (byName and best.byName and b.id < best.id)) then
+				best = { id = b.id, name = b.name, bound = b.bound, byName = byName and true or false }
+			end
+		end
+	end
+	return best
+end
+
+local function proxyId()
+	local id
+	pcall(function()
+		local p = C4:GetProxyDevices()
+		if (type(p) == 'number') then id = p
+		elseif (type(p) == 'string') then id = tonumber(string.match(p, '%d+'))
+		elseif (type(p) == 'table') then for k in pairs(p) do id = tonumber(k) break end end
+	end)
+	return id
+end
+
+local function roomId(proxy)
+	local id
+	pcall(function() if (C4.GetRoomID and proxy) then id = tonumber(C4:GetRoomID(proxy)) end end)
+	if (not id or id == 0) then pcall(function() id = tonumber(C4:RoomGetId()) end) end
+	if (id == 0) then id = nil end
+	return id
+end
+
+local function show(text)
+	RoomVolume.status = text
+	pcall(function() C4:UpdateProperty('Room Volume', text) end)
+	dbg('room volume: %s', text)
+end
+
+-- Is our room output already connected (to anything)?
+local function ourOutputBound(proxy)
+	local bound = false
+	pcall(function()
+		local list = C4:GetBoundConsumerDevices(proxy, BINDING_ROOM)
+		if (type(list) == 'table' and next(list) ~= nil) then bound = true end
+	end)
+	return bound
+end
+
+function RoomVolume.connect(manual)
+	local proxy = proxyId()
+	if (proxy == nil) then show('Not connected - could not find this driver in the project') return false end
+	local room = roomId(proxy)
+	if (room == nil) then show('Not connected - could not find this driver\'s room') return false end
+	local raw
+	pcall(function() raw = C4:GetBindingsByDevice(room) end)
+	local list = RoomVolume.parseBindings(raw)
+	RoomVolume.found = #list
+	local target = RoomVolume.findTarget(list)
+	if (target == nil) then
+		show('Not connected - connect Room Selection - Output to the room\'s Audio Volume in Connections')
+		return false
+	end
+	if (target.bound) then
+		if (ourOutputBound(proxy)) then show('Connected to the room\'s Audio Volume') return true end
+		show('Not connected - the room already has an Audio Volume device (left as it is)')
+		return false
+	end
+	if (target.bound == nil and not manual) then
+		-- can't tell whether something is already there: don't risk replacing it
+		show('Not connected - run Connect to Room Volume, or connect it in Connections')
+		return false
+	end
+	local ok, err = pcall(function() C4:Bind(proxy, BINDING_ROOM, room, target.id, 'AUDIO_VOLUME') end)
+	if (not ok) then show('Not connected - ' .. tostring(err)) return false end
+	show('Connected to the room\'s Audio Volume')
+	return true
+end
+
+-- First add only: PersistData.roomVolumeTried keeps a removed connection from
+-- coming back after a reboot or update.
+function RoomVolume.firstAdd()
+	PersistData = PersistData or {}
+	if (PersistData.roomVolumeTried) then
+		local proxy = proxyId()
+		if (proxy and ourOutputBound(proxy)) then show('Connected to the room')
+		elseif ((Properties['Room Volume'] or '') == '') then show('Not connected - run Connect to Room Volume, or connect it in Connections') end
+		return
+	end
+	PersistData.roomVolumeTried = true
+	RoomVolume.connect(false)
+end
+
 function EchoDeviceReport()
 	return table.concat({
 		'Echo Device - Volume Only ' .. DRIVER_VERSION,
 		'Status          : ' .. tostring(Properties['Status']),
 		'Account agent   : ' .. tostring(Properties['Alexa Account Agent']),
+		'Room volume     : ' .. tostring(Properties['Room Volume']) .. ' (room bindings read: ' .. tostring(RoomVolume.found) .. ')',
 		'Agent signed in : ' .. tostring(AlexaLink.signedIn and true or false),
 		'Echo chosen     : ' .. tostring(chosenLabel() ~= nil),
 		'Volume shown    : ' .. tostring(Echo.shown) .. (Echo.muted and ' (muted)' or ''),
@@ -290,6 +448,8 @@ function OnDriverLateInit()
 	end
 	setStatus('Looking for the Alexa Account Agent')
 	SayHello()
+	-- connect the room's volume once, a few seconds after the driver is added
+	Link.roomTimer = C4:SetTimer(5000, function() Link.roomTimer = nil pcall(RoomVolume.firstAdd) end)
 	-- the agent may load after this driver: try again shortly
 	Link.retry = C4:SetTimer(15000, function()
 		Link.retry = nil
@@ -304,6 +464,7 @@ end
 function OnDriverDestroyed()
 	if (DebugTimer) then DebugTimer:Cancel() end
 	if (Link.retry) then Link.retry:Cancel() end
+	if (Link.roomTimer) then Link.roomTimer:Cancel() end
 	pcall(EV.holdStop)
 	AlexaLink.bye()
 end
