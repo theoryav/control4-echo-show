@@ -294,6 +294,7 @@ local dot = newDriver(20, 'volume', 'echo_device_volume.c4z')
 local ok1 = pcall(start, dot)
 check(ok1, 'volume: first start with empty PersistData does not error')
 check(dot.Properties['Status'] == 'Add the Alexa Account Agent to the project', 'volume: asks for the agent')
+check(dot.Properties['Alexa Account Agent'] == 'None - add the Alexa Account Agent to the project', 'volume: agent line says none found')
 check(dot.vars.DO_NOT_DISTURB == '0' and dot.vars.MUTED == '0', 'volume: variables created')
 local studio = newDriver(21, 'volume', 'echo_device_volume.c4z', nil)
 studio.PersistData = nil -- even no PersistData table at all
@@ -315,6 +316,8 @@ check(show.Properties['Alexa Refresh Token'] == '', 'upgrade (Echo Show first): 
 check(show.PersistData.accountMoved == true, 'upgrade: hand-over remembered')
 check(show.AccountMode() == 'agent', 'upgrade: Show now uses the agent')
 check(show.Properties['Alexa Account'] == 'Alexa Account Agent', 'upgrade: Alexa Account says agent')
+check(string.find(show.Properties['Alexa Account Agent'] or '', '(connected)', 1, true) ~= nil, 'show: read-only agent line says connected: ' .. tostring(show.Properties['Alexa Account Agent']))
+check(string.find(dot.Properties['Alexa Account Agent'] or '', '(connected)', 1, true) ~= nil, 'volume: read-only agent line says connected')
 check(show.Properties['Alexa Device'] == 'Test Show', 'upgrade: Show keeps its chosen Echo')
 
 -- The agent's hello reaches the Volume Only drivers (they loaded first)
@@ -515,7 +518,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.30.3' and dot.DRIVER_VERSION == '2026.12.30.3' and show.DRIVER_VERSION == '2026.12.30.3', 'versions 2026.12.30.3')
+check(agent.DRIVER_VERSION == '2026.12.30.3' and dot.DRIVER_VERSION == '2026.12.30.4' and show.DRIVER_VERSION == '2026.12.30.4', 'versions (agent .3, Echo drivers .4)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')

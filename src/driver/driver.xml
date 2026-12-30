@@ -4,8 +4,8 @@
 	<model>Echo Show 15 / 21 with Fire TV</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/10/2026 19:00</created>
-	<modified>12/30/2026 19:30</modified>
-	<version>2026123003</version>
+	<modified>12/30/2026 19:45</modified>
+	<version>2026123004</version>
 	<control>lua_gen</control>
 	<controlmethod>ip</controlmethod>
 	<driver>DriverWorks</driver>
@@ -301,13 +301,9 @@
 			</property>
 			<property>
 				<name>Alexa Account Agent</name>
-				<type>DEVICE_SELECTOR</type>
-				<items>
-					<item>alexa_account_agent.c4z</item>
-				</items>
-				<multiselect>false</multiselect>
+				<type>STRING</type>
 				<default></default>
-				<readonly>false</readonly>
+				<readonly>true</readonly>
 			</property>
 			<property>
 				<name>Alexa Region</name>

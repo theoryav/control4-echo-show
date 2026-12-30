@@ -12,8 +12,8 @@ Control4 drivers for Amazon Echo devices.
 
 | Driver | File | Type | Version | What it does |
 |---|---|---|---|---|
-| Echo Show with FireTV | `echo_show_firetv.c4z` | TV proxy, plus a UI Button tile | 2026.12.30.3 | One per Echo Show with Fire TV. Power, Fire TV remote keys, app inputs for minidrivers, an on-screen remote with search, and optional cloud volume and Do Not Disturb through the agent |
-| Echo Device - Volume Only | `echo_device_volume.c4z` | AV switch proxy | 2026.12.30.3 | One per Echo without Fire TV. Volume, mute and Do Not Disturb, with keypad buttons and LEDs |
+| Echo Show with FireTV | `echo_show_firetv.c4z` | TV proxy, plus a UI Button tile | 2026.12.30.4 | One per Echo Show with Fire TV. Power, Fire TV remote keys, app inputs for minidrivers, an on-screen remote with search, and optional cloud volume and Do Not Disturb through the agent |
+| Echo Device - Volume Only | `echo_device_volume.c4z` | AV switch proxy | 2026.12.30.4 | One per Echo without Fire TV. Volume, mute and Do Not Disturb, with keypad buttons and LEDs |
 | Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2026.12.30.3 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
 
 Each driver updates itself from this repo on its own. A release can change one driver without offering an update to the others.

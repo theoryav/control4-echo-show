@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.30.4",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-30",
+      "stable_since": null,
+      "notes": "Echo Show with FireTV and Echo Device - Volume Only: Alexa Account Agent is now a read-only line showing the agent found and whether it is connected (the agent is found by itself; there is one per project). The Echo Show report shows whether the driver still keeps its own sign-in. The Alexa Account Agent stays at 2026.12.30.3.",
+      "files": {
+        "echo_show_firetv.c4z": {
+          "version": "2026.12.30.4",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.4/echo_show_firetv.c4z",
+          "sha256": "14864d6b84e78c82174129e83bccf9f1884399ba2c6c37a2bedadad7862ceb85"
+        },
+        "echo_device_volume.c4z": {
+          "version": "2026.12.30.4",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.4/echo_device_volume.c4z",
+          "sha256": "f6548dcb00d3dcd1bd5da9aab7cacd2646abd7a590b9bbdff5fc2ace33026371"
+        }
+      }
+    },
+    {
       "version": "2026.12.30.3",
       "status": "beta",
       "critical": false,

@@ -41,17 +41,35 @@ local function myId()
 	return id
 end
 
--- The agent to use: the one picked in "Alexa Account Agent", otherwise the
--- only (or first) one in the project.
+-- The agent to use: the only (or first) one in the project.
 function L.agentId()
-	local picked = tonumber(string.match(Properties['Alexa Account Agent'] or '', '(%d+)'))
 	local agents = C4:GetDevicesByC4iName(AGENT_FILE) or {}
-	if (picked and agents[picked]) then return picked end
 	local first
 	for id in pairs(agents) do
 		if (first == nil or id < first) then first = id end
 	end
-	return first
+	return first, first and agents[first]
+end
+
+-- Read-only "Alexa Account Agent" property: which agent is linked, and its state.
+function L.showAgent()
+	local id, name = L.agentId()
+	local text
+	if (id == nil) then
+		text = 'None - add the Alexa Account Agent to the project'
+	else
+		local state
+		if (L.signedIn == nil) then state = 'waiting for it to answer'
+		elseif (not L.signedIn) then state = 'not signed in'
+		elseif (not L.connected) then state = 'connecting'
+		else state = 'connected' end
+		text = string.format('%s (%s)', tostring(name or 'Alexa Account Agent'), state)
+	end
+	if (text ~= L.shown) then
+		L.shown = text
+		pcall(function() C4:UpdateProperty('Alexa Account Agent', text) end)
+	end
+	return text
 end
 
 function L.toAgent(cmd, params)
@@ -63,7 +81,8 @@ function L.toAgent(cmd, params)
 end
 
 function L.hello()
-	if (L.agentId() == nil) then return false end
+	if (L.agentId() == nil) then L.signedIn = nil L.showAgent() return false end
+	L.showAgent()
 	local p = { LABEL = (L.cfg and L.cfg.label and L.cfg.label()) or '' }
 	if (L.cfg and L.cfg.helloExtra) then
 		for k, v in pairs(L.cfg.helloExtra() or {}) do p[k] = v end
@@ -168,6 +187,7 @@ function L.handle(cmd, p)
 			L.labelList[#L.labelList + 1] = l
 		end
 		L.status = p.STATUS
+		L.showAgent()
 		if (L.cfg and L.cfg.onDevices) then
 			local ok, err = pcall(L.cfg.onDevices, p)
 			if (not ok) then log('device list error: %s', tostring(err)) end

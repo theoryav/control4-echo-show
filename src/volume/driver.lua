@@ -13,7 +13,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.3'
+DRIVER_VERSION = '2026.12.30.4'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -227,9 +227,6 @@ function OnPropertyChanged(strProperty)
 			Link.readOnce = false
 			SayHello()
 		end
-	elseif (strProperty == 'Alexa Account Agent') then
-		Link.readOnce = false
-		SayHello()
 	elseif (strProperty == 'Volume Method') then
 		Echo.directRefused = nil
 	elseif (EchoControls.onPropertyChanged(strProperty)) then -- keypad LED colours
@@ -240,7 +237,7 @@ function EchoDeviceReport()
 	return table.concat({
 		'Echo Device - Volume Only ' .. DRIVER_VERSION,
 		'Status          : ' .. tostring(Properties['Status']),
-		'Agent found     : ' .. tostring(AlexaLink.agentId() ~= nil),
+		'Account agent   : ' .. tostring(Properties['Alexa Account Agent']),
 		'Agent signed in : ' .. tostring(AlexaLink.signedIn and true or false),
 		'Echo chosen     : ' .. tostring(chosenLabel() ~= nil),
 		'Volume shown    : ' .. tostring(Echo.shown) .. (Echo.muted and ' (muted)' or ''),

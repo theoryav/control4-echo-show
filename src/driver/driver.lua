@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.3'
+DRIVER_VERSION = '2026.12.30.4'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -1110,8 +1110,6 @@ function OnPropertyChanged(strProperty)
 	elseif (strProperty == 'Volume Control' or strProperty == 'Alexa Refresh Token'
 		or strProperty == 'Alexa Region') then
 		AlexaReset()
-	elseif (strProperty == 'Alexa Account Agent') then
-		AlexaAgentHello()
 	elseif (strProperty == 'Volume Refresh') then
 		AlexaStartRefresh()
 	elseif (strProperty == 'Volume Method') then
@@ -1155,6 +1153,8 @@ function EchoReport()
 		'Volume Refresh  : ' .. tostring(Properties['Volume Refresh']),
 		'Alexa Status    : ' .. tostring(Properties['Alexa Status']),
 		'Alexa account   : ' .. tostring(Properties['Alexa Account']),
+		'Account agent   : ' .. tostring(Properties['Alexa Account Agent']),
+		'Own sign-in kept: ' .. (((Properties['Alexa Refresh Token'] or '') ~= '') and 'yes' or 'no'),
 		'Volume shown    : ' .. tostring(Alexa.shown) .. (Alexa.muted and ' (muted)' or ''),
 		'Volume on Echo  : ' .. tostring(Alexa.volume),
 		'Volume method   : ' .. tostring(AlexaVolumeMethod and AlexaVolumeMethod()),

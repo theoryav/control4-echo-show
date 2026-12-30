@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Echo Device - Volume Only</h1>
-<p>Version 2026.12.30.3 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.30.4 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>Volume, mute and Do Not Disturb in Control4 for an Amazon Echo without Fire TV, such as an Echo, Echo Dot, Echo Studio or Echo Show. It uses Amazon's Alexa web service through the <strong>Alexa Account Agent</strong>, which holds the Amazon sign-in.</p>
 <div class="note">This uses Amazon's Alexa web service, which Amazon does not publish. An Amazon change can stop it working.</div>
@@ -43,7 +43,7 @@ th { background: #f5f5f5; }
 <table>
 <tr><th>Property</th><th>Description</th></tr>
 <tr><td>Status</td><td>Read only. Connected, or what is missing.</td></tr>
-<tr><td>Alexa Account Agent</td><td>The agent to use. Leave empty to use the only agent in the project.</td></tr>
+<tr><td>Alexa Account Agent</td><td>Read only. The agent this driver found and its state (connected, not signed in...). There is one agent per project and it is found by itself.</td></tr>
 <tr><td>Alexa Device</td><td>The Echo this driver controls, from the agent's device list. The choice is remembered.</td></tr>
 <tr><td>Volume Step</td><td>Volume change per press: 1, 2, 5 (default) or 10.</td></tr>
 <tr><td>Volume Method</td><td>Auto (default), Direct or Routine.</td></tr>
@@ -92,6 +92,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.30.4 - <em>Alexa Account Agent</em> is now a read-only line showing the agent found and its state.</li>
 <li>2026.12.30.3 - First release.</li>
 </ul>
 </body>
