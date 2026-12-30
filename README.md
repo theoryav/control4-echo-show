@@ -32,9 +32,10 @@ Only what was confirmed on real hardware is listed here.
 
 | Model | Type | Firmware | Driver version | Verified | Notes |
 |---|---|---|---|---|---|
-| Echo Show 15 | Smart display with Fire TV | Fire OS 7575.1 | 10 (before date versions) | PIN pairing, remote keys, opening Fire TV, Sleep to the Alexa home screen, launching apps from minidrivers, Alexa sign-in from the Composer tab, Alexa device list, cloud volume, typing into Fire TV search from the tile | Cloud volume was confirmed with the routine method only. Amazon limited it when changed quickly (HTTP 429), which led to the rework in 2026.12.30.1 |
+| Echo Show 15 | Smart display with Fire TV | Fire OS 7575.1 | 2026.12.30.1 | Update Driver from the earlier build (pairing and Alexa sign-in kept), cloud volume by the direct speaker-volume call: setting levels from the Control4 volume slider, with Control4 and the Echo staying in step | Mute, volume up/down holds and feedback from voice changes not confirmed yet |
+| Echo Show 15 | Smart display with Fire TV | Fire OS 7575.1 | 10 (before date versions) | PIN pairing, remote keys, opening Fire TV, Sleep to the Alexa home screen, launching apps from minidrivers, Alexa sign-in from the Composer tab, Alexa device list, cloud volume by the routine method, typing into Fire TV search from the tile | Amazon limited the routine method when volume changed quickly (HTTP 429), which led to the direct method in 2026.12.30.1 |
 
-Control4 OS tested: 4.2.1
+Control4 controller tested: CORE 3 running OS 4.2.1
 
 ## Untested or partly tested
 
@@ -42,8 +43,8 @@ These have not been confirmed on an Echo yet. Reports are welcome.
 
 | Model / feature | Status | Notes |
 |---|---|---|
-| Direct speaker-volume call and the Echo's own mute (2026.12.30.1) | Untested | If Amazon refuses it, Volume Method = Auto switches to routines by itself |
-| Volume feedback (Volume Refresh) and smooth holds (2026.12.30.1) | Untested | Simulated tests pass |
+| The Echo's own mute (2026.12.30.1) | Untested | Direct volume levels are confirmed (see above) |
+| Volume up/down holds and Volume Refresh feedback from voice changes (2026.12.30.1) | Untested | Simulated tests pass |
 | Remote tile with Remote / Search / Apps tabs | Untested | The earlier single Search page was confirmed |
 | Echo Show 21 | Untested | Uses the same Fire TV service as the Echo Show 15 |
 | Other Fire TV devices | Untested | The local remote service is the same, but this driver treats the device as an always-on display |
