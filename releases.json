@@ -2,6 +2,31 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.30.2",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-30",
+      "stable_since": null,
+      "notes": "Do Not Disturb for Echo Show with FireTV: programming command, keypad button link with LED, variable and events, with feedback from the Echo. New Echo Device - Volume Only driver for Echos without Fire TV (volume, mute, Do Not Disturb, keypad buttons), and the Echo Account Agent that holds one Amazon sign-in for them. The agent can take the sign-in an Echo Show with FireTV driver already has.",
+      "files": {
+        "echo_show_firetv.c4z": {
+          "version": "2026.12.30.2",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.2/echo_show_firetv.c4z",
+          "sha256": "3f1bfeffed639e9972ece15fcb2edec7dcb72d91953dc75c7f47ba05de80a5d5"
+        },
+        "echo_account_agent.c4z": {
+          "version": "2026.12.30.2",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.2/echo_account_agent.c4z",
+          "sha256": "174ebb5d83eee9dacb661fd78e98caf43df7d78781f35565cbd2989f7a6d83d7"
+        },
+        "echo_device_volume.c4z": {
+          "version": "2026.12.30.2",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.2/echo_device_volume.c4z",
+          "sha256": "c81c56ef8a78dd667b136c2e9e6b5721df57898ef0fcaad3597a90fdd832fc2b"
+        }
+      }
+    },
+    {
       "version": "2026.12.30.1",
       "status": "beta",
       "critical": false,

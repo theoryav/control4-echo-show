@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Echo Account Agent</title>
+<style>
+body { font-family: -apple-system, Segoe UI, Arial, sans-serif; color: #1a1a1a; max-width: 46em; margin: 0 auto; padding: 24px; line-height: 1.45; }
+h1 { margin-bottom: 0.2em; } h2 { margin-top: 1.6em; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
+code { background: #f2f2f2; padding: 1px 4px; border-radius: 3px; font-size: 90%; }
+table { border-collapse: collapse; width: 100%; margin: 0.8em 0; }
+th, td { border: 1px solid #ccc; padding: 5px 8px; text-align: left; vertical-align: top; }
+th { background: #f5f5f5; }
+.note { background: #fff7e0; border-left: 4px solid #e0a800; padding: 8px 12px; }
+</style>
+</head>
+<body>
+<h1>Echo Account Agent</h1>
+<p>Version 2026.12.30.2 &middot; THEORY &middot; Steven Stogrin</p>
+
+<p>Holds one Amazon sign-in for every <strong>Echo Device - Volume Only</strong> driver in the project. Add one agent, sign in once, and each Echo driver picks its Echo from a list.</p>
+<ul>
+<li>Every request to Amazon from the Echo drivers goes through the agent one at a time, so they are paced in one place.</li>
+<li>The agent reads the volume, mute and Do Not Disturb state of every linked Echo with one request each, every <em>Feedback Refresh</em> seconds, and passes each driver its own Echo's state.</li>
+<li>The Echo Show with FireTV driver keeps its own sign-in and does not need the agent.</li>
+</ul>
+<div class="note">This uses Amazon's Alexa web service, which Amazon does not publish. An Amazon change can stop it working.</div>
+
+<h2>Setup</h2>
+<ol>
+<li>Add <strong>Echo Account Agent</strong> to the project (Agents).</li>
+<li>If an <strong>Echo Show with FireTV</strong> driver is already signed in, the agent copies that sign-in by itself when it starts. Otherwise open the agent's <strong>Alexa Sign-in</strong> tab, choose the <em>Alexa Region</em> first, sign in to Amazon in your browser and paste back the address of the page you land on. Your password never goes into Control4.</li>
+<li><em>Echo Devices</em> then lists the speakers on the account. Add an Echo Device - Volume Only driver for each Echo and pick it in that driver's <em>Alexa Device</em>.</li>
+</ol>
+
+<h2>Properties</h2>
+<table>
+<tr><th>Property</th><th>Description</th></tr>
+<tr><td>Alexa Status</td><td>Read only. Sign-in status.</td></tr>
+<tr><td>Alexa Region</td><td>Amazon site for the account: amazon.ca, amazon.com, amazon.co.uk, amazon.com.au, amazon.de.</td></tr>
+<tr><td>Alexa Sign-in Link / Alexa Sign-in Address</td><td>For signing in without the tab: run <em>Alexa: Create Sign-in Link</em>, open the link, then paste the final page address here.</td></tr>
+<tr><td>Alexa Refresh Token</td><td>Password field. Filled in by sign-in.</td></tr>
+<tr><td>Echo Devices</td><td>Read only. The Echo devices on the account.</td></tr>
+<tr><td>Linked Echo Drivers</td><td>Read only. How many Echo Device - Volume Only drivers use this agent.</td></tr>
+<tr><td>Feedback Refresh</td><td>How often volume, mute and Do Not Disturb are read for the linked Echos: Off, 15, 30 (default) or 60 seconds.</td></tr>
+<tr><td>Updates</td><td>Current Version, Server Version, Available Versions, Automatic Updates, Stable Days and Update Status, as in every THEORY driver.</td></tr>
+<tr><td>Debug Mode</td><td>Off (default) / On. Turns itself Off after 10 minutes.</td></tr>
+</table>
+
+<h2>Actions</h2>
+<table>
+<tr><th>Action</th><th>Description</th></tr>
+<tr><td>Alexa: Create Sign-in Link</td><td>Creates an Amazon sign-in link (the Alexa Sign-in tab does this for you).</td></tr>
+<tr><td>Use Sign-in From Echo Show with FireTV</td><td>Copies the sign-in of an Echo Show with FireTV driver in the project, replacing the agent's own.</td></tr>
+<tr><td>Refresh Echo Devices</td><td>Signs in again and re-reads the device list.</td></tr>
+<tr><td>Sign Out</td><td>Forgets the sign-in.</td></tr>
+<tr><td>Print Diagnostics</td><td>Prints the sign-in state, device count and linked drivers. No account details.</td></tr>
+<tr><td>Check for Updates / Install Selected Version / Update to Latest Stable</td><td>Updates from GitHub.</td></tr>
+</table>
+
+<h2>Technical reference</h2>
+<ul>
+<li>Sign-in and requests: see the Echo Show with FireTV documentation (same code, <code>alexa_account.lua</code>).</li>
+<li>Driver messages (<code>C4:SendToDevice</code>): from drivers <code>ECHO_HELLO</code> {DEVICE_ID, LABEL}, <code>ECHO_SEND</code> {DEVICE_ID, REQ, LABEL, KIND level|mute|dnd, VALUE, PREF}, <code>ECHO_READ</code> {DEVICE_ID, REQ, LABEL}, <code>ECHO_BYE</code>; to drivers <code>ECHO_DEVICES</code> {LIST, STATUS, SIGNED_IN}, <code>ECHO_RESULT</code> {REQ, CODE, RETRY_MS, METHOD}, <code>ECHO_STATE</code> {LABEL, VOLUME, MUTED, DND}, <code>ECHO_AGENT_HELLO</code> after the agent starts.</li>
+<li>Sign-in sharing: <code>ECHO_SHARE_REQUEST</code> {AGENT_ID} to Echo Show with FireTV drivers, answered with <code>ECHO_SHARE_TOKEN</code> {TOKEN, REGION}. Accepted only within 60 seconds of asking, and never over a sign-in made in the agent unless the action asked for it.</li>
+</ul>
+
+<h2>Version history</h2>
+<ul>
+<li>2026.12.30.2 - First release.</li>
+</ul>
+</body>
+</html>

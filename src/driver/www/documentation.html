@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>Echo Show (Fire TV)</title>
+<title>Echo Show with FireTV</title>
 <style>
 body { font-family: -apple-system, Segoe UI, Arial, sans-serif; color: #1a1a1a; max-width: 46em; margin: 0 auto; padding: 24px; line-height: 1.45; }
 h1 { margin-bottom: 0.2em; } h2 { margin-top: 1.6em; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
@@ -14,8 +14,8 @@ th { background: #f5f5f5; }
 </style>
 </head>
 <body>
-<h1>Echo Show (Fire TV)</h1>
-<p>Version 2026.12.30.1 &middot; THEORY &middot; Steven Stogrin</p>
+<h1>Echo Show with FireTV</h1>
+<p>Version 2026.12.30.2 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>Controls an Amazon <strong>Echo Show 15</strong> or <strong>Echo Show 21</strong> as an always-on Control4 television.
 The built-in Fire TV is the TV's input, and Fire TV apps are launched through Control4 Universal Minidrivers bound to the driver's App inputs.</p>
@@ -95,6 +95,19 @@ The driver appears in your Amazon account as a registered device named "Control4
 <li><strong>Rate limits.</strong> If Amazon answers HTTP 429 (too many requests), the driver keeps the shown level, waits as long as Amazon asks (or 5, 15, 30, then 60 seconds) and then sends the newest level by itself.</li>
 </ul>
 
+<h2 id="dnd">Do Not Disturb and keypads</h2>
+<p>Do Not Disturb goes through the same Amazon sign-in as volume. It works whenever the driver is signed in, whatever Volume Control is set to.</p>
+<ul>
+<li><strong>Programming:</strong> the <em>Do Not Disturb</em> command (On, Off or Toggle), plus <em>Mute</em> (On, Off or Toggle), <em>Volume Up</em> and <em>Volume Down</em>.</li>
+<li><strong>Keypads:</strong> connect a keypad button to the driver's <em>Do Not Disturb</em> button link (300). A press toggles it, and the LED is lit while Do Not Disturb is on. Set the button's LED behaviour to <em>Follow Connection</em>. There are also <em>Mute</em> (301), <em>Volume Up</em> (302) and <em>Volume Down</em> (303) links. Holding Volume Up or Down ramps. The LED colours come from <em>Keypad LED On Color</em> and <em>Keypad LED Off Color</em>.</li>
+<li><strong>Variables and events:</strong> <code>DO_NOT_DISTURB</code>, <code>MUTED</code>, <code>VOLUME</code>, and the events <em>Do Not Disturb On</em> and <em>Do Not Disturb Off</em>.</li>
+<li><strong>Feedback:</strong> changes made by voice, on the Echo or in the Alexa app show up with the volume reads (Volume Refresh). A change you just made is never undone by an older reading.</li>
+</ul>
+<p>The keypad links are new in 2026.12.30.2. If they don't appear after Update Driver, Composer may need the driver removed and added again before it shows new connections. The commands, variables and events work without that.</p>
+
+<h2 id="agent">Sharing the sign-in with Echo Device - Volume Only</h2>
+<p>Echos without Fire TV use the <strong>Echo Device - Volume Only</strong> driver, which signs in through the <strong>Echo Account Agent</strong>. When the agent is added and has no sign-in, it asks this driver for its sign-in, so you sign in to Amazon once. The sign-in stays on the controller, and this driver only gives it to an Echo Account Agent. This driver keeps its own sign-in and works with or without the agent.</p>
+
 <h2>Properties</h2>
 <table>
 <tr><th>Property</th><th>Description</th></tr>
@@ -124,6 +137,9 @@ The driver appears in your Amazon account as a registered device named "Control4
 <tr><td>Volume Refresh</td><td>How often the driver reads the Echo's volume while the room is on: Off, 15, 30 (default) or 60 seconds.</td></tr>
 <tr><td>Volume Level</td><td>Read only. The volume Control4 shows (0-100).</td></tr>
 <tr><td>Alexa Status</td><td>Read only. Sign-in and volume status.</td></tr>
+<tr><th colspan="2">Do Not Disturb and Keypads</th></tr>
+<tr><td>Do Not Disturb</td><td>Read only. On, Off, or Unknown before the first reading.</td></tr>
+<tr><td>Keypad LED On Color / Off Color</td><td>LED colours for the Do Not Disturb and Mute button links (default red / off).</td></tr>
 <tr><th colspan="2">Diagnostics</th></tr>
 <tr><td>Mini Apps</td><td>Read only. The apps bound to App 1-25 and the package each launches.</td></tr>
 <tr><td>Last Commands Received</td><td>Read only. The last 10 commands from Control4, newest first.</td></tr>
@@ -160,9 +176,13 @@ The driver appears in your Amazon account as a registered device named "Control4
 <tr><td>Send Text</td><td>Type text into the field on screen, for example a search. Fills the whole field when the Fire TV keyboard is showing, otherwise types one character at a time.</td></tr>
 <tr><td>Sleep</td><td>Return the Echo to its Alexa home screen.</td></tr>
 <tr><td>Set Volume</td><td>Set the volume to 0-100 (Volume Control must be Alexa Cloud).</td></tr>
+<tr><td>Do Not Disturb</td><td>Do Not Disturb On, Off or Toggle (needs the Alexa sign-in).</td></tr>
+<tr><td>Mute</td><td>Mute On, Off or Toggle (Alexa Cloud volume).</td></tr>
+<tr><td>Volume Up / Volume Down</td><td>One Volume Step up or down (Alexa Cloud volume).</td></tr>
 <tr><td>Send Key</td><td>Send one Fire TV key: home, back, menu, select, dpad_up/down/left/right, volume_up/down, mute, sleep, wakeup, epg, power, backspace.</td></tr>
 </table>
-<p>Events: <strong>Paired</strong>, and <strong>Pairing Lost</strong> (the Echo rejected the token; pair again).</p>
+<p>Events: <strong>Paired</strong>, <strong>Pairing Lost</strong> (the Echo rejected the token; pair again), <strong>Do Not Disturb On</strong> and <strong>Do Not Disturb Off</strong>.</p>
+<p>Variables: <code>DO_NOT_DISTURB</code> (true/false), <code>MUTED</code> (true/false), <code>VOLUME</code> (0-100).</p>
 
 <h2>Connections</h2>
 <table>
@@ -171,6 +191,7 @@ The driver appears in your Amazon account as a registered device named "Control4
 <tr><td>7000</td><td>Room Selection - Output</td><td>VIDEO_SELECTION, AUDIO_VOLUME, AUDIO_SELECTION</td></tr>
 <tr><td>1001</td><td>Fire TV</td><td>HDMI input (optional). Selecting it opens Fire TV.</td></tr>
 <tr><td>3051-3075</td><td>App 1 - App 25</td><td>RF_MINI_APP. Inputs above x099 raise no events on a TV proxy, so this range is used.</td></tr>
+<tr><td>300 / 301 / 302 / 303</td><td>Do Not Disturb / Mute / Volume Up / Volume Down</td><td>BUTTON_LINK for keypad buttons (LED behaviour: Follow Connection).</td></tr>
 <tr><td>5002</td><td>Echo Show Search (remote tile)</td><td>UIBUTTON (uibutton proxy with web view). Its SELECT carries the room, used to select the Echo Show there.</td></tr>
 </table>
 
@@ -200,10 +221,13 @@ The driver appears in your Amazon account as a registered device named "Control4
 <li>Alexa Sign-in tab: <code>www/alexa/signin.html</code>, opened by Composer with <code>apihost</code>, <code>apitoken</code> and <code>driverid</code>. It builds the PKCE link in the page, sends <code>ALEXA_SIGNIN_COMPLETE</code> {ADDRESS, VERIFIER, DEVICE_ID} through <code>POST /api/v1/items/&lt;driverid&gt;/commands</code>, and gets status from <code>C4:SendDataToUI('ALEXA_SIGNIN', ...)</code> through the controller's datatoui subscription.</li>
 <li>Alexa sign-in: Amazon device-registration login with PKCE (S256) on <code>www.amazon.com/ap/signin</code>, then <code>POST api.amazon.com/auth/register</code> with the authorization code, which returns the refresh token.</li>
 <li>Alexa volume: <code>POST api.&lt;amazon&gt;/ap/exchangetoken/cookies</code> (refresh token to cookies), <code>GET /api/language</code> (csrf), <code>/api/users/me</code>, <code>/api/devices-v2/device</code>, <code>/api/devices/deviceType/dsn/audio/v1/allDeviceVolumes</code>, <code>POST /api/devices/&lt;deviceType&gt;/&lt;serial&gt;/audio/v2/speakerVolume</code> <code>{"dsn","deviceType","volume":0-100,"synchronous":true}</code> and <code>.../speakerVolume/mute</code> <code>{"dsn","deviceType","mute":true|false,"synchronous":true}</code>, with <code>POST /api/behaviors/preview</code> (<code>Alexa.DeviceControls.Volume</code>) as the fallback.</li>
+<li>Do Not Disturb: <code>GET /api/dnd/device-status-list</code> (<code>doNotDisturbDeviceStatusList[]</code> with <code>deviceSerialNumber</code> and <code>enabled</code>), and <code>PUT /api/dnd/status</code> <code>{"deviceSerialNumber","deviceType","enabled":true|false}</code>.</li>
+<li>Sign-in sharing: the Echo Account Agent sends <code>ECHO_SHARE_REQUEST</code> {AGENT_ID}; this driver answers <code>ECHO_SHARE_TOKEN</code> {TOKEN, REGION} with <code>C4:SendToDevice</code>, only to a device running <code>echo_account_agent.c4z</code>.</li>
 </ul>
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.30.2 - Do Not Disturb: programming command, keypad button link with LED, variable and events, with feedback from the Echo. Keypad links for Mute and Volume Up/Down. Can hand its Amazon sign-in to the Echo Account Agent. Now called Echo Show with FireTV.</li>
 <li>2026.12.30.1 - Volume rework. The level updates the moment you press, and the slider no longer jumps back while Amazon catches up. Volume goes through Amazon's direct speaker-volume call (quick, with a real mute), falling back to routines if Amazon refuses it (Volume Method). Holding volume ramps smoothly. Control4 follows volume and mute changes made by voice, on the Echo or in the Alexa app (Volume Refresh). HTTP 429 honours Retry-After with shorter first waits. Date-based versions, updates from GitHub and Driver Hub reports.</li>
 <li>10 - The tile is now a full remote with Remote, Search and Apps tabs, so typing no longer means leaving the remote. Opening it makes the Echo Show the room's source (Remote Tile Selects Echo Show).</li>
 <li>9 - Echo Show Search tile: a text screen in the Control4 app and on touchscreens that types into Fire TV search and text fields, with Backspace and Enter/OK.</li>

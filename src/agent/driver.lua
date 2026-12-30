@@ -1,0 +1,390 @@
+--[[
+	Echo Account Agent - THEORY
+
+	One Amazon sign-in for every Echo Device - Volume Only driver in the project.
+	The agent holds the sign-in, lists the account's Echo devices, sends every
+	request to Amazon through one queue (so they are paced in one place), and
+	reads volume, mute and Do Not Disturb for all linked Echos with one request
+	each, pushing the results to the drivers that use them.
+
+	Sign-in: the Alexa Sign-in tab, or "Use Sign-in From Echo Show" to copy the
+	sign-in an Echo Show with FireTV driver already has (it stays on the
+	controller). With no sign-in yet, the agent asks any Echo Show with FireTV
+	driver for it once at startup.
+
+	Messages (C4:SendToDevice, both ways):
+	  driver -> agent  ECHO_HELLO   {DEVICE_ID, LABEL}
+	                   ECHO_SEND    {DEVICE_ID, REQ, LABEL, KIND, VALUE, PREF}
+	                   ECHO_READ    {DEVICE_ID, REQ, LABEL}
+	                   ECHO_BYE     {DEVICE_ID}
+	  agent -> driver  ECHO_DEVICES {LIST, STATUS, SIGNED_IN, AGENT_ID}
+	                   ECHO_RESULT  {REQ, CODE, RETRY_MS, METHOD}
+	                   ECHO_STATE   {LABEL, VOLUME, MUTED, DND, REQ}
+	  agent -> Echo Show with FireTV  ECHO_SHARE_REQUEST {AGENT_ID}
+	  Echo Show with FireTV -> agent  ECHO_SHARE_TOKEN   {TOKEN, REGION}
+
+	Manufacturer: THEORY   Creator: Steven Stogrin
+]]
+
+DRIVER_VERSION = '2026.12.30.2'
+UPDATE_REPO = 'theoryav/control4-echo-show'
+
+require('hub_reporter')
+require('theory_updater')
+require('alexa_account')
+
+local DEBUG_TIMEOUT_MS = 10 * 60 * 1000
+local SHOW_FILE = 'echo_show_firetv.c4z'
+local VOLUME_FILE = 'echo_device_volume.c4z'
+
+Agent = Agent or {}
+Agent.consumers = Agent.consumers or {}   -- device id -> { label = , seen = os.time() }
+Agent.devs = Agent.devs or {}             -- label -> { deviceType, serial, directRefused }
+
+--------------------------------------------------------------------------------
+-- Debug (default Off, turns itself Off after 10 minutes)
+--------------------------------------------------------------------------------
+
+DebugEnabled = false
+DebugTimer = nil
+
+function dbg(fmt, ...)
+	if (not DebugEnabled) then return end
+	local ok, msg = pcall(string.format, fmt, ...)
+	print('[EchoAgent] ' .. (ok and msg or tostring(fmt)))
+end
+
+function SetDebug(value)
+	if (DebugTimer) then DebugTimer:Cancel() DebugTimer = nil end
+	DebugEnabled = (value == 'On')
+	if (DebugEnabled) then
+		print('[EchoAgent] Debug Mode On - turns Off automatically in 10 minutes')
+		DebugTimer = C4:SetTimer(DEBUG_TIMEOUT_MS, function()
+			DebugTimer = nil
+			DebugEnabled = false
+			C4:UpdateProperty('Debug Mode', 'Off')
+			print('[EchoAgent] Debug Mode turned Off automatically')
+		end)
+	end
+end
+
+local function myId()
+	local id
+	pcall(function() id = C4:GetDeviceID() end)
+	return id
+end
+
+--------------------------------------------------------------------------------
+-- Account hooks
+--------------------------------------------------------------------------------
+
+local function deviceLabels()
+	local labels = {}
+	for _, d in ipairs(Alexa.devices or {}) do labels[#labels + 1] = d.label end
+	return labels
+end
+
+-- Everything a linked driver needs to know about the account.
+local function devicesMessage()
+	return {
+		LIST = table.concat(deviceLabels(), ','),
+		STATUS = Properties['Alexa Status'] or '',
+		SIGNED_IN = AlexaRefreshToken() and 'Yes' or 'No',
+		AGENT_ID = myId(),
+	}
+end
+
+local function tell(id, cmd, params)
+	local ok, err = pcall(function() C4:SendToDevice(id, cmd, params) end)
+	if (not ok) then dbg('could not reach device %s: %s', tostring(id), tostring(err)) end
+end
+
+local lastBroadcast
+local function broadcastDevices(force)
+	local msg = devicesMessage()
+	local key = msg.LIST .. '|' .. msg.STATUS .. '|' .. msg.SIGNED_IN
+	if (not force and key == lastBroadcast) then return end
+	lastBroadcast = key
+	for id in pairs(Agent.consumers) do tell(id, 'ECHO_DEVICES', msg) end
+end
+
+local function updateCounts()
+	local n = 0
+	for _ in pairs(Agent.consumers) do n = n + 1 end
+	C4:UpdateProperty('Linked Echo Drivers', tostring(n))
+end
+
+AlexaHost.appName = 'Control4 Echo Agent'
+AlexaHost.log = function(msg) dbg('%s', msg) end
+AlexaHost.onDevices = function(list)
+	local labels = {}
+	for _, d in ipairs(list) do
+		labels[#labels + 1] = d.label
+		local keep = Agent.devs[d.label]
+		Agent.devs[d.label] = { deviceType = d.deviceType, serial = d.serial,
+			directRefused = keep and keep.serial == d.serial and keep.directRefused or nil }
+	end
+	C4:UpdateProperty('Echo Devices', (#labels > 0) and table.concat(labels, ', ') or 'none')
+	if (#list > 0) then AlexaStatus('Connected - %d Echo device%s', #list, #list == 1 and '' or 's') end
+	broadcastDevices(true)
+	return #list > 0
+end
+AlexaHost.onSignIn = function()
+	AgentReset()
+end
+
+AlexaHost.onStatus = function() broadcastDevices() end
+
+--------------------------------------------------------------------------------
+-- Serving the Echo drivers
+--------------------------------------------------------------------------------
+
+-- The device behind a label, once the device list is known.
+local function withDevice(label, callback)
+	AlexaWithSession(function(ok)
+		callback(ok and Agent.devs[label] or nil)
+	end)
+end
+
+local function stateFor(label, vols, dnds)
+	local dev = Agent.devs[label]
+	if (dev == nil) then return nil end
+	local v = vols and vols[dev.serial]
+	local d = dnds and dnds[dev.serial]
+	return {
+		LABEL = label,
+		VOLUME = v and tostring(v.volume) or '',
+		MUTED = v and (v.muted and 'True' or 'False') or '',
+		DND = (d == nil) and '' or (d and 'True' or 'False'),
+	}
+end
+
+local function handleSend(p)
+	local id = tonumber(p.DEVICE_ID)
+	local req = p.REQ
+	local kind = tostring(p.KIND or '')
+	if (id == nil or (kind ~= 'level' and kind ~= 'mute' and kind ~= 'dnd')) then return end
+	local value
+	if (kind == 'level') then value = math.max(0, math.min(100, math.floor(tonumber(p.VALUE) or 0)))
+	else value = (tostring(p.VALUE) == 'True') end
+	withDevice(p.LABEL, function(dev)
+		if (dev == nil) then
+			tell(id, 'ECHO_RESULT', { REQ = req, CODE = AlexaRefreshToken() and '404' or '', METHOD = '' })
+			return
+		end
+		AlexaApi.send(dev, kind, value, p.PREF or 'Auto', function(code, retryMs, method)
+			tell(id, 'ECHO_RESULT', { REQ = req, CODE = code and tostring(code) or '',
+				RETRY_MS = retryMs and tostring(retryMs) or '', METHOD = method or '' })
+		end)
+	end)
+end
+
+local function handleRead(p)
+	local id = tonumber(p.DEVICE_ID)
+	if (id == nil) then return end
+	local label, req = p.LABEL, p.REQ
+	AlexaApi.readVolumes(function(vols)
+		AlexaApi.readDnd(function(dnds)
+			local st = stateFor(label, vols, dnds) or { LABEL = label, VOLUME = '', MUTED = '', DND = '' }
+			st.REQ = req
+			tell(id, 'ECHO_STATE', st)
+		end)
+	end)
+end
+
+-- Feedback: one read of every volume and every Do Not Disturb state, pushed
+-- to each linked driver.
+local function poll()
+	if (next(Agent.consumers) == nil or not AlexaRefreshToken() or AlexaSigningIn()) then return end
+	AlexaApi.readVolumes(function(vols)
+		AlexaApi.readDnd(function(dnds)
+			for id, c in pairs(Agent.consumers) do
+				local st = c.label and stateFor(c.label, vols, dnds)
+				if (st) then tell(id, 'ECHO_STATE', st) end
+			end
+		end)
+	end)
+end
+
+function AgentStartPoll()
+	if (Agent.pollTimer) then Agent.pollTimer:Cancel() Agent.pollTimer = nil end
+	local s = tonumber(string.match(Properties['Feedback Refresh'] or '30 seconds', '^(%d+)'))
+	if (s == nil) then return end
+	Agent.pollTimer = C4:SetTimer(s * 1000, function() pcall(poll) end, true)
+end
+
+-- Ask the Echo Show with FireTV drivers for their sign-in.
+function AgentRequestShare(manual)
+	local shows = C4:GetDevicesByC4iName(SHOW_FILE) or {}
+	local any = false
+	Agent.shareUntil = os.time() + 60
+	for id in pairs(shows) do
+		any = true
+		tell(id, 'ECHO_SHARE_REQUEST', { AGENT_ID = myId() })
+	end
+	if (manual and not any) then AlexaStatus('No Echo Show with FireTV driver found - use the Alexa Sign-in tab') end
+	return any
+end
+
+local function acceptShare(p)
+	local token = tostring(p.TOKEN or ''):gsub('^%s+', ''):gsub('%s+$', '')
+	if (token == '') then return end
+	-- only when asked for, and never over a sign-in made here
+	if (Agent.shareUntil == nil or os.time() > Agent.shareUntil) then dbg('sign-in offer ignored (not asked for)') return end
+	if (AlexaRefreshToken() and not Agent.shareReplace) then dbg('sign-in offer ignored (already signed in)') return end
+	Agent.shareUntil, Agent.shareReplace = nil, nil
+	if (p.REGION and p.REGION ~= '') then C4:UpdateProperty('Alexa Region', p.REGION) end
+	C4:UpdateProperty('Alexa Refresh Token', token)
+	AlexaStatus('Signed in with the Echo Show with FireTV sign-in - connecting')
+	AgentReset()
+end
+
+-- Drivers that were linked before a reload say hello again; ask them.
+local function findConsumers()
+	for id in pairs(C4:GetDevicesByC4iName(VOLUME_FILE) or {}) do
+		tell(id, 'ECHO_AGENT_HELLO', devicesMessage())
+	end
+end
+
+function AgentReset()
+	AlexaForget()
+	if (AlexaRefreshToken()) then
+		AlexaWithSession(function() end) -- sign in and list devices now
+	else
+		AlexaStatus('Not signed in - use the Alexa Sign-in tab')
+		C4:UpdateProperty('Echo Devices', 'none')
+		broadcastDevices(true)
+	end
+end
+
+function AgentSignOut()
+	C4:UpdateProperty('Alexa Refresh Token', '')
+	AlexaForget()
+	C4:UpdateProperty('Echo Devices', 'none')
+	AlexaStatus('Signed out')
+	broadcastDevices(true)
+end
+
+function AgentReport()
+	local list = {}
+	for id, c in pairs(Agent.consumers) do list[#list + 1] = tostring(c.label or '(no Echo chosen)') end
+	table.sort(list)
+	local methods = {}
+	for label, d in pairs(Agent.devs) do
+		if (d.directRefused) then methods[#methods + 1] = label .. ': routine' end
+	end
+	return table.concat({
+		'Echo Account Agent ' .. DRIVER_VERSION,
+		'Alexa Status    : ' .. tostring(Properties['Alexa Status']),
+		'Signed in       : ' .. tostring(AlexaRefreshToken() ~= nil),
+		'Alexa Region    : ' .. tostring(Properties['Alexa Region']),
+		'Echo devices    : ' .. tostring(#(Alexa.devices or {})),
+		'Linked drivers  : ' .. tostring(#list) .. ((#list > 0) and (' (' .. table.concat(list, ', ') .. ')') or ''),
+		'Requests queued : ' .. tostring(#(Alexa.queue or {})) .. (Alexa.busy and ' (one with Amazon)' or ''),
+		'Routine method  : ' .. ((#methods > 0) and table.concat(methods, ', ') or 'none'),
+		'Feedback        : ' .. tostring(Properties['Feedback Refresh']),
+	}, '\n')
+end
+
+--------------------------------------------------------------------------------
+-- Driver entry points
+--------------------------------------------------------------------------------
+
+function ExecuteCommand(strCommand, tParams)
+	tParams = tParams or {}
+	if (strCommand == 'LUA_ACTION' and tParams.ACTION) then strCommand = tParams.ACTION end
+	local ok, err = pcall(function()
+		if (strCommand == 'ECHO_HELLO') then
+			local id = tonumber(tParams.DEVICE_ID)
+			if (id == nil) then return end
+			local label = tParams.LABEL
+			if (label == '' or label == 'none') then label = nil end
+			Agent.consumers[id] = { label = label, seen = os.time() }
+			updateCounts()
+			tell(id, 'ECHO_DEVICES', devicesMessage())
+			if (AlexaRefreshToken() and not Alexa.devices) then AlexaWithSession(function() end) end
+		elseif (strCommand == 'ECHO_BYE') then
+			local id = tonumber(tParams.DEVICE_ID)
+			if (id) then Agent.consumers[id] = nil updateCounts() end
+		elseif (strCommand == 'ECHO_SEND') then handleSend(tParams)
+		elseif (strCommand == 'ECHO_READ') then handleRead(tParams)
+		elseif (strCommand == 'ECHO_SHARE_TOKEN') then acceptShare(tParams)
+		elseif (strCommand == 'ALEXA_SIGNIN_LINK') then AlexaCreateSignInLink()
+		elseif (strCommand == 'ALEXA_SIGNIN_COMPLETE') then
+			AlexaCompleteSignIn(tParams.ADDRESS, { deviceId = tParams.DEVICE_ID, verifier = tParams.VERIFIER })
+		elseif (strCommand == 'ALEXA_STATUS_REQUEST') then AlexaPushStatus()
+		elseif (strCommand == 'USE_SHOW_SIGNIN') then
+			Agent.shareReplace = true
+			AgentRequestShare(true)
+		elseif (strCommand == 'REFRESH_DEVICES') then AgentReset()
+		elseif (strCommand == 'SIGN_OUT') then AgentSignOut()
+		elseif (strCommand == 'DIAGNOSTICS') then print(AgentReport())
+		else
+			dbg('unhandled command: %s', tostring(strCommand))
+		end
+	end)
+	if (not ok) then dbg('error in %s: %s', tostring(strCommand), tostring(err)) end
+end
+
+function OnPropertyChanged(strProperty)
+	local value = Properties[strProperty]
+	if (strProperty == 'Debug Mode') then
+		SetDebug(value)
+	elseif (strProperty == 'Alexa Sign-in Address') then
+		if (value and value ~= '') then
+			C4:UpdateProperty('Alexa Sign-in Address', '') -- single use
+			AlexaCompleteSignIn(value)
+		end
+	elseif (strProperty == 'Alexa Refresh Token' or strProperty == 'Alexa Region') then
+		AgentReset()
+	elseif (strProperty == 'Feedback Refresh') then
+		AgentStartPoll()
+	end
+end
+
+function OnDriverInit()
+	C4:UpdateProperty('Debug Mode', 'Off')
+	SetDebug('Off')
+end
+
+local function addonsSetup()
+	pcall(function()
+		HubReporter.Setup({
+			name = 'Echo Account Agent',
+			version = DRIVER_VERSION,
+			actions = {
+				{ id = 'agent_report', label = 'Echo Agent Report', readonly = true,
+					description = 'Sign-in state, Echo device count and linked drivers (no account details)',
+					run = function() return AgentReport() end },
+			},
+			state = function()
+				local n = 0
+				for _ in pairs(Agent.consumers) do n = n + 1 end
+				return { alexa = Properties['Alexa Status'], devices = #(Alexa.devices or {}), linked = n }
+			end,
+		})
+	end)
+	pcall(function()
+		TheoryUpdater.Setup({ repo = UPDATE_REPO, version = DRIVER_VERSION, log = function(m) dbg('updater: %s', tostring(m)) end })
+	end)
+end
+
+function OnDriverLateInit()
+	addonsSetup()
+	updateCounts()
+	AgentStartPoll()
+	if (AlexaRefreshToken()) then
+		AgentReset()
+	else
+		AlexaStatus('Not signed in - use the Alexa Sign-in tab')
+		C4:UpdateProperty('Echo Devices', 'none')
+		AgentRequestShare(false) -- an Echo Show with FireTV may already be signed in
+	end
+	findConsumers()
+end
+
+function OnDriverDestroyed()
+	if (DebugTimer) then DebugTimer:Cancel() end
+	if (Agent.pollTimer) then Agent.pollTimer:Cancel() Agent.pollTimer = nil end
+	for id in pairs(Agent.consumers) do tell(id, 'ECHO_DEVICES', { LIST = '', STATUS = 'Echo Account Agent removed', SIGNED_IN = 'No', AGENT_ID = '' }) end
+end

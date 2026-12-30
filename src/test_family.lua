@@ -1,0 +1,534 @@
+-- Simulated Control4 project with several THEORY Echo drivers at once:
+-- Echo Account Agent, two Echo Device - Volume Only drivers and an Echo Show
+-- with FireTV. Each driver runs in its own sandbox with its own C4 object,
+-- Properties and PersistData; C4:SendToDevice is delivered between them.
+-- Run from the repo root:  lua src/test_family.lua
+--
+-- Covers: first-time installs (nothing stored yet), the agent taking the Echo
+-- Show's sign-in, device lists, volume and mute through the agent, feedback
+-- pushed by the agent, Do Not Disturb (both drivers), keypad buttons and LEDs,
+-- programming commands, the agent going missing, and per-driver updates.
+
+local SRC = arg and arg[0] and arg[0]:match('^(.*)/[^/]*$') or '.'
+
+-------------------------------------------------------------------------------
+-- Clock, timers, HTTP (shared by every driver)
+-------------------------------------------------------------------------------
+local now_ms = 0
+local timers = {}
+local function T_set(ms, fn, rep)
+	local t = { at = now_ms + ms, ms = ms, fn = fn, rep = rep, live = true }
+	function t:Cancel() self.live = false end
+	timers[#timers + 1] = t
+	return t
+end
+local pending = {}
+local function advance(ms)
+	local target = now_ms + ms
+	while true do
+		local nxt
+		for _, t in ipairs(timers) do
+			if t.live and t.at <= target and (nxt == nil or t.at < nxt.at) then nxt = t end
+		end
+		if not nxt then break end
+		now_ms = nxt.at
+		if nxt.rep then nxt.at = nxt.at + nxt.ms else nxt.live = false end
+		nxt.fn(nxt)
+	end
+	now_ms = target
+end
+local function settle() advance(5) end
+local real_time = os.time
+os.time = function(t) if t then return real_time(t) end return 1800000000 + math.floor(now_ms / 1000) end
+
+local function newUrl()
+	local u = { opts = {} }
+	function u:SetOption(k, v) self.opts[k] = v return self end
+	function u:SetOptions() return self end
+	function u:OnDone(fn) self.done = fn return self end
+	local function add(self, method, url, body, headers)
+		self.method, self.url, self.body, self.headers, self.at = method, url, body, headers, now_ms
+		pending[#pending + 1] = self
+		return self
+	end
+	function u:Get(url, headers) return add(self, 'GET', url, '', headers) end
+	function u:Post(url, body, headers) return add(self, 'POST', url, body, headers) end
+	function u:Put(url, body, headers) return add(self, 'PUT', url, body, headers) end
+	return u
+end
+local function reply(req, code, body, headers)
+	for i, r in ipairs(pending) do if r == req then table.remove(pending, i) break end end
+	req.done(req, { { code = code, body = body or '', headers = headers or {} } }, 0, nil)
+	settle()
+end
+local function find(pat, method)
+	for i = #pending, 1, -1 do
+		local r = pending[i]
+		if r.url:find(pat, 1, true) and (method == nil or r.method == method) then return r end
+	end
+end
+local function count(pat)
+	local n = 0
+	for _, r in ipairs(pending) do if r.url:find(pat, 1, true) then n = n + 1 end end
+	return n
+end
+
+-------------------------------------------------------------------------------
+-- Sandboxed drivers
+-------------------------------------------------------------------------------
+local drivers = {}      -- id -> env
+local byFile = {}       -- file -> { [id] = name }
+
+local function loadDefaults(env, path)
+	local f = assert(io.open(path))
+	local x = f:read('*a') f:close()
+	for block in x:gmatch('<property>(.-)</property>') do
+		local name = block:match('<name>(.-)</name>')
+		local def = block:match('<default>(.-)</default>') or ''
+		if name then env.Properties[name] = def end
+	end
+end
+
+local function newDriver(id, dir, file, persist)
+	local env = setmetatable({}, { __index = _G })
+	env._G = env
+	env.Properties = {}
+	env.PersistData = persist or {}
+	env.notes = {}      -- SendToProxy log
+	env.vars = {}
+	env.events = {}
+	env.printed = {}
+	env.print = function(...) local t = {} for i = 1, select('#', ...) do t[#t + 1] = tostring(select(i, ...)) end env.printed[#env.printed + 1] = table.concat(t, ' ') end
+	local C4 = setmetatable({}, { __index = function() return function() end end })
+	env.C4 = C4
+	function C4:url() return newUrl() end
+	function C4:SetTimer(ms, fn, rep) return T_set(ms, fn, rep) end
+	function C4:UpdateProperty(k, v) env.Properties[k] = v end
+	function C4:UpdatePropertyList(k, list, v) env.Properties[k] = v env.lists = env.lists or {} env.lists[k] = list end
+	function C4:SendToProxy(b, cmd, params, kind) env.notes[#env.notes + 1] = { b = b, cmd = cmd, params = params } end
+	function C4:GetDeviceID() return id end
+	function C4:GetDriverFileName() return file end
+	function C4:GetDevicesByC4iName(name)
+		local out = {}
+		for k, v in pairs(byFile[name] or {}) do out[k] = v end
+		return out
+	end
+	function C4:SendToDevice(target, cmd, params)
+		local copy = {}
+		for k, v in pairs(params or {}) do copy[k] = (v ~= nil) and tostring(v) or nil end
+		T_set(1, function()
+			local d = drivers[target]
+			if d and d.ExecuteCommand then d.ExecuteCommand(cmd, copy) end
+		end)
+	end
+	function C4:AddVariable(name, val) env.vars[name] = val end
+	function C4:SetVariable(name, val) env.vars[name] = val end
+	function C4:FireEvent(name) env.events[#env.events + 1] = name end
+	function C4:Base64Encode(s) return s end
+	function C4:Hash() return 'aGFzaA==' end
+	function C4:PersistGetValue() end   -- nothing stored yet: returns no value at all
+	function C4:GetBoundConsumerDevices() return {} end
+	function C4:GetProxyDevicesById() return {} end
+	function C4:GetDeviceVariable() return nil end
+	function C4:GetDriverConfigInfo() return nil end
+	env.C4SystemEvents = { OnPIP = 1 }
+	env.require = function(name)
+		env.__loaded = env.__loaded or {}
+		if env.__loaded[name] then return env.__loaded[name] end
+		local fn
+		for _, d in ipairs({ dir, 'common' }) do
+			fn = loadfile(SRC .. '/' .. d .. '/' .. name .. '.lua')
+			if fn then break end
+		end
+		assert(fn, 'module not found: ' .. name)
+		setfenv(fn, env)
+		env.__loaded[name] = fn() or true
+		return env.__loaded[name]
+	end
+	loadDefaults(env, SRC .. '/' .. dir .. '/driver.xml')
+	drivers[id] = env
+	byFile[file] = byFile[file] or {}
+	byFile[file][id] = file
+	local fn = assert(loadfile(SRC .. '/' .. dir .. '/driver.lua'))
+	setfenv(fn, env)
+	fn()
+	return env
+end
+
+local function start(env)
+	env.OnDriverInit()
+	env.OnDriverLateInit()
+	settle()
+end
+
+local function setProp(env, name, value)
+	env.Properties[name] = value
+	env.OnPropertyChanged(name)
+	settle()
+end
+
+local function lastNote(env, cmd, binding)
+	for i = #env.notes, 1, -1 do
+		local n = env.notes[i]
+		if n.cmd == cmd and (binding == nil or n.b == binding) then return n.params end
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Amazon fixtures
+-------------------------------------------------------------------------------
+local DEVICES = '{"devices":[' ..
+	'{"deviceFamily":"KNIGHT","serialNumber":"SHOW0001","deviceType":"A4ZXE0RM7LQ7A","accountName":"Test Show"},' ..
+	'{"deviceFamily":"ECHO","serialNumber":"DOT00001","deviceType":"A2DOT","accountName":"Test Dot"},' ..
+	'{"deviceFamily":"ECHO","serialNumber":"STUDIO01","deviceType":"A3STU","accountName":"Test Studio"},' ..
+	'{"deviceFamily":"TABLET","serialNumber":"TAB00001","deviceType":"ATAB","accountName":"Tablet"}]}'
+local vol = { SHOW0001 = 30, DOT00001 = 20, STUDIO01 = 40 }
+local muted = {}
+local dnd = { SHOW0001 = false, DOT00001 = false, STUDIO01 = false }
+
+local function volumesBody()
+	local parts = {}
+	for _, s in ipairs({ 'SHOW0001', 'DOT00001', 'STUDIO01' }) do
+		parts[#parts + 1] = string.format('{"dsn":"%s","speakerVolume":%d,"speakerMuted":%s}', s, vol[s], tostring(muted[s] == true))
+	end
+	return '{"volumes":[' .. table.concat(parts, ',') .. ']}'
+end
+local function dndBody()
+	local parts = {}
+	for _, s in ipairs({ 'SHOW0001', 'DOT00001', 'STUDIO01' }) do
+		parts[#parts + 1] = string.format('{"deviceSerialNumber":"%s","deviceType":"X","enabled":%s}', s, tostring(dnd[s]))
+	end
+	return '{"doNotDisturbDeviceStatusList":[' .. table.concat(parts, ',') .. ']}'
+end
+
+-- Answer everything Amazon is asked, like a well-behaved server, until quiet.
+-- Changes are applied to the fixtures. Returns the requests answered.
+local refuseDirect = false
+local function amazon(maxRounds)
+	local seen = {}
+	for _ = 1, (maxRounds or 40) do
+		local r = pending[1]
+		if not r then break end
+		seen[#seen + 1] = r
+		local u = r.url
+		if u:find('/ap/exchangetoken/cookies', 1, true) then
+			reply(r, 200, '{"response":{"tokens":{"cookies":{".amazon.ca":[{"Name":"session-id","Value":"x"},{"Name":"csrf","Value":"c1"}]}}}}')
+		elseif u:find('/api/language', 1, true) then reply(r, 200, '{}')
+		elseif u:find('/api/users/me', 1, true) then reply(r, 200, '{"id":"CUST1"}')
+		elseif u:find('/api/devices-v2/device', 1, true) then reply(r, 200, DEVICES)
+		elseif u:find('allDeviceVolumes', 1, true) then reply(r, 200, volumesBody())
+		elseif u:find('/api/dnd/device-status-list', 1, true) then reply(r, 200, dndBody())
+		elseif u:find('/api/dnd/status', 1, true) and r.method == 'PUT' then
+			local s = r.body:match('"deviceSerialNumber":"([^"]+)"')
+			dnd[s] = r.body:find('"enabled":true', 1, true) ~= nil
+			reply(r, 200, '{}')
+		elseif u:find('/speakerVolume/mute', 1, true) then
+			local s = r.body:match('"dsn":"([^"]+)"')
+			muted[s] = r.body:find('"mute":true', 1, true) ~= nil
+			reply(r, 200, '')
+		elseif u:find('/speakerVolume', 1, true) then
+			if refuseDirect then reply(r, 404, '') else
+				local s = r.body:match('"dsn":"([^"]+)"')
+				vol[s] = tonumber(r.body:match('"volume":(%d+)'))
+				reply(r, 200, '')
+			end
+		elseif u:find('behaviors/preview', 1, true) then
+			local s = r.body:match('deviceSerialNumber\\":\\"([^\\]+)')
+			vol[s] = tonumber(r.body:match('\\"value\\":\\"(%d+)'))
+			reply(r, 200, '')
+		elseif u:find('raw.githubusercontent.com', 1, true) then
+			reply(r, 404, '')
+		else
+			reply(r, 404, '')
+		end
+	end
+	return seen
+end
+local function run(ms) -- let time pass while Amazon answers
+	local step = 250
+	local t = 0
+	while t < ms do amazon() advance(step) t = t + step end
+	amazon()
+end
+local function countSeen(list, pat)
+	local n = 0
+	for _, r in ipairs(list) do if r.url:find(pat, 1, true) then n = n + 1 end end
+	return n
+end
+
+local passed, failed = 0, 0
+local function check(cond, name)
+	if cond then passed = passed + 1 else failed = failed + 1 io.stderr:write('FAIL: ' .. name .. '\n') end
+end
+
+-------------------------------------------------------------------------------
+-- 1. First-time installs, nothing stored anywhere yet
+-------------------------------------------------------------------------------
+-- The Echo Show with FireTV is already signed in (an existing install).
+local show = newDriver(10, 'driver', 'echo_show_firetv.c4z', { alexaDevice = 'Test Show', isOn = true })
+show.Properties['Alexa Refresh Token'] = 'Atnr|show-token'
+show.Properties['Alexa Region'] = 'amazon.ca'
+show.Properties['Volume Control'] = 'Alexa Cloud'
+start(show)
+run(2000)
+check(show.Properties['Alexa Status'] == 'Connected', 'show: existing sign-in still connects')
+check(show.Alexa.shown == 30, 'show: reads its volume (30)')
+check(show.Properties['Do Not Disturb'] == 'Off', 'show: reads Do Not Disturb (Off)')
+
+-- A brand-new Echo Show with FireTV: nothing set, nothing stored
+local fresh = newDriver(11, 'driver', 'echo_show_firetv.c4z')
+local okF, errF = pcall(start, fresh)
+check(okF, 'show: first start with nothing stored does not error ' .. tostring(errF))
+check(fresh.Properties['Status'] == 'Set Device IP', 'show (new): asks for the IP')
+check(fresh.Properties['Alexa Status'] == 'Not used', 'show (new): Alexa not used')
+check(fresh.Properties['Do Not Disturb'] == 'Unknown', 'show (new): Do Not Disturb unknown')
+fresh.ExecuteCommand('Do Not Disturb', { State = 'On' })
+check(#pending == 0 and fresh.Properties['Do Not Disturb'] == 'Unknown', 'show (new): Do Not Disturb needs a sign-in first')
+fresh.ExecuteCommand('ECHO_SHARE_REQUEST', { AGENT_ID = 30 })
+settle()
+check(#pending == 0, 'show (new): nothing to share without a sign-in')
+
+-- Volume Only drivers added before the agent: they say what is missing.
+local dot = newDriver(20, 'volume', 'echo_device_volume.c4z')
+local ok1 = pcall(start, dot)
+check(ok1, 'volume: first start with empty PersistData does not error')
+check(dot.Properties['Status'] == 'Add the Echo Account Agent to the project', 'volume: asks for the agent')
+check(dot.vars.DO_NOT_DISTURB == '0' and dot.vars.MUTED == '0', 'volume: variables created')
+local studio = newDriver(21, 'volume', 'echo_device_volume.c4z', nil)
+studio.PersistData = nil -- even no PersistData table at all
+local ok2, err2 = pcall(start, studio)
+check(ok2, 'volume: first start with no PersistData table does not error ' .. tostring(err2))
+
+-- The agent is added: no sign-in, so it asks the Echo Show for it.
+local agent = newDriver(30, 'agent', 'echo_account_agent.c4z')
+local ok3, err3 = pcall(start, agent)
+check(ok3, 'agent: first start does not error ' .. tostring(err3))
+advance(50)
+check(agent.Properties['Alexa Refresh Token'] == 'Atnr|show-token', 'agent: took the Echo Show sign-in')
+check(agent.Properties['Alexa Region'] == 'amazon.ca', 'agent: took the region too')
+run(2000)
+check((agent.Properties['Alexa Status'] or ''):find('Connected', 1, true) ~= nil, 'agent: connected')
+check(agent.Properties['Echo Devices'] == 'Test Show, Test Dot, Test Studio', 'agent: lists speakers only')
+
+-- The agent's hello reaches the Volume Only drivers (they loaded first)
+advance(50) run(500)
+check(dot.Properties['Status'] == 'Choose the Echo in Alexa Device', 'volume: asks for an Echo once linked')
+check((dot.lists or {})['Alexa Device'] == 'Test Show,Test Dot,Test Studio', 'volume: device list from the agent')
+check(agent.Properties['Linked Echo Drivers'] == '2', 'agent: two linked drivers')
+
+-- A share offer nobody asked for is ignored
+agent.ExecuteCommand('ECHO_SHARE_TOKEN', { TOKEN = 'Atnr|other', REGION = 'amazon.com' })
+check(agent.Properties['Alexa Refresh Token'] == 'Atnr|show-token', 'agent: ignores sign-in offers it did not ask for')
+-- The Echo Show only shares with a real agent
+local before = #pending
+show.ExecuteCommand('ECHO_SHARE_REQUEST', { AGENT_ID = 20 })
+advance(10)
+check(dot.Properties['Alexa Refresh Token'] == nil, 'show: does not hand its sign-in to a non-agent driver')
+
+-------------------------------------------------------------------------------
+-- 2. Choose the Echo: reads its volume and Do Not Disturb
+-------------------------------------------------------------------------------
+setProp(dot, 'Alexa Device', 'Test Dot')
+run(1000)
+check(dot.PersistData.alexaDevice == 'Test Dot', 'volume: choice stored')
+check(dot.Properties['Status'] == 'Connected', 'volume: Connected')
+check(dot.Echo.shown == 20, 'volume: shows the Dot volume (20)')
+check(lastNote(dot, 'VOLUME_LEVEL_CHANGED', 5001).LEVEL == 20, 'volume: proxy told 20')
+check(dot.Properties['Do Not Disturb'] == 'Off', 'volume: Do Not Disturb Off')
+setProp(studio, 'Alexa Device', 'Test Studio')
+run(1000)
+check(studio.Echo.shown == 40, 'second volume driver: Studio at 40')
+
+-------------------------------------------------------------------------------
+-- 3. Volume and mute through the agent
+-------------------------------------------------------------------------------
+dot.ReceivedFromProxy(5001, 'PULSE_VOL_UP', { OUTPUT = 4000 })
+check(dot.Echo.shown == 25, 'volume: tap shows 25 at once')
+run(1000)
+check(vol.DOT00001 == 25, 'volume: Dot set to 25 through the agent')
+check(vol.STUDIO01 == 40, 'volume: Studio untouched')
+dot.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = 55, OUTPUT = 4000 })
+run(1000)
+check(vol.DOT00001 == 55, 'volume: slider 55')
+dot.ReceivedFromProxy(5001, 'MUTE_ON', { OUTPUT = 4000 })
+check(lastNote(dot, 'MUTE_CHANGED', 5001).MUTE == 'True', 'volume: mute shown at once')
+run(1000)
+check(muted.DOT00001 == true, 'volume: Dot muted (real mute)')
+check(dot.vars.MUTED == '1', 'volume: MUTED variable')
+dot.ReceivedFromProxy(5001, 'MUTE_OFF', {})
+run(1000)
+check(muted.DOT00001 == false, 'volume: unmuted')
+
+-- Hold ramps and stops
+dot.Properties['Volume Step'] = '2'
+dot.ReceivedFromProxy(5001, 'START_VOL_DOWN', {})
+for _ = 1, 4 do advance(350) amazon() end
+dot.ReceivedFromProxy(5001, 'STOP_VOL_DOWN', {})
+local released = dot.Echo.shown
+run(3000)
+check(released < 55 and vol.DOT00001 == released, 'volume: hold ramps down and the Echo ends at the released level')
+dot.Properties['Volume Step'] = '5'
+
+-- Requests from two drivers go to Amazon one at a time
+dot.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = 33 })
+studio.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = 44 })
+advance(10)
+check(count('/speakerVolume') == 1, 'agent: one request with Amazon at a time')
+run(2000)
+check(vol.DOT00001 == 33 and vol.STUDIO01 == 44, 'agent: both changes arrive')
+
+-------------------------------------------------------------------------------
+-- 4. Feedback pushed by the agent
+-------------------------------------------------------------------------------
+run(10000) -- past the settle time
+vol.DOT00001 = 61 -- changed by voice
+dnd.DOT00001 = true -- turned on in the Alexa app
+local seen = {}
+for _ = 1, 140 do advance(250) for _, r in ipairs(amazon()) do seen[#seen + 1] = r end end
+check(dot.Echo.shown == 61, 'feedback: voice change reaches the driver (61)')
+check(dot.Properties['Do Not Disturb'] == 'On', 'feedback: Do Not Disturb change reaches the driver')
+check(dot.vars.DO_NOT_DISTURB == '1', 'feedback: DO_NOT_DISTURB variable')
+local polls = countSeen(seen, 'allDeviceVolumes')
+check(polls >= 1 and polls <= 4, 'feedback: one volume read per poll for every Echo (' .. polls .. ' in 35 s)')
+
+-- A push can't undo a press
+dot.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = 70 })
+dot.ExecuteCommand('ECHO_STATE', { LABEL = 'Test Dot', VOLUME = '61', MUTED = 'False', DND = 'True' })
+check(dot.Echo.shown == 70, 'feedback: a stale push does not pull the level back')
+run(2000)
+-- A push for another Echo is ignored
+dot.ExecuteCommand('ECHO_STATE', { LABEL = 'Test Studio', VOLUME = '5', MUTED = 'False', DND = 'False' })
+check(dot.Echo.shown == 70, 'feedback: pushes for other Echos ignored')
+
+-------------------------------------------------------------------------------
+-- 5. Do Not Disturb: keypad button, LED, events, programming
+-------------------------------------------------------------------------------
+run(10000)
+dot.ExecuteCommand('Do Not Disturb', { State = 'Off' })
+check(dot.Properties['Do Not Disturb'] == 'Off', 'dnd: programming Off shows at once')
+local led = lastNote(dot, 'MATCH_LED_STATE', 300)
+check(led and led.STATE == '0', 'dnd: keypad LED off')
+run(1000)
+check(dnd.DOT00001 == false, 'dnd: sent to Amazon (PUT /api/dnd/status)')
+check(dot.events[#dot.events] == 'Do Not Disturb Off', 'dnd: Off event')
+-- keypad press toggles
+dot.ReceivedFromProxy(300, 'DO_PUSH', {})
+dot.ReceivedFromProxy(300, 'DO_CLICK', {})
+check(dot.Properties['Do Not Disturb'] == 'On', 'dnd: keypad press turns it on (once, not twice)')
+check(lastNote(dot, 'MATCH_LED_STATE', 300).STATE == '1', 'dnd: keypad LED on')
+run(1000)
+check(dnd.DOT00001 == true, 'dnd: keypad change reached Amazon')
+check(dnd.STUDIO01 == false, 'dnd: other Echo untouched')
+-- LED colours in the keypad format
+dot.ReceivedFromProxy(300, 'REQUEST_BUTTON_COLORS', {})
+local col = lastNote(dot, 'BUTTON_COLORS', 300)
+check(col and col.ON_COLOR.COLOR_STR == 'ff0000' and col.OFF_COLOR.COLOR_STR == '000000', 'dnd: LED colours sent')
+setProp(dot, 'Keypad LED On Color', '0,128,255')
+col = lastNote(dot, 'BUTTON_COLORS', 300)
+check(col and col.ON_COLOR.COLOR_STR == '0080ff', 'dnd: LED colour property used')
+-- mute keypad button
+dot.ReceivedFromProxy(301, 'DO_PUSH', {}) dot.ReceivedFromProxy(301, 'DO_RELEASE', {})
+run(1000)
+check(muted.DOT00001 == true and lastNote(dot, 'MATCH_LED_STATE', 301).STATE == '1', 'keypad: mute button and LED')
+-- volume keypad hold
+dot.ReceivedFromProxy(302, 'DO_PUSH', {})
+advance(700)
+dot.ReceivedFromProxy(302, 'DO_RELEASE', {})
+run(3000)
+check(muted.DOT00001 == false and vol.DOT00001 > 70, 'keypad: volume up hold unmutes and raises')
+-- failed Do Not Disturb change shows the real state again
+run(10000)
+local realDnd = dnd.DOT00001
+dot.ExecuteCommand('DND_TOGGLE', {})
+advance(10)
+local put = find('/api/dnd/status', 'PUT')
+check(put ~= nil, 'dnd: toggle sent')
+if put then reply(put, 500, '') end
+run(1500)
+check(dot.Properties['Do Not Disturb'] == (realDnd and 'On' or 'Off'), 'dnd: failure shows the real state again')
+check((dot.Properties['Status'] or ''):find('Do Not Disturb change failed', 1, true) ~= nil, 'dnd: failure status')
+
+-- Echo Show with FireTV: Do Not Disturb too
+run(10000)
+show.ExecuteCommand('Do Not Disturb', { State = 'On' })
+run(1500)
+check(dnd.SHOW0001 == true and show.Properties['Do Not Disturb'] == 'On', 'show: Do Not Disturb on')
+show.ReceivedFromProxy(300, 'DO_PUSH', {})
+run(1500)
+check(dnd.SHOW0001 == false, 'show: keypad button toggles Do Not Disturb')
+check(show.EchoReport():find('Do Not Disturb  : Off', 1, true) ~= nil, 'show: report has Do Not Disturb')
+
+-------------------------------------------------------------------------------
+-- 6. Auto falls back to routines per Echo; 429 is passed through
+-------------------------------------------------------------------------------
+run(10000)
+refuseDirect = true
+studio.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = 12 })
+run(2000)
+check(vol.STUDIO01 == 12, 'fallback: refused direct call retried as a routine')
+check(studio.EchoDeviceReport():find('routine', 1, true) ~= nil, 'fallback: driver reports routine')
+refuseDirect = false
+run(10000)
+dot.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = 50 })
+advance(10)
+local q = find('/speakerVolume')
+check(q ~= nil, 'direct still used for the Dot')
+if q then reply(q, 429, '', { ['Retry-After'] = '4' }) end
+advance(10)
+check((dot.Properties['Status'] or ''):find('limiting', 1, true) ~= nil, '429 reaches the driver')
+advance(3000)
+check(count('/speakerVolume') == 0, '429: waits for Retry-After')
+run(3000)
+check(vol.DOT00001 == 50, '429: sent after Retry-After')
+
+-------------------------------------------------------------------------------
+-- 7. Agent missing: requests fail cleanly and the driver recovers
+-------------------------------------------------------------------------------
+run(10000)
+byFile['echo_account_agent.c4z'] = {}
+dot.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = 10 })
+run(1000)
+check(vol.DOT00001 == 50, 'no agent: nothing sent')
+check(dot.Echo.setting ~= true, 'no agent: nothing left hanging')
+byFile['echo_account_agent.c4z'] = { [30] = 'echo_account_agent.c4z' }
+dot.ExecuteCommand('RECONNECT', {})
+run(12000)
+dot.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = 15 })
+run(2000)
+check(vol.DOT00001 == 15, 'agent back: volume works again')
+-- The agent never answers (e.g. it is reloading): the request times out
+drivers[30] = nil
+dot.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = 18 })
+advance(34000) -- up to 3 s of slow gap (after the 429), then the 30 s timeout
+check(dot.Echo.setting ~= true, 'agent silent: request times out after 30 s')
+drivers[30] = agent
+
+-------------------------------------------------------------------------------
+-- 8. Reports have no secrets; versions; debug turns itself off
+-------------------------------------------------------------------------------
+local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
+check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
+check(agent.DRIVER_VERSION == '2026.12.30.2' and dot.DRIVER_VERSION == '2026.12.30.2' and show.DRIVER_VERSION == '2026.12.30.2', 'versions 2026.12.30.2')
+setProp(dot, 'Debug Mode', 'On')
+advance(10 * 60 * 1000 + 10)
+check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
+
+-------------------------------------------------------------------------------
+-- 9. Updates: one release list, each driver only sees its own file
+-------------------------------------------------------------------------------
+local U = dot.TheoryUpdater
+local manifest = { releases = {
+	{ version = '2026.12.31.1', status = 'beta', files = {
+		['echo_device_volume.c4z'] = { version = '2026.12.31.1', url = 'u', sha256 = 'x' } } },
+	{ version = '2026.12.30.2', status = 'beta', files = {
+		['echo_show_firetv.c4z'] = { version = '2026.12.30.2', url = 'u', sha256 = 'x' },
+		['echo_device_volume.c4z'] = { version = '2026.12.30.2', url = 'u', sha256 = 'x' },
+		['echo_account_agent.c4z'] = { version = '2026.12.30.2', url = 'u', sha256 = 'x' } } },
+} }
+check(#U.NewerThan(U.EntriesFor(manifest, 'echo_device_volume.c4z'), '2026.12.30.2') == 1, 'updates: volume driver offered its own new release')
+check(#U.NewerThan(U.EntriesFor(manifest, 'echo_show_firetv.c4z'), '2026.12.30.2') == 0, 'updates: Echo Show not offered a volume-only release')
+check(#U.NewerThan(U.EntriesFor(manifest, 'echo_account_agent.c4z'), '2026.12.30.2') == 0, 'updates: agent not offered it either')
+check(#U.NewerThan(U.EntriesFor(manifest, 'echo_show_firetv.c4z'), '2026.12.30.1') == 1, 'updates: Echo Show 2026.12.30.1 is offered 2026.12.30.2')
+
+io.write(string.format('%d passed, %d failed\n', passed, failed))
+os.exit(failed == 0 and 0 or 1)

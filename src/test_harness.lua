@@ -3,8 +3,8 @@
 -- Covers the cloud volume model: instant feedback, holds, pacing, 429 back-off,
 -- failure recovery, feedback reads, mute, and the add-on setup.
 
-local SRC = arg and arg[0] and arg[0]:match('^(.*)/[^/]*$') or 'src'
-package.path = SRC .. '/driver/?.lua;' .. package.path
+local SRC = arg and arg[0] and arg[0]:match('^(.*)/[^/]*$') or '.'
+package.path = SRC .. '/driver/?.lua;' .. SRC .. '/common/?.lua;' .. package.path
 
 -------------------------------------------------------------------------------
 -- Clock and timers
@@ -18,6 +18,7 @@ local function T_set(ms, fn, rep)
 	return t
 end
 local pending
+local autoAnswer
 local function advance(ms)
 	local target = now_ms + ms
 	while true do
@@ -31,6 +32,7 @@ local function advance(ms)
 		nxt.fn(nxt)
 	end
 	now_ms = target
+	if autoAnswer then autoAnswer() end
 	-- requests the driver has given up on (25 s watchdog) are forgotten
 	for i = #pending, 1, -1 do
 		if pending[i].at and now_ms - pending[i].at > 26000 and not pending[i].url:find('github', 1, true) then table.remove(pending, i) end
@@ -53,9 +55,24 @@ local function newUrl()
 	function u:Post(url, body, headers) self.method = 'POST' self.url = url self.body = body self.headers = headers self.at = now_ms pending[#pending + 1] = self return self end
 	return u
 end
+DND_STATE = false
 local function reply(req, code, body, headers)
 	for i, r in ipairs(pending) do if r == req then table.remove(pending, i) break end end
 	req.done(req, { { code = code, body = body or '', headers = headers or {} } }, 0, nil)
+	if autoAnswer then autoAnswer() end
+end
+-- Do Not Disturb list reads are answered automatically (DND_STATE for the test Echo)
+function autoAnswer()
+	for _ = 1, 5 do
+		local hit
+		for i = #pending, 1, -1 do
+			local r = pending[i]
+			if r.url:find('/api/dnd/device-status-list', 1, true) then hit = r break end
+		end
+		if not hit then return end
+		for i, r in ipairs(pending) do if r == hit then table.remove(pending, i) break end end
+		hit.done(hit, { { code = 200, headers = {}, body = '{"doNotDisturbDeviceStatusList":[{"deviceSerialNumber":"G0TEST0001","deviceType":"A4ZXE0RM7LQ7A","enabled":' .. tostring(DND_STATE) .. '}]}' } }, 0, nil)
+	end
 end
 -- Newest match: an older unanswered request may already have been given up
 -- by the driver's watchdog.
@@ -398,7 +415,7 @@ advance(3100)
 local rep = EchoReport()
 check(rep:find('Volume shown    : 38', 1, true) ~= nil, 'report shows the level')
 check(not rep:find('Atnr', 1, true) and not rep:find('G0TEST0001', 1, true), 'report has no token or serial')
-check(DRIVER_VERSION == '2026.12.30.1', 'driver version')
+check(DRIVER_VERSION == '2026.12.30.2', 'driver version')
 
 -- Debug Mode turns itself off after 10 minutes
 Properties['Debug Mode'] = 'On'

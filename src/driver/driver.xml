@@ -1,11 +1,11 @@
 <devicedata>
 	<manufacturer>THEORY</manufacturer>
-	<name>Echo Show (Fire TV)</name>
+	<name>Echo Show with FireTV</name>
 	<model>Echo Show 15 / 21 with Fire TV</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/10/2026 19:00</created>
-	<modified>12/30/2026 18:00</modified>
-	<version>2026123001</version>
+	<modified>12/30/2026 19:00</modified>
+	<version>2026123002</version>
 	<control>lua_gen</control>
 	<controlmethod>ip</controlmethod>
 	<driver>DriverWorks</driver>
@@ -378,6 +378,27 @@
 				<readonly>true</readonly>
 			</property>
 			<property>
+				<name>Header Do Not Disturb</name>
+				<type>LABEL</type>
+				<default>Do Not Disturb and Keypads</default>
+			</property>
+			<property>
+				<name>Do Not Disturb</name>
+				<type>STRING</type>
+				<default>Unknown</default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Keypad LED On Color</name>
+				<type>COLOR_SELECTOR</type>
+				<default>255,0,0</default>
+			</property>
+			<property>
+				<name>Keypad LED Off Color</name>
+				<type>COLOR_SELECTOR</type>
+				<default>0,0,0</default>
+			</property>
+			<property>
 				<name>Header Diagnostics</name>
 				<type>LABEL</type>
 				<default>Diagnostics</default>
@@ -568,10 +589,42 @@
 					</param>
 				</params>
 			</command>
+			<command>
+				<name>Do Not Disturb</name>
+				<description>Turn Do Not Disturb PARAM1 on NAME</description>
+				<params>
+					<param>
+						<name>State</name>
+						<type>LIST</type>
+						<items><item>On</item><item>Off</item><item>Toggle</item></items>
+						<default>On</default>
+					</param>
+				</params>
+			</command>
+			<command>
+				<name>Mute</name>
+				<description>Mute PARAM1 on NAME</description>
+				<params>
+					<param>
+						<name>State</name>
+						<type>LIST</type>
+						<items><item>On</item><item>Off</item><item>Toggle</item></items>
+						<default>Toggle</default>
+					</param>
+				</params>
+			</command>
+			<command>
+				<name>Volume Up</name>
+				<description>Raise NAME volume one step</description>
+			</command>
+			<command>
+				<name>Volume Down</name>
+				<description>Lower NAME volume one step</description>
+			</command>
 		</commands>
 	</config>
 	<proxies>
-		<proxy proxybindingid="5001" name="Echo Show" primary="True" image_source="c4z" small_image="icons/device_sm.png" large_image="icons/device_lg.png">tv</proxy>
+		<proxy proxybindingid="5001" name="Echo Show with FireTV" primary="True" image_source="c4z" small_image="icons/device_sm.png" large_image="icons/device_lg.png">tv</proxy>
 		<proxy proxybindingid="5002" name="Echo Show Search" image_source="c4z" small_image="icons/search/search_sm.png" large_image="icons/search/search_lg.png">uibutton</proxy>
 	</proxies>
 	<capabilities>
@@ -618,8 +671,78 @@
 			<name>Pairing Lost</name>
 			<description>NAME rejected the stored token and needs pairing again</description>
 		</event>
+		<event>
+			<id>10</id>
+			<name>Do Not Disturb On</name>
+			<description>Do Not Disturb turned on for NAME</description>
+		</event>
+		<event>
+			<id>11</id>
+			<name>Do Not Disturb Off</name>
+			<description>Do Not Disturb turned off for NAME</description>
+		</event>
 	</events>
 	<connections>
+		<connection>
+			<id>300</id>
+			<facing>6</facing>
+			<connectionname>Do Not Disturb</connectionname>
+			<type>1</type>
+			<consumer>False</consumer>
+			<audiosource>False</audiosource>
+			<videosource>False</videosource>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>BUTTON_LINK</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection>
+			<id>301</id>
+			<facing>6</facing>
+			<connectionname>Mute</connectionname>
+			<type>1</type>
+			<consumer>False</consumer>
+			<audiosource>False</audiosource>
+			<videosource>False</videosource>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>BUTTON_LINK</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection>
+			<id>302</id>
+			<facing>6</facing>
+			<connectionname>Volume Up</connectionname>
+			<type>1</type>
+			<consumer>False</consumer>
+			<audiosource>False</audiosource>
+			<videosource>False</videosource>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>BUTTON_LINK</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection>
+			<id>303</id>
+			<facing>6</facing>
+			<connectionname>Volume Down</connectionname>
+			<type>1</type>
+			<consumer>False</consumer>
+			<audiosource>False</audiosource>
+			<videosource>False</videosource>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>BUTTON_LINK</classname>
+				</class>
+			</classes>
+		</connection>
 		<connection>
 			<id>5001</id>
 			<type>2</type>

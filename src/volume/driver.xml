@@ -1,0 +1,372 @@
+<devicedata>
+	<manufacturer>THEORY</manufacturer>
+	<name>Echo Device - Volume Only</name>
+	<model>Amazon Echo (no Fire TV)</model>
+	<creator>Steven Stogrin</creator>
+	<created>12/30/2026 19:00</created>
+	<modified>12/30/2026 19:00</modified>
+	<version>2026123002</version>
+	<control>lua_gen</control>
+	<controlmethod>ip</controlmethod>
+	<driver>DriverWorks</driver>
+	<small image_source="c4z">icons/device_sm.png</small>
+	<large image_source="c4z">icons/device_lg.png</large>
+	<minimum_os_version>3.0.0</minimum_os_version>
+	<proxies>
+		<proxy proxybindingid="5001" name="Echo Device - Volume Only" primary="True" image_source="c4z" small_image="icons/device_sm.png" large_image="icons/device_lg.png">avswitch</proxy>
+	</proxies>
+	<composer_categories>
+		<category>Audio/Video</category>
+	</composer_categories>
+	<config>
+		<script file="driver.lua" jit="0"/>
+		<documentation file="www/documentation.html"/>
+		<properties>
+			<property>
+				<name>Header Echo</name>
+				<type>LABEL</type>
+				<default>Echo</default>
+			</property>
+			<property>
+				<name>Status</name>
+				<type>STRING</type>
+				<default>Starting</default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Echo Account Agent</name>
+				<type>DEVICE_SELECTOR</type>
+				<items>
+					<item>echo_account_agent.c4z</item>
+				</items>
+				<multiselect>false</multiselect>
+				<default></default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Alexa Device</name>
+				<type>DYNAMIC_LIST</type>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Header Volume</name>
+				<type>LABEL</type>
+				<default>Volume</default>
+			</property>
+			<property>
+				<name>Volume Step</name>
+				<type>LIST</type>
+				<items>
+					<item>1</item>
+					<item>2</item>
+					<item>5</item>
+					<item>10</item>
+				</items>
+				<default>5</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Volume Method</name>
+				<type>LIST</type>
+				<items>
+					<item>Auto</item>
+					<item>Direct</item>
+					<item>Routine</item>
+				</items>
+				<default>Auto</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Volume Level</name>
+				<type>STRING</type>
+				<default>unknown</default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Header Do Not Disturb</name>
+				<type>LABEL</type>
+				<default>Do Not Disturb and Keypads</default>
+			</property>
+			<property>
+				<name>Do Not Disturb</name>
+				<type>STRING</type>
+				<default>Unknown</default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Keypad LED On Color</name>
+				<type>COLOR_SELECTOR</type>
+				<default>255,0,0</default>
+			</property>
+			<property>
+				<name>Keypad LED Off Color</name>
+				<type>COLOR_SELECTOR</type>
+				<default>0,0,0</default>
+			</property>
+			<property>
+				<name>Header Diagnostics</name>
+				<type>LABEL</type>
+				<default>Diagnostics</default>
+			</property>
+			<property>
+				<name>Last Commands Received</name>
+				<type>STRING</type>
+				<default></default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Header Updates</name>
+				<type>LABEL</type>
+				<default>Updates</default>
+			</property>
+			<property>
+				<name>Current Version</name>
+				<type>STRING</type>
+				<default></default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Server Version</name>
+				<type>STRING</type>
+				<default>Not checked yet</default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Available Versions</name>
+				<type>LIST</type>
+				<items>
+					<item>(none)</item>
+				</items>
+				<default>(none)</default>
+			</property>
+			<property>
+				<name>Automatic Updates</name>
+				<type>LIST</type>
+				<items>
+					<item>Off</item>
+					<item>On</item>
+				</items>
+				<default>Off</default>
+			</property>
+			<property>
+				<name>Stable Days</name>
+				<type>RANGED_INTEGER</type>
+				<minimum>0</minimum>
+				<maximum>90</maximum>
+				<default>7</default>
+			</property>
+			<property>
+				<name>Update Status</name>
+				<type>STRING</type>
+				<default></default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Debug Mode</name>
+				<type>LIST</type>
+				<items>
+					<item>Off</item>
+					<item>On</item>
+				</items>
+				<default>Off</default>
+				<readonly>false</readonly>
+			</property>
+		</properties>
+		<actions>
+			<action>
+				<name>Read Volume Now</name>
+				<command>READ_NOW</command>
+			</action>
+			<action>
+				<name>Reconnect to Agent</name>
+				<command>RECONNECT</command>
+			</action>
+			<action>
+				<name>Print Diagnostics</name>
+				<command>DIAGNOSTICS</command>
+			</action>
+			<action>
+				<name>Check for Updates</name>
+				<command>UpdCheck</command>
+			</action>
+			<action>
+				<name>Install Selected Version</name>
+				<command>UpdInstallSelected</command>
+			</action>
+			<action>
+				<name>Update to Latest Stable</name>
+				<command>UpdInstallStable</command>
+			</action>
+		</actions>
+		<commands>
+			<command>
+				<name>Set Volume</name>
+				<description>Set NAME volume to PARAM1</description>
+				<params>
+					<param>
+						<name>Level</name>
+						<type>RANGED_INTEGER</type>
+						<minimum>0</minimum>
+						<maximum>100</maximum>
+						<default>30</default>
+					</param>
+				</params>
+			</command>
+			<command>
+				<name>Do Not Disturb</name>
+				<description>Turn Do Not Disturb PARAM1 on NAME</description>
+				<params>
+					<param>
+						<name>State</name>
+						<type>LIST</type>
+						<items><item>On</item><item>Off</item><item>Toggle</item></items>
+						<default>On</default>
+					</param>
+				</params>
+			</command>
+			<command>
+				<name>Mute</name>
+				<description>Mute PARAM1 on NAME</description>
+				<params>
+					<param>
+						<name>State</name>
+						<type>LIST</type>
+						<items><item>On</item><item>Off</item><item>Toggle</item></items>
+						<default>Toggle</default>
+					</param>
+				</params>
+			</command>
+			<command>
+				<name>Volume Up</name>
+				<description>Raise NAME volume one step</description>
+			</command>
+			<command>
+				<name>Volume Down</name>
+				<description>Lower NAME volume one step</description>
+			</command>
+		</commands>
+	</config>
+	<capabilities>
+		<has_audio>True</has_audio>
+		<audio_consumer_count>0</audio_consumer_count>
+		<audio_provider_count>1</audio_provider_count>
+		<video_consumer_count>0</video_consumer_count>
+		<video_provider_count>0</video_provider_count>
+		<has_up_down_volume_control>True</has_up_down_volume_control>
+		<has_discrete_volume_control>True</has_discrete_volume_control>
+		<has_toggle_mute_control>True</has_toggle_mute_control>
+		<has_discrete_mute_control>True</has_discrete_mute_control>
+		<has_discrete_balance_control>False</has_discrete_balance_control>
+		<has_discrete_bass_control>False</has_discrete_bass_control>
+		<has_discrete_treble_control>False</has_discrete_treble_control>
+		<has_discrete_loudness_control>False</has_discrete_loudness_control>
+		<has_toggle_loudness_control>False</has_toggle_loudness_control>
+		<has_up_down_balance_control>False</has_up_down_balance_control>
+		<has_up_down_bass_control>False</has_up_down_bass_control>
+		<has_up_down_treble_control>False</has_up_down_treble_control>
+	</capabilities>
+	<events>
+		<event>
+			<id>10</id>
+			<name>Do Not Disturb On</name>
+			<description>Do Not Disturb turned on for NAME</description>
+		</event>
+		<event>
+			<id>11</id>
+			<name>Do Not Disturb Off</name>
+			<description>Do Not Disturb turned off for NAME</description>
+		</event>
+	</events>
+	<connections>
+		<connection>
+			<id>5001</id>
+			<type>2</type>
+			<connectionname>AVSWITCH</connectionname>
+			<consumer>False</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>AVSWITCH</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>7000</id>
+			<facing>6</facing>
+			<connectionname>Room Selection - Output</connectionname>
+			<type>7</type>
+			<consumer>False</consumer>
+			<audiosource>True</audiosource>
+			<videosource>False</videosource>
+			<linelevel>True</linelevel>
+			<classes>
+				<class>
+					<classname>AUDIO_VOLUME</classname>
+				</class>
+				<class>
+					<classname>AUDIO_SELECTION</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection>
+			<id>300</id>
+			<facing>6</facing>
+			<connectionname>Do Not Disturb</connectionname>
+			<type>1</type>
+			<consumer>False</consumer>
+			<audiosource>False</audiosource>
+			<videosource>False</videosource>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>BUTTON_LINK</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection>
+			<id>301</id>
+			<facing>6</facing>
+			<connectionname>Mute</connectionname>
+			<type>1</type>
+			<consumer>False</consumer>
+			<audiosource>False</audiosource>
+			<videosource>False</videosource>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>BUTTON_LINK</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection>
+			<id>302</id>
+			<facing>6</facing>
+			<connectionname>Volume Up</connectionname>
+			<type>1</type>
+			<consumer>False</consumer>
+			<audiosource>False</audiosource>
+			<videosource>False</videosource>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>BUTTON_LINK</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection>
+			<id>303</id>
+			<facing>6</facing>
+			<connectionname>Volume Down</connectionname>
+			<type>1</type>
+			<consumer>False</consumer>
+			<audiosource>False</audiosource>
+			<videosource>False</videosource>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>BUTTON_LINK</classname>
+				</class>
+			</classes>
+		</connection>
+	</connections>
+</devicedata>

@@ -1,0 +1,712 @@
+--[[
+	Alexa account: sign-in, session and Amazon requests for THEORY Echo drivers.
+	Shared by the Echo Show with FireTV driver and the Echo Account Agent.
+
+	Amazon's Alexa web API (unofficial; it can change without notice):
+	  1. refresh token (Atnr|...) -> session cookies   POST api.<amazon>/ap/exchangetoken/cookies
+	  2. csrf cookie                                   GET  <alexa>/api/language
+	  3. customer id                                   GET  <alexa>/api/users/me
+	  4. devices on the account                        GET  <alexa>/api/devices-v2/device
+	  5. volumes of every device                       GET  <alexa>/api/devices/deviceType/dsn/audio/v1/allDeviceVolumes
+	  6. set volume / mute                             POST <alexa>/api/devices/<type>/<serial>/audio/v2/speakerVolume[/mute]
+	     (fallback: a one-step routine)                POST <alexa>/api/behaviors/preview (Alexa.DeviceControls.Volume)
+	  7. Do Not Disturb of every device                GET  <alexa>/api/dnd/device-status-list
+	  8. set Do Not Disturb                            PUT  <alexa>/api/dnd/status {deviceSerialNumber, deviceType, enabled}
+
+	The host driver sets, before use:
+	  AlexaHost.onDevices(list) -> ok   list = { {label, deviceType, serial, family, name}, ... }
+	  AlexaHost.onSignIn()              a new refresh token was stored
+	  AlexaHost.appName                 shown in the Amazon account's device list
+	  AlexaHost.log(msg)                debug output
+	  AlexaHost.onStatus(msg)           optional: the status text changed
+	Properties used: Alexa Region, Alexa Refresh Token, Alexa Status,
+	Alexa Sign-in Link.
+]]
+
+local function alog(fmt, ...)
+	if (AlexaHost.log == nil) then return end
+	local ok, msg = pcall(string.format, fmt, ...)
+	pcall(AlexaHost.log, ok and msg or tostring(fmt))
+end
+
+local REGIONS = {
+	['amazon.com']    = { alexa = 'pitangui.amazon.com',  locale = 'en-US' },
+	['amazon.ca']     = { alexa = 'alexa.amazon.ca',      locale = 'en-CA' },
+	['amazon.co.uk']  = { alexa = 'alexa.amazon.co.uk',   locale = 'en-GB' },
+	['amazon.com.au'] = { alexa = 'alexa.amazon.com.au',  locale = 'en-AU' },
+	['amazon.de']     = { alexa = 'alexa.amazon.de',      locale = 'de-DE' },
+}
+local SESSION_LIFETIME = 20 * 60 * 60
+local BROWSER = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Control4-Echo/1.0'
+
+Alexa = Alexa or { jar = {}, queue = {}, busy = false }
+AlexaHost = AlexaHost or {}
+
+-- Minimal JSON decoder (objects, arrays, strings, numbers, true/false/null).
+local function jsonDecode(s)
+	local pos = 1
+	local function ws() pos = string.find(s, '[^%s]', pos) or (#s + 1) end
+	local value
+	local function str()
+		pos = pos + 1
+		local out = {}
+		while true do
+			local c = string.sub(s, pos, pos)
+			if (c == '') then error('unterminated string') end
+			if (c == '"') then pos = pos + 1 break end
+			if (c == '\\') then
+				local e = string.sub(s, pos + 1, pos + 1)
+				local map = { n = '\n', t = '\t', r = '\r', b = '\b', f = '\f' }
+				if (e == 'u') then
+					local code = tonumber(string.sub(s, pos + 2, pos + 5), 16) or 63
+					out[#out + 1] = code < 128 and string.char(code) or '?'
+					pos = pos + 6
+				else
+					out[#out + 1] = map[e] or e
+					pos = pos + 2
+				end
+			else
+				out[#out + 1] = c
+				pos = pos + 1
+			end
+		end
+		return table.concat(out)
+	end
+	value = function()
+		ws()
+		local c = string.sub(s, pos, pos)
+		if (c == '{') then
+			pos = pos + 1
+			local t = {}
+			ws()
+			if (string.sub(s, pos, pos) == '}') then pos = pos + 1 return t end
+			while true do
+				ws()
+				local k = str()
+				ws(); pos = pos + 1 -- :
+				t[k] = value()
+				ws()
+				local d = string.sub(s, pos, pos); pos = pos + 1
+				if (d == '}') then return t end
+			end
+		elseif (c == '[') then
+			pos = pos + 1
+			local t = {}
+			ws()
+			if (string.sub(s, pos, pos) == ']') then pos = pos + 1 return t end
+			while true do
+				t[#t + 1] = value()
+				ws()
+				local d = string.sub(s, pos, pos); pos = pos + 1
+				if (d == ']') then return t end
+			end
+		elseif (c == '"') then
+			return str()
+		elseif (string.sub(s, pos, pos + 3) == 'true') then pos = pos + 4 return true
+		elseif (string.sub(s, pos, pos + 4) == 'false') then pos = pos + 5 return false
+		elseif (string.sub(s, pos, pos + 3) == 'null') then pos = pos + 4 return nil
+		else
+			local num = string.match(s, '^-?%d+%.?%d*[eE]?[-+]?%d*', pos)
+			if (num == nil or num == '') then error('bad json at ' .. pos) end
+			pos = pos + #num
+			return tonumber(num)
+		end
+	end
+	local ok, result = pcall(value)
+	if (ok) then return result end
+	return nil
+end
+
+AlexaJsonDecode = jsonDecode
+
+local function urlencode(s)
+	return (tostring(s):gsub('[^%w%-%._~]', function(c) return string.format('%%%02X', string.byte(c)) end))
+end
+
+function AlexaJsonEscape(s)
+	return (tostring(s):gsub('\\', '\\\\'):gsub('"', '\\"'))
+end
+local jsonEscape = AlexaJsonEscape
+
+function AlexaRegion()
+	local r = Properties['Alexa Region'] or 'amazon.com'
+	return r, REGIONS[r] or REGIONS['amazon.com']
+end
+local region = AlexaRegion
+
+function AlexaRefreshToken()
+	local t = Properties['Alexa Refresh Token'] or ''
+	t = t:gsub('^%s+', ''):gsub('%s+$', '')
+	if (t == '') then return nil end
+	return t
+end
+local refreshToken = AlexaRefreshToken
+
+function AlexaStatus(fmt, ...)
+	local ok, msg = pcall(string.format, fmt, ...)
+	msg = ok and msg or tostring(fmt)
+	C4:UpdateProperty('Alexa Status', msg)
+	alog('alexa: %s', msg)
+	-- the Alexa Sign-in tab in Composer listens for this
+	pcall(function()
+		C4:SendDataToUI('ALEXA_SIGNIN', { STATUS = msg, SIGNED_IN = refreshToken() and 'Yes' or 'No' })
+	end)
+	if (AlexaHost.onStatus) then pcall(AlexaHost.onStatus, msg) end
+end
+local alexaStatus = AlexaStatus
+
+function AlexaPushStatus()
+	alexaStatus('%s', Properties['Alexa Status'] or 'Not used')
+end
+
+local function cookieHeader()
+	local parts = {}
+	for k, v in pairs(Alexa.jar) do parts[#parts + 1] = k .. '=' .. v end
+	table.sort(parts)
+	return table.concat(parts, '; ')
+end
+
+local function absorbSetCookies(responses)
+	for _, resp in ipairs(responses or {}) do
+		for name, val in pairs(resp.headers or {}) do
+			if (string.lower(name) == 'set-cookie') then
+				local list = (type(val) == 'table') and val or { val }
+				for _, line in ipairs(list) do
+					local k, v = string.match(tostring(line), '^%s*([^=;%s]+)=([^;]*)')
+					if (k) then Alexa.jar[k] = v end
+				end
+			end
+		end
+	end
+end
+
+-- Generic Alexa web request. One at a time for the whole account, so every
+-- request to Amazon from this driver is paced in one place.
+local alexaProcess
+function AlexaRequest(method, url, body, headers, callback)
+	table.insert(Alexa.queue, { method = method, url = url, body = body or '', headers = headers or {}, callback = callback })
+	alexaProcess()
+end
+local alexaRequest = AlexaRequest
+
+local ALEXA_WATCHDOG_MS = 25000
+
+local function alexaFinish(item)
+	if (Alexa.current ~= item) then return end -- already finished (watchdog or late reply)
+	Alexa.current = nil
+	if (Alexa.watchdog) then Alexa.watchdog:Cancel() Alexa.watchdog = nil end
+	Alexa.busy = false
+	alexaProcess()
+end
+
+alexaProcess = function()
+	if (Alexa.busy) then return end
+	local item = table.remove(Alexa.queue, 1)
+	if (item == nil) then return end
+	Alexa.busy = true
+	Alexa.current = item
+	alog('alexa %s %s', item.method, item.url)
+
+	-- Whatever happens to this request, the queue moves on.
+	Alexa.watchdog = C4:SetTimer(ALEXA_WATCHDOG_MS, function()
+		Alexa.watchdog = nil
+		if (Alexa.current == item) then
+			alog('alexa request timed out without a reply: %s', item.url)
+			if (item.callback) then pcall(item.callback, nil, nil, {}) end
+			alexaFinish(item)
+		end
+	end)
+
+	local started = pcall(function()
+		local t = C4:url()
+			:SetOption('fail_on_error', false)
+			:SetOption('connect_timeout', 5)
+			:SetOption('timeout', 15)
+		pcall(function() t:SetOptions({ response_headers_duplicates = true }) end)
+		t:OnDone(function(_, responses, errCode, errMsg)
+			if (Alexa.current ~= item) then return end
+			local code, body
+			local ok, err = pcall(function()
+				absorbSetCookies(responses)
+				local resp = responses and responses[#responses]
+				code = resp and resp.code
+				body = resp and resp.body
+				alog('alexa  -> %s %s', tostring(code), tostring(errMsg or ''))
+			end)
+			if (not ok) then alog('alexa reply error: %s', tostring(err)) end
+			if (item.callback) then
+				local ok2, err2 = pcall(item.callback, code, body, responses)
+				if (not ok2) then alog('alexa callback error: %s', tostring(err2)) end
+			end
+			alexaFinish(item)
+		end)
+		if (item.method == 'GET') then t:Get(item.url, item.headers)
+		elseif (item.method == 'PUT') then t:Put(item.url, item.body, item.headers)
+		else t:Post(item.url, item.body, item.headers) end
+	end)
+	if (not started) then
+		alog('alexa request could not start: %s', item.url)
+		if (item.callback) then pcall(item.callback, nil, nil, {}) end
+		alexaFinish(item)
+	end
+end
+
+function AlexaWebHeaders(json)
+	local amazon = region()
+	local h = {
+		['User-Agent'] = BROWSER,
+		['Referer'] = 'https://alexa.' .. amazon .. '/spa/index.html',
+		['Origin'] = 'https://alexa.' .. amazon,
+		['Cookie'] = cookieHeader(),
+		['Accept'] = 'application/json',
+	}
+	if (Alexa.jar.csrf) then h['csrf'] = Alexa.jar.csrf end
+	if (json) then h['Content-Type'] = 'application/json; charset=UTF-8' end
+	return h
+end
+local webHeaders = AlexaWebHeaders
+
+function AlexaBase()
+	local _, r = region()
+	return 'https://' .. r.alexa
+end
+local alexaBase = AlexaBase
+
+-- Every device with a speaker the Alexa volume calls can set.
+local SPEAKERS = { ECHO = true, KNIGHT = true, ROOK = true }
+
+-- Step 1-4: build a session and list the devices. callback(ok)
+local function alexaConnect(callback)
+	local token = refreshToken()
+	if (token == nil) then
+		alexaStatus('Not signed in - use the Alexa Sign-in tab')
+		callback(false)
+		return
+	end
+	local amazon = region()
+	Alexa.jar = {}
+	Alexa.session = nil
+	alexaStatus('Signing in...')
+	local form = 'app_name=Amazon%20Alexa&requested_token_type=auth_cookies&domain=www.' .. amazon ..
+		'&source_token_type=refresh_token&source_token=' .. urlencode(token)
+	alexaRequest('POST', 'https://api.' .. amazon .. '/ap/exchangetoken/cookies', form, {
+		['Content-Type'] = 'application/x-www-form-urlencoded',
+		['x-amzn-identity-auth-domain'] = 'api.' .. amazon,
+		['User-Agent'] = BROWSER,
+	}, function(code, body)
+		local data = jsonDecode(body or '')
+		local cookies = data and data.response and data.response.tokens and data.response.tokens.cookies
+		if (code ~= 200 or type(cookies) ~= 'table') then
+			alexaStatus('Sign-in failed (HTTP %s) - check the sign-in and Alexa Region', tostring(code))
+			callback(false)
+			return
+		end
+		for _, list in pairs(cookies) do
+			for _, c in ipairs(list) do
+				if (c.Name and c.Value) then Alexa.jar[c.Name] = c.Value end
+			end
+		end
+		-- csrf cookie
+		alexaRequest('GET', alexaBase() .. '/api/language', '', webHeaders(false), function()
+			local function afterCsrf()
+				if (not Alexa.jar.csrf) then
+					alexaStatus('Signed in, but no csrf cookie was issued')
+					callback(false)
+					return
+				end
+				alexaRequest('GET', alexaBase() .. '/api/users/me', '', webHeaders(false), function(c2, b2)
+					local me = jsonDecode(b2 or '')
+					Alexa.customerId = me and me.id
+					if (c2 == 401 or c2 == 403 or not Alexa.customerId) then
+						alexaStatus('Sign-in rejected (HTTP %s)', tostring(c2))
+						callback(false)
+						return
+					end
+					alexaRequest('GET', alexaBase() .. '/api/devices-v2/device?cached=false', '', webHeaders(true), function(c3, b3)
+						local data3 = jsonDecode(b3 or '')
+						local list, seen = {}, {}
+						for _, d in ipairs((data3 and data3.devices) or {}) do
+							if (SPEAKERS[d.deviceFamily] and d.serialNumber) then
+								-- labels go in a comma-separated list, so no commas
+								local label = tostring(d.accountName or d.serialNumber):gsub(',', ' ')
+								if (seen[label]) then label = label .. ' (' .. tostring(d.serialNumber):sub(-4) .. ')' end
+								seen[label] = true
+								list[#list + 1] = { label = label, deviceType = d.deviceType, serial = d.serialNumber,
+									family = d.deviceFamily, name = d.accountName }
+							end
+						end
+						Alexa.devices = list
+						if (#list == 0) then
+							alexaStatus('No Echo devices found on this Amazon account')
+							if (AlexaHost.onDevices) then pcall(AlexaHost.onDevices, list) end
+							callback(false)
+							return
+						end
+						local ok = true
+						if (AlexaHost.onDevices) then
+							local fine, res = pcall(AlexaHost.onDevices, list)
+							ok = fine and res ~= false
+						end
+						if (ok) then Alexa.session = os.time() end
+						callback(ok)
+					end)
+				end)
+			end
+			if (Alexa.jar.csrf) then afterCsrf() return end
+			alexaRequest('GET', alexaBase() .. '/templates/oobe/d-device-pick.handlebars', '', webHeaders(false), function()
+				if (Alexa.jar.csrf) then afterCsrf() return end
+				alexaRequest('GET', alexaBase() .. '/api/devices-v2/device?cached=false', '', webHeaders(false), afterCsrf)
+			end)
+		end)
+	end)
+end
+
+-- Run callback(ok) with a live session. Calls that arrive while signing in
+-- wait for that sign-in instead of starting their own (parallel sign-ins wipe
+-- each other's cookies).
+function AlexaWithSession(callback)
+	if (Alexa.session and os.time() - Alexa.session < SESSION_LIFETIME and Alexa.devices) then
+		callback(true)
+		return
+	end
+	if (Alexa.waiters) then
+		table.insert(Alexa.waiters, callback)
+		return
+	end
+	Alexa.waiters = { callback }
+	alexaConnect(function(ok)
+		local waiters = Alexa.waiters or {}
+		Alexa.waiters = nil
+		for _, cb in ipairs(waiters) do
+			local ok2, err = pcall(cb, ok)
+			if (not ok2) then alog('alexa waiter error: %s', tostring(err)) end
+		end
+	end)
+end
+local withSession = AlexaWithSession
+
+function AlexaDropSession()
+	Alexa.session = nil
+end
+
+function AlexaSigningIn() return Alexa.waiters ~= nil end
+
+-- Forget the session and cached readings (sign-in or region changed).
+function AlexaForget()
+	Alexa.session = nil
+	Alexa.jar = {}
+	Alexa.devices = nil
+	Alexa.volCache, Alexa.dndCache = nil, nil
+end
+
+function AlexaFindDevice(label)
+	for _, d in ipairs(Alexa.devices or {}) do
+		if (d.label == label) then return d end
+	end
+end
+
+--------------------------------------------------------------------------------
+-- Device calls
+--------------------------------------------------------------------------------
+
+AlexaApi = AlexaApi or {}
+
+local function retryAfterMs(responses)
+	local resp = responses and responses[#responses]
+	for name, val in pairs((resp and resp.headers) or {}) do
+		if (string.lower(tostring(name)) == 'retry-after') then
+			local v = (type(val) == 'table') and val[1] or val
+			local s = tonumber(v)
+			if (s and s > 0 and s <= 300) then return math.floor(s * 1000) end
+		end
+	end
+	return nil
+end
+AlexaApi.retryAfterMs = retryAfterMs
+
+-- Which way volume goes: 'direct' or 'routine'. pref = 'Auto', 'Direct' or 'Routine'.
+function AlexaApi.method(dev, pref)
+	pref = pref or 'Auto'
+	if (pref == 'Routine') then return 'routine' end
+	if (pref == 'Direct') then return 'direct' end
+	if (dev and dev.directRefused) then return 'routine' end
+	return 'direct'
+end
+
+local function audioUrl(dev, path)
+	return alexaBase() .. '/api/devices/' .. tostring(dev.deviceType) .. '/' .. tostring(dev.serial) .. '/audio/v2/' .. path
+end
+
+--[[
+	One change on one device. kind = 'level', 'mute' or 'dnd'.
+	dev = { deviceType, serial, directRefused } (directRefused is set here when
+	Amazon refuses the direct call and pref is Auto).
+	done(code, retryMs, method) is always called once; code is nil when Amazon
+	did not answer.
+]]
+function AlexaApi.send(dev, kind, value, pref, done, retried)
+	withSession(function(ok)
+		if (not ok) then done(nil) return end
+		local method = AlexaApi.method(dev, pref)
+		local url, body, verb = nil, nil, 'POST'
+		if (kind == 'dnd') then
+			verb = 'PUT'
+			url = alexaBase() .. '/api/dnd/status'
+			body = string.format('{"deviceSerialNumber":"%s","deviceType":"%s","enabled":%s}',
+				jsonEscape(dev.serial), jsonEscape(dev.deviceType), value and 'true' or 'false')
+		elseif (method == 'direct') then
+			if (kind == 'mute') then
+				url = audioUrl(dev, 'speakerVolume/mute')
+				body = string.format('{"dsn":"%s","deviceType":"%s","mute":%s,"synchronous":true}',
+					jsonEscape(dev.serial), jsonEscape(dev.deviceType), value and 'true' or 'false')
+			else
+				url = audioUrl(dev, 'speakerVolume')
+				body = string.format('{"dsn":"%s","deviceType":"%s","volume":%d,"synchronous":true}',
+					jsonEscape(dev.serial), jsonEscape(dev.deviceType), value)
+			end
+		else
+			if (kind == 'mute') then done(200, nil, method) return end -- routine: mute is volume 0, sent as a level
+			local _, r = region()
+			local node = string.format(
+				'{\\"@type\\":\\"com.amazon.alexa.behaviors.model.OpaquePayloadOperationNode\\",\\"type\\":\\"Alexa.DeviceControls.Volume\\",' ..
+				'\\"operationPayload\\":{\\"deviceType\\":\\"%s\\",\\"deviceSerialNumber\\":\\"%s\\",\\"customerId\\":\\"%s\\",\\"locale\\":\\"%s\\",\\"value\\":\\"%d\\"}}',
+				tostring(dev.deviceType), tostring(dev.serial), tostring(Alexa.customerId), r.locale, value)
+			url = alexaBase() .. '/api/behaviors/preview'
+			body = '{"behaviorId":"PREVIEW","sequenceJson":"{\\"@type\\":\\"com.amazon.alexa.behaviors.model.Sequence\\",' ..
+				'\\"startNode\\":{\\"@type\\":\\"com.amazon.alexa.behaviors.model.ParallelNode\\",\\"nodesToExecute\\":[' .. node .. ']}}","status":"ENABLED"}'
+		end
+		alexaRequest(verb, url, body, webHeaders(true), function(code, _, responses)
+			if ((code == 401 or code == 403) and not retried) then
+				Alexa.session = nil -- session expired: sign in again and retry once
+				AlexaApi.send(dev, kind, value, pref, done, true)
+			elseif (kind ~= 'dnd' and method == 'direct' and (pref or 'Auto') == 'Auto'
+				and (code == 400 or code == 403 or code == 404 or code == 405 or code == 501)) then
+				-- Amazon refused the direct call: use routines for this device from now on.
+				dev.directRefused = true
+				alog('alexa: direct volume refused (HTTP %s); using routines', tostring(code))
+				AlexaApi.send(dev, kind, value, pref, done, retried)
+			else
+				if (code and code >= 200 and code < 300) then
+					-- what was just set is newer than any cached reading
+					if (kind == 'dnd') then Alexa.dndCache = nil else Alexa.volCache = nil end
+				end
+				done(code, retryAfterMs(responses), method)
+			end
+		end)
+	end)
+end
+
+-- Shared reader: one GET answers every caller that asks within CACHE_MS.
+local CACHE_MS = 1500
+local function cachedRead(key, path, parse, callback)
+	local c = Alexa[key]
+	local nowMs = os.time() * 1000
+	if (c and c.data and nowMs - c.at <= CACHE_MS) then callback(c.data, 200) return end
+	if (c and c.waiting) then table.insert(c.waiting, callback) return end
+	c = { waiting = { callback } }
+	Alexa[key] = c
+	local function finish(data, code)
+		local waiting = c.waiting or {}
+		c.waiting = nil
+		if (data) then c.data, c.at = data, os.time() * 1000 else Alexa[key] = nil end
+		for _, cb in ipairs(waiting) do
+			local ok, err = pcall(cb, data, code)
+			if (not ok) then alog('alexa read callback error: %s', tostring(err)) end
+		end
+	end
+	withSession(function(ok)
+		if (not ok) then finish(nil, nil) return end
+		alexaRequest('GET', alexaBase() .. path, '', webHeaders(true), function(code, body)
+			if (code == 401 or code == 403) then Alexa.session = nil end
+			local data = (code == 200) and parse(jsonDecode(body or '')) or nil
+			finish(data, code)
+		end)
+	end)
+end
+
+-- callback(map serial -> { volume = n, muted = bool } or nil, code)
+function AlexaApi.readVolumes(callback)
+	cachedRead('volCache', '/api/devices/deviceType/dsn/audio/v1/allDeviceVolumes', function(data)
+		if (type(data) ~= 'table') then return nil end
+		local map = {}
+		for _, v in ipairs(data.volumes or {}) do
+			if (v.dsn and tonumber(v.speakerVolume)) then
+				map[v.dsn] = { volume = tonumber(v.speakerVolume), muted = (v.speakerMuted == true) }
+			end
+		end
+		return map
+	end, callback)
+end
+
+-- callback(map serial -> enabled (bool) or nil, code)
+function AlexaApi.readDnd(callback)
+	cachedRead('dndCache', '/api/dnd/device-status-list', function(data)
+		if (type(data) ~= 'table') then return nil end
+		local map = {}
+		for _, v in ipairs(data.doNotDisturbDeviceStatusList or {}) do
+			if (v.deviceSerialNumber) then map[v.deviceSerialNumber] = (v.enabled == true) end
+		end
+		return map
+	end, callback)
+end
+
+--------------------------------------------------------------------------------
+-- Sign-in inside the driver (no download needed)
+--
+-- Amazon's device-registration sign-in (OAuth with PKCE), done without a proxy:
+--   1. The Alexa Sign-in tab (or "Alexa: Create Sign-in Link") builds an Amazon
+--      sign-in link.
+--   2. The user opens it in any browser and signs in. Amazon then shows a mostly
+--      blank amazon.com/ap/maplanding page whose address holds a one-time code.
+--   3. The user pastes that address back.
+--   4. The driver registers with api.amazon.com/auth/register and keeps the
+--      refresh token it returns. The user's password never reaches the driver.
+--------------------------------------------------------------------------------
+local SIGNIN_BASE = 'amazon.com' -- all western marketplaces sign in on amazon.com
+local SIGNIN_APP_VERSION = '2.2.651540.0'
+local SIGNIN_USER_AGENT = 'AmazonWebView/Amazon Alexa/2.2.651540.0/iOS/18.3.1/iPhone'
+local B64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
+
+local seeded = false
+local function seedRandom()
+	if (seeded) then return end
+	local extra = 0
+	pcall(function() extra = tonumber(C4:GetDeviceID()) or 0 end)
+	math.randomseed(os.time() + math.floor((os.clock() * 1000000) % 1000000) + extra)
+	for _ = 1, 10 do math.random() end
+	seeded = true
+end
+
+local function randomString(n, alphabet)
+	seedRandom()
+	local out = {}
+	for i = 1, n do
+		local k = math.random(1, #alphabet)
+		out[i] = string.sub(alphabet, k, k)
+	end
+	return table.concat(out)
+end
+
+local function randomBytes(n)
+	seedRandom()
+	local out = {}
+	for i = 1, n do out[i] = string.char(math.random(0, 255)) end
+	return table.concat(out)
+end
+
+local function toHex(s)
+	return (string.gsub(s, '.', function(c) return string.format('%02x', string.byte(c)) end))
+end
+
+local function base64url(b64)
+	return (b64:gsub('%+', '-'):gsub('/', '_'):gsub('=', ''))
+end
+
+local function jsonStr(s)
+	return '"' .. tostring(s):gsub('\\', '\\\\'):gsub('"', '\\"') .. '"'
+end
+
+function AlexaCreateSignInLink()
+	-- client id: hex of a random 32-char hex string, plus hex of "#A2IVLV5VM2W81"
+	local deviceId = toHex(toHex(randomBytes(16))) .. '23413249564c5635564d32573831'
+	local verifier = randomString(43, B64URL)
+	local hash, err = C4:Hash('SHA256', verifier, { return_encoding = 'BASE64' })
+	if (hash == nil) then
+		alexaStatus('Could not create sign-in link: %s', tostring(err))
+		return
+	end
+	local challenge = base64url(hash)
+	PersistData = PersistData or {}
+	PersistData.alexaSignIn = { deviceId = deviceId, verifier = verifier, created = os.time() }
+
+	local b = SIGNIN_BASE
+	local link = 'https://www.' .. b .. '/ap/signin?openid.return_to=https%3A%2F%2Fwww.' .. b .. '%2Fap%2Fmaplanding' ..
+		'&openid.assoc_handle=amzn_dp_project_dee_ios' ..
+		'&openid.identity=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select' ..
+		'&pageId=amzn_dp_project_dee_ios&accountStatusPolicy=P1' ..
+		'&openid.claimed_id=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select' ..
+		'&openid.mode=checkid_setup' ..
+		'&openid.ns.oa2=http%3A%2F%2Fwww.' .. b .. '%2Fap%2Fext%2Foauth%2F2' ..
+		'&openid.oa2.client_id=device%3A' .. deviceId ..
+		'&openid.ns.pape=http%3A%2F%2Fspecs.openid.net%2Fextensions%2Fpape%2F1.0' ..
+		'&openid.oa2.response_type=code' ..
+		'&openid.ns=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0' ..
+		'&openid.pape.max_auth_age=0&openid.oa2.scope=device_auth_access' ..
+		'&openid.oa2.code_challenge_method=S256&openid.oa2.code_challenge=' .. challenge ..
+		'&language=en_US'
+	C4:UpdateProperty('Alexa Sign-in Link', link)
+	print('Alexa sign-in link (open in a browser, sign in, then copy the address of the page you land on into "Alexa Sign-in Address"):')
+	print(link)
+	alexaStatus('Open the Alexa Sign-in Link, sign in, then paste the final page address')
+end
+
+local function urldecode(s)
+	return (tostring(s):gsub('%+', ' '):gsub('%%(%x%x)', function(h) return string.char(tonumber(h, 16)) end))
+end
+
+function AlexaCompleteSignIn(address, fromPage)
+	address = tostring(address or ''):gsub('^%s+', ''):gsub('%s+$', '')
+	if (address == '') then return end
+	local code = string.match(address, '[?&]openid%.oa2%.authorization_code=([^&#]+)')
+	if (code == nil) then
+		alexaStatus('That address has no sign-in code - copy the full address of the page after signing in')
+		return
+	end
+	code = urldecode(code)
+	local pending = PersistData and PersistData.alexaSignIn
+	if (fromPage and (fromPage.deviceId or fromPage.verifier)) then
+		-- The Alexa Sign-in tab makes its own link; it sends the matching values.
+		local dev, ver = tostring(fromPage.deviceId or ''), tostring(fromPage.verifier or '')
+		if (not dev:match('^%x+$') or #dev < 40 or not ver:match('^[%w%-_]+$') or #ver < 43 or #ver > 128) then
+			alexaStatus('The sign-in page sent incomplete data - start again from step 1')
+			return
+		end
+		pending = { deviceId = dev, verifier = ver }
+		PersistData = PersistData or {}
+		PersistData.alexaSignIn = pending
+	end
+	if (pending == nil or not pending.verifier) then
+		alexaStatus('Run "Alexa: Create Sign-in Link" first, then sign in with that link')
+		return
+	end
+
+	local appName = AlexaHost.appName or 'Control4 Echo'
+	local frc = C4:Base64Encode(randomBytes(313))
+	local body = '{"requested_extensions":["device_info","customer_info"],' ..
+		'"cookies":{"website_cookies":[],"domain":".' .. SIGNIN_BASE .. '"},' ..
+		'"registration_data":{"domain":"Device","app_version":' .. jsonStr(SIGNIN_APP_VERSION) .. ',' ..
+			'"device_type":"A2IVLV5VM2W81","device_name":' .. jsonStr('%FIRST_NAME%\'s%DUPE_STRATEGY_1ST%' .. appName) .. ',' ..
+			'"os_version":"18.3.1","device_serial":' .. jsonStr(toHex(randomBytes(16))) .. ',' ..
+			'"device_model":"iPhone","app_name":' .. jsonStr(appName) .. ',"software_version":"1"},' ..
+		'"auth_data":{"client_id":' .. jsonStr(pending.deviceId) .. ',"authorization_code":' .. jsonStr(code) .. ',' ..
+			'"code_verifier":' .. jsonStr(pending.verifier) .. ',"code_algorithm":"SHA-256","client_domain":"DeviceLegacy"},' ..
+		'"user_context_map":{"frc":' .. jsonStr(frc) .. '},' ..
+		'"requested_token_type":["bearer","mac_dms","website_cookies"]}'
+
+	alexaStatus('Registering with Amazon...')
+	alexaRequest('POST', 'https://api.' .. SIGNIN_BASE .. '/auth/register', body, {
+		['User-Agent'] = SIGNIN_USER_AGENT,
+		['Accept-Language'] = 'en-US',
+		['Accept-Charset'] = 'utf-8',
+		['Content-Type'] = 'application/json',
+		['Accept'] = 'application/json',
+		['x-amzn-identity-auth-domain'] = 'api.' .. SIGNIN_BASE,
+	}, function(code2, rbody)
+		local data = jsonDecode(rbody or '')
+		local bearer = data and data.response and data.response.success and data.response.success.tokens
+			and data.response.success.tokens.bearer
+		local token = bearer and bearer.refresh_token
+		if (code2 ~= 200 or not token) then
+			local reason = data and data.response and data.response.error and data.response.error.message
+			alexaStatus('Amazon refused the sign-in (HTTP %s%s) - create a new link and try again',
+				tostring(code2), reason and (': ' .. tostring(reason)) or '')
+			return
+		end
+		PersistData.alexaSignIn = nil
+		C4:UpdateProperty('Alexa Refresh Token', token)
+		C4:UpdateProperty('Alexa Sign-in Link', '')
+		alexaStatus('Signed in - connecting')
+		AlexaForget()
+		if (AlexaHost.onSignIn) then pcall(AlexaHost.onSignIn) end
+	end)
+end

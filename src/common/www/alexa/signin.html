@@ -28,7 +28,7 @@
 </head>
 <body>
 <h1>Alexa sign-in</h1>
-<div class="sub">Signs this Echo Show driver in to Amazon so it can set the Echo's volume. You sign in to Amazon yourself; your password never goes into Control4.</div>
+<div class="sub">Signs this driver in to Amazon so it can set your Echo devices' volume and Do Not Disturb. You sign in to Amazon yourself; your password never goes into Control4.</div>
 
 <div class="step">
   <h2><span class="num">1</span>Sign in to Amazon</h2>
@@ -37,7 +37,7 @@
     <button id="copy" type="button" class="secondary" disabled>Copy link</button>
   </div>
   <input id="link" class="link" readonly placeholder="The sign-in link appears here">
-  <div class="hint">If no browser window opens, copy the link into any browser, on this computer or your phone. Sign in to the Amazon account the Echo Show is registered to.</div>
+  <div class="hint">If no browser window opens, copy the link into any browser, on this computer or your phone. Sign in to the Amazon account your Echo devices are registered to.</div>
 </div>
 
 <div class="step">
@@ -66,7 +66,7 @@
   function base() { return 'https://' + api.host + '/api/v1/items/' + api.id; }
 
   function send(command, params) {
-    if (!api.token) { setStatus('Open this tab from the Echo Show driver in Composer.', 'bad'); return Promise.reject(); }
+    if (!api.token) { setStatus('Open this tab from the driver in Composer.', 'bad'); return Promise.reject(); }
     return window.fetch(base() + '/commands', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + api.token, 'Content-Type': 'application/json' },
@@ -245,7 +245,7 @@
     }, 20000);
   }
 
-  if (!api.token) setStatus('Open this tab from the Echo Show driver in Composer (Advanced Properties).', 'bad');
+  if (!api.token) setStatus('Open this tab from the driver in Composer (Advanced Properties).', 'bad');
   else { subscribe(); setStatus('Ready. Start with step 1.'); }
   window.EchoSignIn = { makeLink: makeLink, sha256js: sha256js, base64url: base64url, onData: onData };
 })();

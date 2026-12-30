@@ -1,0 +1,192 @@
+<devicedata>
+	<manufacturer>THEORY</manufacturer>
+	<name>Echo Account Agent</name>
+	<model>Amazon Alexa account</model>
+	<creator>Steven Stogrin</creator>
+	<created>12/30/2026 19:00</created>
+	<modified>12/30/2026 19:00</modified>
+	<version>2026123002</version>
+	<control>lua_gen</control>
+	<controlmethod>IP</controlmethod>
+	<driver>DriverWorks</driver>
+	<small image_source="c4z">icons/device_sm.png</small>
+	<large image_source="c4z">icons/device_lg.png</large>
+	<minimum_os_version>3.0.0</minimum_os_version>
+	<agent>true</agent>
+	<combo>true</combo>
+	<proxies>
+		<proxy image_source="c4z" small_image="icons/device_sm.png" large_image="icons/device_lg.png">echo_account_agent</proxy>
+	</proxies>
+	<composer_categories>
+		<category>Audio/Video</category>
+	</composer_categories>
+	<config>
+		<script file="driver.lua" jit="0"/>
+		<documentation file="www/documentation.html"/>
+		<properties>
+			<property>
+				<name>Header Account</name>
+				<type>LABEL</type>
+				<default>Amazon account</default>
+			</property>
+			<property>
+				<name>Alexa Status</name>
+				<type>STRING</type>
+				<default>Not signed in</default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Alexa Region</name>
+				<type>LIST</type>
+				<items>
+					<item>amazon.ca</item>
+					<item>amazon.com</item>
+					<item>amazon.co.uk</item>
+					<item>amazon.com.au</item>
+					<item>amazon.de</item>
+				</items>
+				<default>amazon.ca</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Alexa Sign-in Link</name>
+				<type>STRING</type>
+				<default></default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Alexa Sign-in Address</name>
+				<type>STRING</type>
+				<default></default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Alexa Refresh Token</name>
+				<type>STRING</type>
+				<password>true</password>
+				<default></default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Echo Devices</name>
+				<type>STRING</type>
+				<default>none</default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Linked Echo Drivers</name>
+				<type>STRING</type>
+				<default>0</default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Feedback Refresh</name>
+				<type>LIST</type>
+				<items>
+					<item>Off</item>
+					<item>15 seconds</item>
+					<item>30 seconds</item>
+					<item>60 seconds</item>
+				</items>
+				<default>30 seconds</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Header Updates</name>
+				<type>LABEL</type>
+				<default>Updates</default>
+			</property>
+			<property>
+				<name>Current Version</name>
+				<type>STRING</type>
+				<default></default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Server Version</name>
+				<type>STRING</type>
+				<default>Not checked yet</default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Available Versions</name>
+				<type>LIST</type>
+				<items>
+					<item>(none)</item>
+				</items>
+				<default>(none)</default>
+			</property>
+			<property>
+				<name>Automatic Updates</name>
+				<type>LIST</type>
+				<items>
+					<item>Off</item>
+					<item>On</item>
+				</items>
+				<default>Off</default>
+			</property>
+			<property>
+				<name>Stable Days</name>
+				<type>RANGED_INTEGER</type>
+				<minimum>0</minimum>
+				<maximum>90</maximum>
+				<default>7</default>
+			</property>
+			<property>
+				<name>Update Status</name>
+				<type>STRING</type>
+				<default></default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Debug Mode</name>
+				<type>LIST</type>
+				<items>
+					<item>Off</item>
+					<item>On</item>
+				</items>
+				<default>Off</default>
+				<readonly>false</readonly>
+			</property>
+		</properties>
+		<tabs>
+			<tab name="Alexa Sign-in" file="alexa/signin.html"/>
+		</tabs>
+		<actions>
+			<action>
+				<name>Alexa: Create Sign-in Link</name>
+				<command>ALEXA_SIGNIN_LINK</command>
+			</action>
+			<action>
+				<name>Use Sign-in From Echo Show with FireTV</name>
+				<command>USE_SHOW_SIGNIN</command>
+			</action>
+			<action>
+				<name>Refresh Echo Devices</name>
+				<command>REFRESH_DEVICES</command>
+			</action>
+			<action>
+				<name>Sign Out</name>
+				<command>SIGN_OUT</command>
+			</action>
+			<action>
+				<name>Print Diagnostics</name>
+				<command>DIAGNOSTICS</command>
+			</action>
+			<action>
+				<name>Check for Updates</name>
+				<command>UpdCheck</command>
+			</action>
+			<action>
+				<name>Install Selected Version</name>
+				<command>UpdInstallSelected</command>
+			</action>
+			<action>
+				<name>Update to Latest Stable</name>
+				<command>UpdInstallStable</command>
+			</action>
+		</actions>
+	</config>
+	<capabilities/>
+	<connections/>
+</devicedata>
