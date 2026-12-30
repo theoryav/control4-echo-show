@@ -11,11 +11,11 @@ import os, sys, zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'src')
 PACKAGES = {
-    'echo_show_firetv.c4z':   ('driver', ['alexa_account.lua', 'echo_volume.lua', 'echo_controls.lua',
-                                          'hub_reporter.lua', 'theory_updater.lua', 'www/alexa/signin.html']),
-    'echo_account_agent.c4z': ('agent',  ['alexa_account.lua', 'hub_reporter.lua', 'theory_updater.lua',
+    'echo_show_firetv.c4z':   ('driver', ['alexa_account.lua', 'alexa_link.lua', 'echo_volume.lua', 'echo_controls.lua',
+                                          'hub_reporter.lua', 'theory_updater.lua']),
+    'alexa_account_agent.c4z': ('agent',  ['alexa_account.lua', 'hub_reporter.lua', 'theory_updater.lua',
                                           'www/alexa/signin.html']),
-    'echo_device_volume.c4z': ('volume', ['echo_volume.lua', 'echo_controls.lua',
+    'echo_device_volume.c4z': ('volume', ['alexa_link.lua', 'echo_volume.lua', 'echo_controls.lua',
                                           'hub_reporter.lua', 'theory_updater.lua']),
 }
 

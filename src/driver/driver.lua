@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.2'
+DRIVER_VERSION = '2026.12.30.3'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -592,36 +592,77 @@ end
 -- Alexa cloud: volume, mute and Do Not Disturb (optional)
 --
 -- The Echo's speaker volume is not reachable through the local Fire TV service,
--- so this uses the Alexa web API (alexa_account.lua: sign-in, session, calls)
--- and the shared volume model (echo_volume.lua). This driver signs in by itself,
--- so it keeps working on its own; it can also hand its sign-in to an Echo
--- Account Agent so Echo Device - Volume Only drivers need no second sign-in.
+-- so volume, mute and Do Not Disturb use the Alexa web service. The Amazon
+-- sign-in lives in the Alexa Account Agent (alexa_link.lua talks to it), and
+-- the shared volume model is echo_volume.lua.
+--
+-- Upgrades from versions that signed in here: the driver keeps using its own
+-- sign-in (alexa_account.lua) until an Alexa Account Agent is connected and
+-- lists this Echo. It hands its sign-in to the agent when asked, and only
+-- clears its own copy once the agent confirms. Fire TV control never needs
+-- the agent.
 --------------------------------------------------------------------------------
 
 require('alexa_account')
+require('alexa_link')
 require('echo_volume')
 require('echo_controls')
 
 local function useVolumeCloud()
 	return Properties['Volume Control'] == 'Alexa Cloud'
 end
-function refreshTokenSet() return AlexaRefreshToken() ~= nil end
 function useVolumeCloudPublic() return useVolumeCloud() end
 local alexaStatus = AlexaStatus
+
+-- The sign-in this driver still holds from before the account moved (or nil).
+local function ownSignIn() return AlexaRefreshToken() end
+function refreshTokenSet() return ownSignIn() ~= nil end
+
+local function chosenLabel()
+	local l = PersistData and PersistData.alexaDevice
+	if (l == nil or l == '' or l == 'none') then return nil end
+	return l
+end
+
+-- 'agent' (through the Alexa Account Agent), 'own' (this driver's old
+-- sign-in, until the agent takes it over) or 'none'.
+function AccountMode()
+	if (AlexaLink.linked()) then return 'agent' end
+	if (ownSignIn()) then return 'own' end
+	return 'none'
+end
+
+local function accountText()
+	local mode = AccountMode()
+	if (mode == 'agent') then return 'Alexa Account Agent' end
+	if (mode == 'own') then
+		return AlexaLink.agentId() and 'This driver (moving to the Alexa Account Agent)'
+			or 'This driver - add the Alexa Account Agent to move it there'
+	end
+	return 'None - add the Alexa Account Agent'
+end
+
+local function hideOldSignInProperties()
+	local hide = (ownSignIn() == nil) and 1 or 0
+	pcall(function() C4:SetPropertyAttribs('Alexa Refresh Token', 1) end)
+	pcall(function() C4:SetPropertyAttribs('Alexa Region', hide) end)
+	pcall(function() C4:SetPropertyAttribs('Volume Refresh', hide) end)
+end
 
 AlexaHost.appName = 'Control4 Echo Show'
 AlexaHost.log = function(msg) dbg('%s', msg) end
 
--- The device list arrived: keep the chosen Echo; with none chosen, take the
--- first Echo Show.
+-- Own sign-in only: the device list arrived. Keep the chosen Echo; with none
+-- chosen, take the first Echo Show.
 AlexaHost.onDevices = function(list)
+	if (AccountMode() == 'agent') then return #list > 0 end
 	if (#list == 0) then
 		C4:UpdatePropertyList('Alexa Device', 'none', 'none')
 		return false
 	end
 	local labels = {}
 	for _, d in ipairs(list) do labels[#labels + 1] = d.label end
-	local want = PersistData and PersistData.alexaDevice
+	local want = chosenLabel()
 	local pick, missing
 	for _, d in ipairs(list) do
 		if (want and d.label == want) then pick = d break end
@@ -639,20 +680,11 @@ AlexaHost.onDevices = function(list)
 	C4:UpdatePropertyList('Alexa Device', table.concat(labels, ','), pick.label)
 	Alexa.listing = false
 	if (missing) then dbg('alexa: "%s" is no longer on the account; using "%s"', missing, pick.label) end
-	dbg('alexa: using %s', pick.label)
 	Alexa.deviceType = pick.deviceType
 	Alexa.serial = pick.serial
 	Alexa.deviceName = pick.name
 	alexaStatus(missing and ('Connected - "' .. missing .. '" not found, using ' .. pick.label) or 'Connected')
 	return true
-end
-
-AlexaHost.onSignIn = function()
-	-- Signing in means cloud volume is wanted: switch it on.
-	if (Properties['Volume Control'] ~= 'Alexa Cloud') then
-		C4:UpdateProperty('Volume Control', 'Alexa Cloud')
-	end
-	AlexaReset()
 end
 
 local function volumePref() return Properties['Volume Method'] or 'Auto' end
@@ -672,19 +704,32 @@ local function publishLevel(level)
 	if (PushUiState) then pcall(PushUiState) end
 end
 
+local viaAgent = AlexaLink.transport(volumePref, Alexa)
+
 local EV = EchoVolume.new(Alexa, {
-	send = function(kind, value, done) AlexaApi.send(Alexa, kind, value, volumePref(), done) end,
+	send = function(kind, value, done)
+		if (AccountMode() == 'agent') then return viaAgent.send(kind, value, done) end
+		if (ownSignIn() == nil) then done(nil) return end
+		AlexaApi.send(Alexa, kind, value, volumePref(), done)
+	end,
 	read = function(done)
+		if (AccountMode() == 'agent') then return viaAgent.read(done) end
+		if (ownSignIn() == nil) then done(nil) return end
 		AlexaApi.readVolumes(function(map) done(map and Alexa.serial and map[Alexa.serial] or nil) end)
 	end,
 	readDnd = function(done)
+		if (AccountMode() == 'agent') then return viaAgent.readDnd(done) end
+		if (ownSignIn() == nil) then done(nil) return end
 		AlexaApi.readDnd(function(map) if (map and Alexa.serial) then done(map[Alexa.serial]) else done(nil) end end)
 	end,
-	method = function() return AlexaApi.method(Alexa, volumePref()) end,
+	method = function()
+		if (AccountMode() == 'agent') then return viaAgent.method() end
+		return AlexaApi.method(Alexa, volumePref())
+	end,
 	status = function(msg) alexaStatus('%s', msg) end,
-	dropSession = AlexaDropSession,
+	dropSession = function() if (AccountMode() == 'own') then AlexaDropSession() end end,
 	enabled = useVolumeCloud,
-	ready = refreshTokenSet,
+	ready = function() return AccountMode() ~= 'none' end,
 	isOn = function() return Driver.isOn and true or false end,
 	signingIn = AlexaSigningIn,
 	onLevel = publishLevel,
@@ -692,13 +737,14 @@ local EV = EchoVolume.new(Alexa, {
 	onDnd = function(on) EchoControls.onDnd(on) end,
 	stepSize = function() return Properties['Volume Step'] end,
 	refreshSeconds = function()
+		if (AccountMode() == 'agent') then return nil end -- the agent pushes readings
 		return tonumber(string.match(Properties['Volume Refresh'] or '30 seconds', '^(%d+)'))
 	end,
 	log = function(msg) dbg('alexa: %s', msg) end,
 })
 EchoShowVolume = EV
 
-function AlexaVolumeMethod() return AlexaApi.method(Alexa, volumePref()) end
+function AlexaVolumeMethod() return EV and (AccountMode() == 'agent' and viaAgent.method() or AlexaApi.method(Alexa, volumePref())) end
 function AlexaReadVolume(callback, force) EV.read(callback, force) end
 function AlexaSetVolume(level, onDone) EV.setVolume(level, onDone) end
 function AlexaStep(direction) EV.step(direction) end
@@ -714,17 +760,27 @@ function AlexaReset()
 	EV.reset()
 	Alexa.directRefused = nil
 	AlexaForget()
-	if (useVolumeCloud() and refreshTokenSet()) then
-		EV.read(nil, true)
-		EV.readDnd(nil, true)
-		EV.startRefresh()
-	elseif (useVolumeCloud()) then
-		alexaStatus('Not signed in - use the Alexa Sign-in tab')
-	elseif (refreshTokenSet()) then
+	C4:UpdateProperty('Alexa Account', accountText())
+	hideOldSignInProperties()
+	local mode = AccountMode()
+	if (mode == 'none') then
+		if (AlexaLink.agentId() and AlexaLink.signedIn and chosenLabel() == nil) then
+			alexaStatus('Choose this Echo Show in Alexa Device')
+		elseif (AlexaLink.agentId() and AlexaLink.signedIn) then
+			alexaStatus('"%s" is not on the Alexa Account Agent\'s account', chosenLabel())
+		elseif (AlexaLink.agentId()) then
+			alexaStatus('Waiting for the Alexa Account Agent to sign in')
+		else
+			alexaStatus('Volume and Do Not Disturb need the Alexa Account Agent')
+		end
+		return
+	end
+	if (mode == 'agent') then alexaStatus('Connected (Alexa Account Agent)') end
+	if (useVolumeCloud()) then EV.read(nil, true) end
+	EV.readDnd(nil, true)
+	if (useVolumeCloud()) then EV.startRefresh() end
+	if (not useVolumeCloud() and mode == 'own') then
 		alexaStatus('Signed in - set Volume Control to Alexa Cloud to use it')
-		EV.readDnd(nil, true)
-	else
-		alexaStatus('Not used')
 	end
 end
 
@@ -736,16 +792,63 @@ function HandleCloudVolume(cmd, params)
 	end)
 end
 
--- An Echo Account Agent on this controller asks for this driver's sign-in, so
--- the user signs in to Amazon once. Only answered for the agent's driver file.
+-- The agent sent its device list and status.
+local function onAgentDevices(p)
+	local before = Alexa.accountMode
+	local want = chosenLabel()
+	-- Hand-over: the agent is connected and lists this Echo, so it can take
+	-- over. Only now is this driver's own copy of the sign-in cleared.
+	if (ownSignIn() and AlexaLink.signedIn and AlexaLink.connected and want and AlexaLink.labels[want]) then
+		C4:UpdateProperty('Alexa Refresh Token', '')
+		PersistData = PersistData or {}
+		PersistData.accountMoved = true
+		print('[EchoShow] The Amazon sign-in now lives in the Alexa Account Agent; this driver\'s copy was cleared')
+	end
+	if (AccountMode() ~= 'own') then
+		local labels = AlexaLink.labelList or {}
+		local list = table.concat(labels, ',')
+		if (want and not AlexaLink.labels[want]) then list = (list ~= '' and (list .. ',') or '') .. want end
+		if (list == '') then list = 'none' end
+		Alexa.listing = true
+		C4:UpdatePropertyList('Alexa Device', list, want or 'none')
+		Alexa.listing = false
+	end
+	local mode = AccountMode()
+	Alexa.accountMode = mode
+	if (mode ~= before) then
+		AlexaReset()
+	else
+		C4:UpdateProperty('Alexa Account', accountText())
+	end
+end
+
+AlexaLink.setup({
+	label = chosenLabel,
+	helloExtra = function() return { HAS_SIGNIN = ownSignIn() and 'Yes' or 'No' } end,
+	onDevices = onAgentDevices,
+	onState = function(entry, dnd)
+		if (AccountMode() ~= 'agent') then return end
+		if (entry and useVolumeCloud()) then EV.applyReading(entry, false) end
+		if (dnd ~= nil) then EV.applyDnd(dnd, false) end
+	end,
+	log = function(m) dbg('%s', m) end,
+})
+
+function AlexaAgentHello()
+	AlexaLink.hello()
+	C4:UpdateProperty('Alexa Account', accountText())
+end
+
+-- The Alexa Account Agent asks for the sign-in this driver still holds. Only
+-- answered for a device running the agent's driver file.
 function ShareSignIn(params)
 	local agent = tonumber(params and params.AGENT_ID)
-	local token = AlexaRefreshToken()
+	local token = ownSignIn()
 	if (agent == nil or token == nil) then return end
-	local agents = C4:GetDevicesByC4iName('echo_account_agent.c4z') or {}
-	if (agents[agent] == nil) then dbg('sign-in share refused: %s is not an Echo Account Agent', tostring(agent)) return end
-	C4:SendToDevice(agent, 'ECHO_SHARE_TOKEN', { TOKEN = token, REGION = Properties['Alexa Region'] or 'amazon.com' })
-	dbg('sign-in shared with the Echo Account Agent')
+	local agents = C4:GetDevicesByC4iName(AlexaLink.AGENT_FILE) or {}
+	if (agents[agent] == nil) then dbg('sign-in share refused: %s is not an Alexa Account Agent', tostring(agent)) return end
+	C4:SendToDevice(agent, 'ALEXA_SHARE_TOKEN', { TOKEN = token, REGION = Properties['Alexa Region'] or 'amazon.com' })
+	dbg('sign-in handed to the Alexa Account Agent')
 end
 
 --------------------------------------------------------------------------------
@@ -977,14 +1080,12 @@ function ExecuteCommand(strCommand, tParams)
 	elseif (strCommand == 'REFRESH_MINIAPPS') then RefreshMiniApps()
 	elseif (strCommand == 'DIAGNOSTICS') then Diagnostics()
 	elseif (strCommand == 'ECHO_UI') then HandleUi(tParams)
-	elseif (strCommand == 'ALEXA_SIGNIN_LINK') then AlexaCreateSignInLink()
-	elseif (strCommand == 'ALEXA_SIGNIN_COMPLETE') then
-		AlexaCompleteSignIn(tParams.ADDRESS, { deviceId = tParams.DEVICE_ID, verifier = tParams.VERIFIER })
-	elseif (strCommand == 'ALEXA_STATUS_REQUEST') then AlexaPushStatus()
-	elseif (strCommand == 'ECHO_SHARE_REQUEST') then ShareSignIn(tParams)
+	elseif (strCommand == 'ALEXA_SHARE_REQUEST') then ShareSignIn(tParams)
+	elseif (AlexaLink.handle(strCommand, tParams)) then -- messages from the Alexa Account Agent
 	elseif (EchoControls.execute(strCommand, tParams)) then -- Do Not Disturb, Mute, Volume Up/Down
 	elseif (strCommand == 'ALEXA_TEST') then
 		AlexaReset()
+		AlexaAgentHello()
 		AlexaReadVolume(function(v) print('[EchoShow] Alexa volume: ' .. tostring(v)) end, true)
 	elseif (strCommand == 'Set Volume') then
 		if (Properties['Volume Control'] == 'Alexa Cloud') then AlexaSetVolume(tParams.Level)
@@ -1006,14 +1107,11 @@ function OnPropertyChanged(strProperty)
 			C4:UpdateProperty('Pairing PIN', '') -- single use
 			SubmitPin(value)
 		end
-	elseif (strProperty == 'Alexa Sign-in Address') then
-		if (value and value ~= '') then
-			C4:UpdateProperty('Alexa Sign-in Address', '') -- single use
-			AlexaCompleteSignIn(value)
-		end
 	elseif (strProperty == 'Volume Control' or strProperty == 'Alexa Refresh Token'
 		or strProperty == 'Alexa Region') then
 		AlexaReset()
+	elseif (strProperty == 'Alexa Account Agent') then
+		AlexaAgentHello()
 	elseif (strProperty == 'Volume Refresh') then
 		AlexaStartRefresh()
 	elseif (strProperty == 'Volume Method') then
@@ -1026,6 +1124,7 @@ function OnPropertyChanged(strProperty)
 			PersistData = PersistData or {}
 			PersistData.alexaDevice = value
 			AlexaReset()
+			AlexaAgentHello()
 		end
 	elseif (strProperty == 'Device IP') then
 		Driver.queue = {}
@@ -1055,7 +1154,7 @@ function EchoReport()
 		'Volume Control  : ' .. tostring(Properties['Volume Control']),
 		'Volume Refresh  : ' .. tostring(Properties['Volume Refresh']),
 		'Alexa Status    : ' .. tostring(Properties['Alexa Status']),
-		'Signed in       : ' .. tostring(refreshTokenSet and refreshTokenSet() or false),
+		'Alexa account   : ' .. tostring(Properties['Alexa Account']),
 		'Volume shown    : ' .. tostring(Alexa.shown) .. (Alexa.muted and ' (muted)' or ''),
 		'Volume on Echo  : ' .. tostring(Alexa.volume),
 		'Volume method   : ' .. tostring(AlexaVolumeMethod and AlexaVolumeMethod()),
@@ -1102,13 +1201,20 @@ function OnDriverLateInit()
 	addonsSetup()
 	EchoControls.setup({
 		state = Alexa, volume = EchoShowVolume,
-		canDnd = refreshTokenSet,
+		canDnd = function() return AccountMode() ~= 'none' end,
 		canVolume = function() return Properties['Volume Control'] == 'Alexa Cloud' end,
 		log = function(m) dbg('%s', m) end,
 	})
 	RegisterRooms()
 	RefreshMiniApps()
+	Alexa.accountMode = AccountMode()
 	AlexaReset()
+	AlexaAgentHello()
+	-- the agent may load after this driver: say hello again shortly
+	Driver.helloRetry = C4:SetTimer(15000, function()
+		Driver.helloRetry = nil
+		if (AccountMode() ~= 'agent') then AlexaAgentHello() end
+	end)
 	if (deviceIp() == nil) then
 		setStatus('Set Device IP')
 	elseif (getToken() == nil) then
@@ -1124,6 +1230,8 @@ function OnDriverDestroyed()
 	CancelPendingHome()
 	pcall(AlexaHoldStop)
 	pcall(AlexaStopRefresh)
+	if (Driver.helloRetry) then Driver.helloRetry:Cancel() end
+	pcall(AlexaLink.bye)
 end
 
 function OnSystemEvent(event)

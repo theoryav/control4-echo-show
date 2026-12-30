@@ -415,7 +415,7 @@ advance(3100)
 local rep = EchoReport()
 check(rep:find('Volume shown    : 38', 1, true) ~= nil, 'report shows the level')
 check(not rep:find('Atnr', 1, true) and not rep:find('G0TEST0001', 1, true), 'report has no token or serial')
-check(DRIVER_VERSION == '2026.12.30.2', 'driver version')
+check(DRIVER_VERSION == '2026.12.30.3', 'driver version')
 
 -- Debug Mode turns itself off after 10 minutes
 Properties['Debug Mode'] = 'On'

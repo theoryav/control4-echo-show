@@ -4,8 +4,8 @@
 	<model>Echo Show 15 / 21 with Fire TV</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/10/2026 19:00</created>
-	<modified>12/30/2026 19:00</modified>
-	<version>2026123002</version>
+	<modified>12/30/2026 19:30</modified>
+	<version>2026123003</version>
 	<control>lua_gen</control>
 	<controlmethod>ip</controlmethod>
 	<driver>DriverWorks</driver>
@@ -291,7 +291,23 @@
 			<property>
 				<name>Header Alexa</name>
 				<type>LABEL</type>
-				<default>Alexa Cloud Volume (used when Volume Control = Alexa Cloud)</default>
+				<default>Alexa (volume, mute and Do Not Disturb through the Alexa Account Agent)</default>
+			</property>
+			<property>
+				<name>Alexa Account</name>
+				<type>STRING</type>
+				<default>None - add the Alexa Account Agent</default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Alexa Account Agent</name>
+				<type>DEVICE_SELECTOR</type>
+				<items>
+					<item>alexa_account_agent.c4z</item>
+				</items>
+				<multiselect>false</multiselect>
+				<default></default>
+				<readonly>false</readonly>
 			</property>
 			<property>
 				<name>Alexa Region</name>
@@ -304,18 +320,6 @@
 					<item>amazon.de</item>
 				</items>
 				<default>amazon.ca</default>
-				<readonly>false</readonly>
-			</property>
-			<property>
-				<name>Alexa Sign-in Link</name>
-				<type>STRING</type>
-				<default></default>
-				<readonly>true</readonly>
-			</property>
-			<property>
-				<name>Alexa Sign-in Address</name>
-				<type>STRING</type>
-				<default></default>
 				<readonly>false</readonly>
 			</property>
 			<property>
@@ -473,9 +477,6 @@
 				<readonly>false</readonly>
 			</property>
 		</properties>
-		<tabs>
-			<tab name="Alexa Sign-in" file="alexa/signin.html"/>
-		</tabs>
 		<actions>
 			<action>
 				<name>Show Pairing PIN on Echo</name>
@@ -498,11 +499,7 @@
 				<command>SLEEP</command>
 			</action>
 			<action>
-				<name>Alexa: Create Sign-in Link</name>
-				<command>ALEXA_SIGNIN_LINK</command>
-			</action>
-			<action>
-				<name>Alexa: Test Sign-in and Read Volume</name>
+				<name>Alexa: Read Volume Now</name>
 				<command>ALEXA_TEST</command>
 			</action>
 			<action>

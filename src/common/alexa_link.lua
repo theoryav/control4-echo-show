@@ -1,0 +1,195 @@
+--[[
+	Link from an Echo driver to the Alexa Account Agent, which holds the Amazon
+	sign-in for the project. Shared by Echo Show with FireTV and Echo Device -
+	Volume Only.
+
+	Messages (C4:SendToDevice):
+	  driver -> agent  ALEXA_HELLO   {DEVICE_ID, LABEL, HAS_SIGNIN}
+	                   ALEXA_SEND    {DEVICE_ID, REQ, LABEL, KIND, VALUE, PREF}
+	                   ALEXA_READ    {DEVICE_ID, REQ, LABEL}
+	                   ALEXA_BYE     {DEVICE_ID}
+	  agent -> driver  ALEXA_DEVICES {LIST, STATUS, SIGNED_IN, CONNECTED, AGENT_ID}
+	                   ALEXA_AGENT_HELLO (same fields; the agent started)
+	                   ALEXA_RESULT  {REQ, CODE, RETRY_MS, METHOD}
+	                   ALEXA_STATE   {LABEL, VOLUME, MUTED, DND, REQ}
+
+	cfg for AlexaLink.setup:
+	  label()            the Echo this driver controls (agent's label), or nil
+	  helloExtra()       optional: extra fields for ALEXA_HELLO
+	  onDevices(p)       the agent sent its device list / status
+	  onState(entry, dnd) a reading pushed by the agent for this driver's Echo
+	  log(msg)
+]]
+
+AlexaLink = AlexaLink or { reqs = {}, seq = 0 }
+
+local L = AlexaLink
+local AGENT_FILE = 'alexa_account_agent.c4z'
+local REQUEST_TIMEOUT_MS = 30000
+L.AGENT_FILE = AGENT_FILE
+
+local function log(fmt, ...)
+	if (L.cfg and L.cfg.log) then
+		local ok, msg = pcall(string.format, fmt, ...)
+		pcall(L.cfg.log, ok and msg or tostring(fmt))
+	end
+end
+
+local function myId()
+	local id
+	pcall(function() id = C4:GetDeviceID() end)
+	return id
+end
+
+-- The agent to use: the one picked in "Alexa Account Agent", otherwise the
+-- only (or first) one in the project.
+function L.agentId()
+	local picked = tonumber(string.match(Properties['Alexa Account Agent'] or '', '(%d+)'))
+	local agents = C4:GetDevicesByC4iName(AGENT_FILE) or {}
+	if (picked and agents[picked]) then return picked end
+	local first
+	for id in pairs(agents) do
+		if (first == nil or id < first) then first = id end
+	end
+	return first
+end
+
+function L.toAgent(cmd, params)
+	local id = L.agentId()
+	if (id == nil) then return false end
+	params = params or {}
+	params.DEVICE_ID = myId()
+	return pcall(function() C4:SendToDevice(id, cmd, params) end)
+end
+
+function L.hello()
+	if (L.agentId() == nil) then return false end
+	local p = { LABEL = (L.cfg and L.cfg.label and L.cfg.label()) or '' }
+	if (L.cfg and L.cfg.helloExtra) then
+		for k, v in pairs(L.cfg.helloExtra() or {}) do p[k] = v end
+	end
+	return L.toAgent('ALEXA_HELLO', p)
+end
+
+-- The agent is there, signed in, and lists this driver's Echo.
+function L.linked()
+	local label = L.cfg and L.cfg.label and L.cfg.label()
+	if (not L.signedIn or label == nil or L.agentId() == nil) then return false end
+	return L.labels ~= nil and L.labels[label] == true
+end
+
+-- One request to the agent; done(params or nil) is always called once.
+function L.request(cmd, params, done)
+	if (L.agentId() == nil) then done(nil) return end
+	L.seq = L.seq + 1
+	local req = tostring(L.seq)
+	local entry = { done = done }
+	entry.timer = C4:SetTimer(REQUEST_TIMEOUT_MS, function()
+		if (L.reqs[req] == entry) then
+			L.reqs[req] = nil
+			log('no answer from the Alexa Account Agent (%s)', cmd)
+			pcall(done, nil)
+		end
+	end)
+	L.reqs[req] = entry
+	params.REQ = req
+	if (not L.toAgent(cmd, params)) then
+		L.reqs[req] = nil
+		entry.timer:Cancel()
+		done(nil)
+	end
+end
+
+local function finish(req, p)
+	local entry = req and L.reqs[req]
+	if (entry == nil) then return false end
+	L.reqs[req] = nil
+	if (entry.timer) then entry.timer:Cancel() end
+	local ok, err = pcall(entry.done, p)
+	if (not ok) then log('request callback error: %s', tostring(err)) end
+	return true
+end
+
+function L.parseState(p)
+	local entry
+	if (tonumber(p.VOLUME)) then entry = { volume = tonumber(p.VOLUME), muted = (p.MUTED == 'True') } end
+	local dnd
+	if (p.DND == 'True') then dnd = true elseif (p.DND == 'False') then dnd = false end
+	return entry, dnd
+end
+
+-- Transport functions for echo_volume.lua (send, read, readDnd).
+-- pref() gives the Volume Method; S is the volume state table.
+function L.transport(pref, S)
+	local T = {}
+	function T.send(kind, value, done)
+		if (not L.linked()) then done(nil) return end
+		local v = (kind == 'level') and tostring(value) or (value and 'True' or 'False')
+		L.request('ALEXA_SEND', { LABEL = L.cfg.label(), KIND = kind, VALUE = v, PREF = pref() }, function(p)
+			if (p == nil) then done(nil) return end
+			if (p.METHOD == 'routine' and pref() == 'Auto') then S.directRefused = true end
+			done(tonumber(p.CODE), tonumber(p.RETRY_MS), (p.METHOD ~= '' and p.METHOD) or nil)
+		end)
+	end
+	function T.read(done)
+		if (not L.linked()) then done(nil) return end
+		L.request('ALEXA_READ', { LABEL = L.cfg.label() }, function(p)
+			if (p == nil) then done(nil) return end
+			local entry = L.parseState(p)
+			done(entry)
+		end)
+	end
+	function T.readDnd(done)
+		if (not L.linked()) then done(nil) return end
+		L.request('ALEXA_READ', { LABEL = L.cfg.label() }, function(p)
+			if (p == nil) then done(nil) return end
+			local _, dnd = L.parseState(p)
+			done(dnd)
+		end)
+	end
+	function T.method()
+		local p = pref()
+		if (p == 'Routine') then return 'routine' end
+		if (p == 'Direct') then return 'direct' end
+		return S.directRefused and 'routine' or 'direct'
+	end
+	return T
+end
+
+-- Messages from the agent. Returns true when handled.
+function L.handle(cmd, p)
+	if (cmd == 'ALEXA_DEVICES' or cmd == 'ALEXA_AGENT_HELLO') then
+		if (cmd == 'ALEXA_AGENT_HELLO') then L.hello() end
+		L.signedIn = (p.SIGNED_IN == 'Yes')
+		L.connected = (p.CONNECTED == 'Yes')
+		L.labels, L.labelList = {}, {}
+		for l in string.gmatch(p.LIST or '', '[^,]+') do
+			L.labels[l] = true
+			L.labelList[#L.labelList + 1] = l
+		end
+		L.status = p.STATUS
+		if (L.cfg and L.cfg.onDevices) then
+			local ok, err = pcall(L.cfg.onDevices, p)
+			if (not ok) then log('device list error: %s', tostring(err)) end
+		end
+		return true
+	end
+	if (cmd == 'ALEXA_RESULT') then finish(p.REQ, p) return true end
+	if (cmd == 'ALEXA_STATE') then
+		if (finish(p.REQ, p)) then return true end
+		local label = L.cfg and L.cfg.label and L.cfg.label()
+		if (label == nil or p.LABEL ~= label) then return true end
+		local entry, dnd = L.parseState(p)
+		if (L.cfg and L.cfg.onState) then pcall(L.cfg.onState, entry, dnd) end
+		return true
+	end
+	return false
+end
+
+function L.setup(cfg)
+	L.cfg = cfg
+end
+
+function L.bye()
+	L.toAgent('ALEXA_BYE', {})
+end

@@ -2,8 +2,33 @@
   "family": "echo-show",
   "releases": [
     {
-      "version": "2026.12.30.2",
+      "version": "2026.12.30.3",
       "status": "beta",
+      "critical": false,
+      "published": "2026-12-30",
+      "stable_since": null,
+      "notes": "The Amazon sign-in moves to the new Alexa Account Agent, which serves every Echo driver. Echo Show with FireTV keeps working on its own sign-in until the agent is connected, then hands it over and clears its copy; Fire TV control never needs the agent. Do Not Disturb (programming, keypad button with LED, variable, events) and keypad links for Mute and Volume in Echo Show with FireTV. New Echo Device - Volume Only driver for Echos without Fire TV.",
+      "files": {
+        "echo_show_firetv.c4z": {
+          "version": "2026.12.30.3",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.3/echo_show_firetv.c4z",
+          "sha256": "0c1059fb4c05445a26b872d8d541e35b26400715293d9d8074cb5025285188db"
+        },
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.30.3",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.3/alexa_account_agent.c4z",
+          "sha256": "a1ad9bdf9c558a04e64bf1fd8d270be71f094bea1d39e86a55fbd7211c81e38f"
+        },
+        "echo_device_volume.c4z": {
+          "version": "2026.12.30.3",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.3/echo_device_volume.c4z",
+          "sha256": "efe2a764294681abdea7283f61d136d31f15f32e3531c29f875e2e7370d06f9a"
+        }
+      }
+    },
+    {
+      "version": "2026.12.30.2",
+      "status": "withdrawn",
       "critical": false,
       "published": "2026-12-30",
       "stable_since": null,

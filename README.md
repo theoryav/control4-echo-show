@@ -2,9 +2,9 @@
 
 Control4 drivers for Amazon Echo devices.
 
-- **Echo Show with FireTV** makes an Echo Show with built-in Fire TV (Echo Show 15 and 21) work as an always-on Control4 television. The Fire TV is its input, and Fire TV apps open from Control4 Universal Minidrivers. Remote control, app launching and power use the Echo's own Fire TV remote service on the local network. Speaker volume, mute and Do Not Disturb can optionally go through Amazon's Alexa cloud.
+- **Echo Show with FireTV** makes an Echo Show with built-in Fire TV (Echo Show 15 and 21) work as an always-on Control4 television. The Fire TV is its input, and Fire TV apps open from Control4 Universal Minidrivers. Remote control, app launching and power use the Echo's own Fire TV remote service on the local network. Speaker volume, mute and Do Not Disturb can optionally go through Amazon's Alexa cloud, using the Alexa Account Agent.
 - **Echo Device - Volume Only** gives any other Echo (Echo, Echo Dot, Echo Studio, Echo Show without Fire TV) volume, mute and Do Not Disturb in Control4, through Amazon's Alexa cloud.
-- **Echo Account Agent** holds one Amazon sign-in for all the Echo Device - Volume Only drivers.
+- **Alexa Account Agent** holds the Amazon sign-in for all the Echo drivers, and sends their requests to Amazon one at a time.
 
 > This driver is unofficial. It is not made, endorsed or supported by Amazon or by Snap One / Control4. Amazon, Echo, Alexa, Fire TV and the product names are trademarks of their owners. Amazon does not publish the interfaces this driver uses, so an Amazon software update can stop parts of it working.
 
@@ -12,9 +12,9 @@ Control4 drivers for Amazon Echo devices.
 
 | Driver | File | Type | Version | What it does |
 |---|---|---|---|---|
-| Echo Show with FireTV | `echo_show_firetv.c4z` | TV proxy, plus a UI Button tile | 2026.12.30.2 | One per Echo Show with Fire TV. Power, Fire TV remote keys, app inputs for minidrivers, an on-screen remote with search, and optional cloud volume and Do Not Disturb. Signs in to Amazon by itself |
-| Echo Device - Volume Only | `echo_device_volume.c4z` | AV switch proxy | 2026.12.30.2 | One per Echo without Fire TV. Volume, mute and Do Not Disturb, with keypad buttons and LEDs |
-| Echo Account Agent | `echo_account_agent.c4z` | Agent | 2026.12.30.2 | One per project. Holds the Amazon sign-in for the Volume Only drivers and paces their requests to Amazon |
+| Echo Show with FireTV | `echo_show_firetv.c4z` | TV proxy, plus a UI Button tile | 2026.12.30.3 | One per Echo Show with Fire TV. Power, Fire TV remote keys, app inputs for minidrivers, an on-screen remote with search, and optional cloud volume and Do Not Disturb through the agent |
+| Echo Device - Volume Only | `echo_device_volume.c4z` | AV switch proxy | 2026.12.30.3 | One per Echo without Fire TV. Volume, mute and Do Not Disturb, with keypad buttons and LEDs |
+| Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2026.12.30.3 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
 
 Each driver updates itself from this repo on its own. A release can change one driver without offering an update to the others.
 
@@ -25,14 +25,14 @@ Each driver updates itself from this repo on its own. A release can change one d
 - **Remote keys:** arrows, OK, Back, Home, Menu, play/pause and scan, with press-and-hold. MENU, GUIDE, INFO, the colour buttons, STAR and POUND can each be assigned. Number buttons type digits into text fields.
 - **Echo Show Remote tile:** a Navigator page with Remote, Search and Apps tabs. Type into Fire TV search boxes without leaving the remote.
 - **Local pairing:** the Echo shows a 4-digit PIN. No ADB, no extra hardware.
-- **Cloud volume (optional):** sign in to Amazon from a tab in Composer (your password never goes into Control4), then pick the Echo from a list.
+- **Cloud volume (optional):** through the Alexa Account Agent, which signs in to Amazon from a tab in Composer (your password never goes into Control4). Pick the Echo from a list.
   - The level updates the moment you press, and holding volume ramps smoothly.
   - Uses the Echo's own mute.
   - Control4 follows volume and mute changes made by voice, on the Echo or in the Alexa app.
   - Uses Amazon's direct speaker-volume call, and falls back to a one-step Alexa routine if Amazon refuses it.
 - **Do Not Disturb (both Echo drivers):** On, Off or Toggle from programming or a keypad button. The keypad LED, a variable and events follow it, including changes made by voice or in the Alexa app.
 - **Keypads (both Echo drivers):** button links for Do Not Disturb, Mute, Volume Up and Volume Down, with LEDs for Do Not Disturb and Mute.
-- **One Amazon sign-in:** the Echo Account Agent copies the sign-in an Echo Show with FireTV driver already has, or signs in from its own tab. Every Volume Only driver uses it, and all their requests to Amazon go out one at a time from the agent.
+- **One Amazon sign-in:** the Alexa Account Agent signs in from its own tab. Every Echo driver uses it, and all their requests to Amazon go out one at a time from the agent. An Echo Show with FireTV that signed in by itself in an earlier version keeps working, hands its sign-in to the agent, and clears its own copy once the agent is connected.
 - **Programming:** Launch App, Open Fire TV, Open Fire TV Settings, Send Text, Sleep, Set Volume, Do Not Disturb, Mute, Volume Up, Volume Down, Send Key. Events for pairing and Do Not Disturb.
 - **Debug Mode:** off by default, and turns itself off after 10 minutes.
 - **Updates from this repo**, and reports to the THEORY Driver Hub when it is installed (see below).
@@ -54,8 +54,8 @@ These have not been confirmed on an Echo yet. Reports are welcome.
 
 | Model / feature | Status | Notes |
 |---|---|---|
-| Do Not Disturb, and the Do Not Disturb / Mute / Volume keypad links (2026.12.30.2) | Untested | Simulated tests pass |
-| Echo Device - Volume Only and Echo Account Agent (2026.12.30.2) | Untested | Simulated tests pass. No Echo model confirmed yet. Expected to work with any Echo the Alexa app can set the volume of |
+| Do Not Disturb, and the Do Not Disturb / Mute / Volume keypad links (2026.12.30.3) | Untested | Simulated tests pass |
+| Echo Device - Volume Only, Alexa Account Agent, and the Echo Show's sign-in moving to the agent (2026.12.30.3) | Untested | Simulated tests pass. No Echo model confirmed yet. Expected to work with any Echo the Alexa app can set the volume of |
 | Room volume buttons with Echo Device - Volume Only | Untested | The driver is an audio end-point for its room |
 | The Echo's own mute (2026.12.30.1) | Untested | Direct volume levels are confirmed (see above) |
 | Volume up/down holds and Volume Refresh feedback from voice changes (2026.12.30.1) | Untested | Simulated tests pass |
@@ -86,13 +86,13 @@ These have not been confirmed on an Echo yet. Reports are welcome.
 2. In Composer Pro, add **Echo Show with FireTV** to the room and connect it as the room's video and audio end point.
 3. Set **Device IP**, run **Show Pairing PIN on Echo**, and type the PIN from the Echo into **Pairing PIN**.
 4. Bind Universal Minidrivers to **App 1** to **App 25**. The **Mini Apps** property lists what each one will launch.
-5. Optional cloud volume: set **Volume Control** to **Alexa Cloud**, sign in from the **Alexa Sign-in** tab, then choose the Echo in **Alexa Device**.
+5. Optional cloud volume and Do Not Disturb: add the **Alexa Account Agent** and sign it in (see below), set **Volume Control** to **Alexa Cloud**, then choose the Echo in **Alexa Device**.
 6. Optional: make the **Echo Show Search** tile visible in the room's Navigator menu (rename it to "Echo Show Remote" if you like).
 7. Refresh Navigators.
 
-### Echo Device - Volume Only
+### Alexa Account Agent and Echo Device - Volume Only
 
-1. Download `echo_account_agent.c4z` and `echo_device_volume.c4z` from the newest folder in [`c4z/`](c4z/), then add **Echo Account Agent** to the project (Agents). If an Echo Show with FireTV driver is already signed in to Amazon, the agent takes that sign-in by itself. Otherwise sign in from the agent's **Alexa Sign-in** tab.
+1. Download `alexa_account_agent.c4z` and `echo_device_volume.c4z` from the newest folder in [`c4z/`](c4z/), then add **Alexa Account Agent** to the project (Agents) and sign in from its **Alexa Sign-in** tab. An Echo Show with FireTV that signed in by itself in an earlier version hands its sign-in over instead.
 2. Add **Echo Device - Volume Only** for each Echo and choose it in **Alexa Device**.
 3. For room volume buttons, connect its **Room Selection - Output** as the room's audio end-point. For keypads, connect a button to **Do Not Disturb**, **Mute**, **Volume Up** or **Volume Down** and set the LED behaviour to Follow Connection.
 
@@ -104,7 +104,7 @@ The driver checks this repo for new releases. **Current Version** and **Server V
 
 ## Driver Hub
 
-When the THEORY Driver Hub agent is installed, the drivers report to it. Read-only actions: **Echo Show Report** and **Read Echo Volume** (Echo Show with FireTV), **Echo Device Report** (Volume Only) and **Echo Agent Report** (agent). Reports leave out IP addresses, tokens, serial numbers and account details.
+When the THEORY Driver Hub agent is installed, the drivers report to it. Read-only actions: **Echo Show Report** and **Read Echo Volume** (Echo Show with FireTV), **Echo Device Report** (Volume Only) and **Alexa Agent Report** (agent). Reports leave out IP addresses, tokens, serial numbers and account details.
 
 ## Adding a new device or feature
 
@@ -131,14 +131,14 @@ Open an issue with the driver version, Control4 OS version, Echo model and Fire 
 Each `.c4z` file is a zip of its driver folder plus the shared files it uses:
 
 ```
-python3 tools/build.py 2026.12.30.2      # writes c4z/2026.12.30.2/*.c4z
+python3 tools/build.py 2026.12.30.3      # writes c4z/2026.12.30.3/*.c4z
 ```
 
 Simulated tests (Lua 5.1), from the repo root:
 
 ```
 lua src/test_harness.lua    # Echo Show with FireTV volume model
-lua src/test_family.lua     # all three drivers together: first installs, agent, Do Not Disturb, keypads, updates
+lua src/test_family.lua     # all three drivers together: first installs, agent, sign-in hand-over and reboots, Do Not Disturb, keypads, updates
 ```
 
 Releases are recorded in `releases.json` with `tools/releases.py`.

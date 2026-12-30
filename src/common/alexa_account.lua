@@ -1,6 +1,6 @@
 --[[
 	Alexa account: sign-in, session and Amazon requests for THEORY Echo drivers.
-	Shared by the Echo Show with FireTV driver and the Echo Account Agent.
+	Shared by the Alexa Account Agent and the Echo Show with FireTV driver.
 
 	Amazon's Alexa web API (unofficial; it can change without notice):
 	  1. refresh token (Atnr|...) -> session cookies   POST api.<amazon>/ap/exchangetoken/cookies

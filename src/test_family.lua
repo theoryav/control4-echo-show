@@ -1,5 +1,5 @@
 -- Simulated Control4 project with several THEORY Echo drivers at once:
--- Echo Account Agent, two Echo Device - Volume Only drivers and an Echo Show
+-- Alexa Account Agent, two Echo Device - Volume Only drivers and an Echo Show
 -- with FireTV. Each driver runs in its own sandbox with its own C4 object,
 -- Properties and PersistData; C4:SendToDevice is delivered between them.
 -- Run from the repo root:  lua src/test_family.lua
@@ -280,11 +280,12 @@ local fresh = newDriver(11, 'driver', 'echo_show_firetv.c4z')
 local okF, errF = pcall(start, fresh)
 check(okF, 'show: first start with nothing stored does not error ' .. tostring(errF))
 check(fresh.Properties['Status'] == 'Set Device IP', 'show (new): asks for the IP')
-check(fresh.Properties['Alexa Status'] == 'Not used', 'show (new): Alexa not used')
+check(fresh.Properties['Alexa Status'] == 'Volume and Do Not Disturb need the Alexa Account Agent', 'show (new): says volume and Do Not Disturb need the agent')
+check(fresh.Properties['Alexa Account'] == 'None - add the Alexa Account Agent', 'show (new): Alexa Account None')
 check(fresh.Properties['Do Not Disturb'] == 'Unknown', 'show (new): Do Not Disturb unknown')
 fresh.ExecuteCommand('Do Not Disturb', { State = 'On' })
 check(#pending == 0 and fresh.Properties['Do Not Disturb'] == 'Unknown', 'show (new): Do Not Disturb needs a sign-in first')
-fresh.ExecuteCommand('ECHO_SHARE_REQUEST', { AGENT_ID = 30 })
+fresh.ExecuteCommand('ALEXA_SHARE_REQUEST', { AGENT_ID = 30 })
 settle()
 check(#pending == 0, 'show (new): nothing to share without a sign-in')
 
@@ -292,7 +293,7 @@ check(#pending == 0, 'show (new): nothing to share without a sign-in')
 local dot = newDriver(20, 'volume', 'echo_device_volume.c4z')
 local ok1 = pcall(start, dot)
 check(ok1, 'volume: first start with empty PersistData does not error')
-check(dot.Properties['Status'] == 'Add the Echo Account Agent to the project', 'volume: asks for the agent')
+check(dot.Properties['Status'] == 'Add the Alexa Account Agent to the project', 'volume: asks for the agent')
 check(dot.vars.DO_NOT_DISTURB == '0' and dot.vars.MUTED == '0', 'volume: variables created')
 local studio = newDriver(21, 'volume', 'echo_device_volume.c4z', nil)
 studio.PersistData = nil -- even no PersistData table at all
@@ -300,7 +301,7 @@ local ok2, err2 = pcall(start, studio)
 check(ok2, 'volume: first start with no PersistData table does not error ' .. tostring(err2))
 
 -- The agent is added: no sign-in, so it asks the Echo Show for it.
-local agent = newDriver(30, 'agent', 'echo_account_agent.c4z')
+local agent = newDriver(30, 'agent', 'alexa_account_agent.c4z')
 local ok3, err3 = pcall(start, agent)
 check(ok3, 'agent: first start does not error ' .. tostring(err3))
 advance(50)
@@ -309,19 +310,25 @@ check(agent.Properties['Alexa Region'] == 'amazon.ca', 'agent: took the region t
 run(2000)
 check((agent.Properties['Alexa Status'] or ''):find('Connected', 1, true) ~= nil, 'agent: connected')
 check(agent.Properties['Echo Devices'] == 'Test Show, Test Dot, Test Studio', 'agent: lists speakers only')
+advance(50) run(500)
+check(show.Properties['Alexa Refresh Token'] == '', 'upgrade (Echo Show first): Show cleared its copy once the agent confirmed')
+check(show.PersistData.accountMoved == true, 'upgrade: hand-over remembered')
+check(show.AccountMode() == 'agent', 'upgrade: Show now uses the agent')
+check(show.Properties['Alexa Account'] == 'Alexa Account Agent', 'upgrade: Alexa Account says agent')
+check(show.Properties['Alexa Device'] == 'Test Show', 'upgrade: Show keeps its chosen Echo')
 
 -- The agent's hello reaches the Volume Only drivers (they loaded first)
 advance(50) run(500)
 check(dot.Properties['Status'] == 'Choose the Echo in Alexa Device', 'volume: asks for an Echo once linked')
 check((dot.lists or {})['Alexa Device'] == 'Test Show,Test Dot,Test Studio', 'volume: device list from the agent')
-check(agent.Properties['Linked Echo Drivers'] == '2', 'agent: two linked drivers')
+check(agent.Properties['Linked Echo Drivers'] == '4', 'agent: four linked drivers (two Volume Only, two Echo Shows)')
 
 -- A share offer nobody asked for is ignored
-agent.ExecuteCommand('ECHO_SHARE_TOKEN', { TOKEN = 'Atnr|other', REGION = 'amazon.com' })
+agent.ExecuteCommand('ALEXA_SHARE_TOKEN', { TOKEN = 'Atnr|other', REGION = 'amazon.com' })
 check(agent.Properties['Alexa Refresh Token'] == 'Atnr|show-token', 'agent: ignores sign-in offers it did not ask for')
 -- The Echo Show only shares with a real agent
 local before = #pending
-show.ExecuteCommand('ECHO_SHARE_REQUEST', { AGENT_ID = 20 })
+show.ExecuteCommand('ALEXA_SHARE_REQUEST', { AGENT_ID = 20 })
 advance(10)
 check(dot.Properties['Alexa Refresh Token'] == nil, 'show: does not hand its sign-in to a non-agent driver')
 
@@ -393,11 +400,11 @@ check(polls >= 1 and polls <= 4, 'feedback: one volume read per poll for every E
 
 -- A push can't undo a press
 dot.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = 70 })
-dot.ExecuteCommand('ECHO_STATE', { LABEL = 'Test Dot', VOLUME = '61', MUTED = 'False', DND = 'True' })
+dot.ExecuteCommand('ALEXA_STATE', { LABEL = 'Test Dot', VOLUME = '61', MUTED = 'False', DND = 'True' })
 check(dot.Echo.shown == 70, 'feedback: a stale push does not pull the level back')
 run(2000)
 -- A push for another Echo is ignored
-dot.ExecuteCommand('ECHO_STATE', { LABEL = 'Test Studio', VOLUME = '5', MUTED = 'False', DND = 'False' })
+dot.ExecuteCommand('ALEXA_STATE', { LABEL = 'Test Studio', VOLUME = '5', MUTED = 'False', DND = 'False' })
 check(dot.Echo.shown == 70, 'feedback: pushes for other Echos ignored')
 
 -------------------------------------------------------------------------------
@@ -485,12 +492,12 @@ check(vol.DOT00001 == 50, '429: sent after Retry-After')
 -- 7. Agent missing: requests fail cleanly and the driver recovers
 -------------------------------------------------------------------------------
 run(10000)
-byFile['echo_account_agent.c4z'] = {}
+byFile['alexa_account_agent.c4z'] = {}
 dot.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = 10 })
 run(1000)
 check(vol.DOT00001 == 50, 'no agent: nothing sent')
 check(dot.Echo.setting ~= true, 'no agent: nothing left hanging')
-byFile['echo_account_agent.c4z'] = { [30] = 'echo_account_agent.c4z' }
+byFile['alexa_account_agent.c4z'] = { [30] = 'alexa_account_agent.c4z' }
 dot.ExecuteCommand('RECONNECT', {})
 run(12000)
 dot.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = 15 })
@@ -508,7 +515,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.30.2' and dot.DRIVER_VERSION == '2026.12.30.2' and show.DRIVER_VERSION == '2026.12.30.2', 'versions 2026.12.30.2')
+check(agent.DRIVER_VERSION == '2026.12.30.3' and dot.DRIVER_VERSION == '2026.12.30.3' and show.DRIVER_VERSION == '2026.12.30.3', 'versions 2026.12.30.3')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -520,15 +527,128 @@ local U = dot.TheoryUpdater
 local manifest = { releases = {
 	{ version = '2026.12.31.1', status = 'beta', files = {
 		['echo_device_volume.c4z'] = { version = '2026.12.31.1', url = 'u', sha256 = 'x' } } },
-	{ version = '2026.12.30.2', status = 'beta', files = {
-		['echo_show_firetv.c4z'] = { version = '2026.12.30.2', url = 'u', sha256 = 'x' },
-		['echo_device_volume.c4z'] = { version = '2026.12.30.2', url = 'u', sha256 = 'x' },
-		['echo_account_agent.c4z'] = { version = '2026.12.30.2', url = 'u', sha256 = 'x' } } },
+	{ version = '2026.12.30.3', status = 'beta', files = {
+		['echo_show_firetv.c4z'] = { version = '2026.12.30.3', url = 'u', sha256 = 'x' },
+		['echo_device_volume.c4z'] = { version = '2026.12.30.3', url = 'u', sha256 = 'x' },
+		['alexa_account_agent.c4z'] = { version = '2026.12.30.3', url = 'u', sha256 = 'x' } } },
 } }
-check(#U.NewerThan(U.EntriesFor(manifest, 'echo_device_volume.c4z'), '2026.12.30.2') == 1, 'updates: volume driver offered its own new release')
-check(#U.NewerThan(U.EntriesFor(manifest, 'echo_show_firetv.c4z'), '2026.12.30.2') == 0, 'updates: Echo Show not offered a volume-only release')
-check(#U.NewerThan(U.EntriesFor(manifest, 'echo_account_agent.c4z'), '2026.12.30.2') == 0, 'updates: agent not offered it either')
-check(#U.NewerThan(U.EntriesFor(manifest, 'echo_show_firetv.c4z'), '2026.12.30.1') == 1, 'updates: Echo Show 2026.12.30.1 is offered 2026.12.30.2')
+check(#U.NewerThan(U.EntriesFor(manifest, 'echo_device_volume.c4z'), '2026.12.30.3') == 1, 'updates: volume driver offered its own new release')
+check(#U.NewerThan(U.EntriesFor(manifest, 'echo_show_firetv.c4z'), '2026.12.30.3') == 0, 'updates: Echo Show not offered a volume-only release')
+check(#U.NewerThan(U.EntriesFor(manifest, 'alexa_account_agent.c4z'), '2026.12.30.3') == 0, 'updates: agent not offered it either')
+check(#U.NewerThan(U.EntriesFor(manifest, 'echo_show_firetv.c4z'), '2026.12.30.1') == 1, 'updates: Echo Show 2026.12.30.1 is offered 2026.12.30.3')
+
+
+-------------------------------------------------------------------------------
+-- 10. Upgrade paths for an Echo Show that signed in by itself
+-------------------------------------------------------------------------------
+local function resetWorld()
+	for k in pairs(drivers) do drivers[k] = nil end
+	for k in pairs(byFile) do byFile[k] = nil end
+	for i = #pending, 1, -1 do pending[i] = nil end
+	for _, t in ipairs(timers) do t.live = false end
+end
+-- A controller reboot: same Properties and PersistData, fresh Lua.
+local function reboot(env, id, dir, file)
+	local props, persist = env.Properties, env.PersistData
+	drivers[id] = nil
+	local fresh = newDriver(id, dir, file, persist)
+	for k, v in pairs(props) do fresh.Properties[k] = v end
+	return fresh
+end
+local function upgradedShow(id)
+	local e = newDriver(id, 'driver', 'echo_show_firetv.c4z', { alexaDevice = 'Test Show', isOn = true, token = 'paired' })
+	e.Properties['Alexa Refresh Token'] = 'Atnr|show-token'
+	e.Properties['Alexa Region'] = 'amazon.ca'
+	e.Properties['Volume Control'] = 'Alexa Cloud'
+	e.Properties['Device IP'] = '192.0.2.10'
+	return e
+end
+
+-- 10a. Agent first: the agent was signed in on its own before the Show updates.
+resetWorld()
+local ag = newDriver(30, 'agent', 'alexa_account_agent.c4z')
+ag.Properties['Alexa Refresh Token'] = 'Atnr|agent-token'
+ag.Properties['Alexa Region'] = 'amazon.ca'
+start(ag) run(2000)
+check((ag.Properties['Alexa Status'] or ''):find('Connected', 1, true) ~= nil, 'agent first: agent connected')
+local sh = upgradedShow(10)
+start(sh) advance(50) run(1000)
+check(ag.Properties['Alexa Refresh Token'] == 'Atnr|agent-token', 'agent first: agent keeps its own sign-in')
+check(sh.Properties['Alexa Refresh Token'] == '', 'agent first: Show clears its copy at once')
+check(sh.AccountMode() == 'agent', 'agent first: Show uses the agent')
+sh.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = 47 })
+run(1500)
+check(vol.SHOW0001 == 47, 'agent first: Show volume goes through the agent')
+check(sh.Properties['Volume Level'] == '47', 'agent first: Show shows 47')
+-- the Show no longer reads by itself; the agent pushes readings
+run(10000)
+vol.SHOW0001 = 22
+run(35000)
+check(sh.Alexa.shown == 22, 'agent first: voice change pushed by the agent (22)')
+
+-- 10b. Echo Show first, with a reboot halfway through the hand-over.
+resetWorld()
+sh = upgradedShow(10)
+start(sh) run(2000)
+check(sh.AccountMode() == 'own' and sh.Properties['Alexa Status'] == 'Connected', 'Show first: keeps working on its own sign-in')
+check(sh.Properties['Alexa Account'] == 'This driver - add the Alexa Account Agent to move it there', 'Show first: says the agent will take the account')
+sh.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = 35 })
+run(1500)
+check(vol.SHOW0001 == 35, 'Show first: volume works with no agent')
+-- agent added; the controller reboots after the agent took the sign-in but
+-- before it connected to Amazon
+ag = newDriver(30, 'agent', 'alexa_account_agent.c4z')
+start(ag) advance(50)
+check(ag.Properties['Alexa Refresh Token'] == 'Atnr|show-token', 'Show first: agent took the sign-in')
+check(sh.Properties['Alexa Refresh Token'] == 'Atnr|show-token', 'Show first: Show still has its copy (agent not connected yet)')
+resetWorld() -- nothing in flight survives a reboot
+local shProps, shPersist = sh.Properties, sh.PersistData
+local agProps, agPersist = ag.Properties, ag.PersistData
+sh = newDriver(10, 'driver', 'echo_show_firetv.c4z', shPersist)
+for k, v in pairs(shProps) do sh.Properties[k] = v end
+ag = newDriver(30, 'agent', 'alexa_account_agent.c4z', agPersist)
+for k, v in pairs(agProps) do ag.Properties[k] = v end
+start(sh) start(ag) advance(50) run(3000)
+check(sh.Properties['Alexa Refresh Token'] == '', 'after reboot: hand-over completes, Show copy cleared')
+check(sh.AccountMode() == 'agent', 'after reboot: Show uses the agent')
+-- a second reboot after the hand-over: still on the agent
+resetWorld()
+shProps, shPersist = sh.Properties, sh.PersistData
+agProps, agPersist = ag.Properties, ag.PersistData
+ag = newDriver(30, 'agent', 'alexa_account_agent.c4z', agPersist)
+for k, v in pairs(agProps) do ag.Properties[k] = v end
+sh = newDriver(10, 'driver', 'echo_show_firetv.c4z', shPersist)
+for k, v in pairs(shProps) do sh.Properties[k] = v end
+start(sh) start(ag) advance(50) run(3000)
+check(sh.AccountMode() == 'agent', 'second reboot: Show back on the agent (either start order)')
+sh.ExecuteCommand('Do Not Disturb', { State = 'On' })
+run(1500)
+check(dnd.SHOW0001 == true, 'second reboot: Do Not Disturb through the agent')
+
+-- 10c. Agent removed after the hand-over: Fire TV still works, volume says why not.
+drivers[30] = nil
+byFile['alexa_account_agent.c4z'] = nil
+sh.ExecuteCommand('ALEXA_DEVICES', { LIST = '', STATUS = 'Alexa Account Agent removed', SIGNED_IN = 'No', CONNECTED = 'No' })
+settle()
+check(sh.AccountMode() == 'none', 'agent removed: no account')
+check(sh.Properties['Alexa Status'] == 'Volume and Do Not Disturb need the Alexa Account Agent', 'agent removed: status explains')
+sh.ReceivedFromProxy(5001, 'UP', {})
+advance(10)
+check(find(':8080/v1/FireTV?action=dpad_up') ~= nil, 'agent removed: Fire TV keys still work')
+for i = #pending, 1, -1 do pending[i] = nil end
+
+-- 10d. Agent signed in to a different Amazon account: the Show keeps its sign-in.
+resetWorld()
+local otherDevices = DEVICES
+DEVICES = '{"devices":[{"deviceFamily":"ECHO","serialNumber":"ELSE0001","deviceType":"A2","accountName":"Someone Else"}]}'
+ag = newDriver(30, 'agent', 'alexa_account_agent.c4z')
+ag.Properties['Alexa Refresh Token'] = 'Atnr|other-account'
+start(ag) run(2000)
+DEVICES = otherDevices
+sh = upgradedShow(10)
+start(sh) advance(50) amazon() advance(50)
+check(sh.Properties['Alexa Refresh Token'] == 'Atnr|show-token', 'other account: Show keeps its own sign-in')
+check(sh.AccountMode() == 'own', 'other account: Show stays on its own sign-in')
 
 io.write(string.format('%d passed, %d failed\n', passed, failed))
 os.exit(failed == 0 and 0 or 1)

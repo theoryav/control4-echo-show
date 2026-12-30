@@ -15,14 +15,14 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Echo Device - Volume Only</h1>
-<p>Version 2026.12.30.2 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.30.3 &middot; THEORY &middot; Steven Stogrin</p>
 
-<p>Volume, mute and Do Not Disturb in Control4 for an Amazon Echo without Fire TV, such as an Echo, Echo Dot, Echo Studio or Echo Show. It uses Amazon's Alexa web service through the <strong>Echo Account Agent</strong>, which holds the Amazon sign-in.</p>
+<p>Volume, mute and Do Not Disturb in Control4 for an Amazon Echo without Fire TV, such as an Echo, Echo Dot, Echo Studio or Echo Show. It uses Amazon's Alexa web service through the <strong>Alexa Account Agent</strong>, which holds the Amazon sign-in.</p>
 <div class="note">This uses Amazon's Alexa web service, which Amazon does not publish. An Amazon change can stop it working.</div>
 
 <h2>Setup</h2>
 <ol>
-<li>Add the <strong>Echo Account Agent</strong> and sign it in (see its documentation). One agent serves every Echo.</li>
+<li>Add the <strong>Alexa Account Agent</strong> and sign it in (see its documentation). One agent serves every Echo.</li>
 <li>Add <strong>Echo Device - Volume Only</strong> for each Echo and choose the Echo in <em>Alexa Device</em>. <em>Status</em> shows Connected.</li>
 <li>For room volume buttons, connect the driver's <em>Room Selection - Output</em> as the room's audio end-point. Room volume controls then reach the Echo whenever the room is on.</li>
 <li>For a keypad, connect a button to <em>Do Not Disturb</em>, <em>Mute</em>, <em>Volume Up</em> or <em>Volume Down</em>, and set its LED behaviour to <em>Follow Connection</em>.</li>
@@ -43,7 +43,7 @@ th { background: #f5f5f5; }
 <table>
 <tr><th>Property</th><th>Description</th></tr>
 <tr><td>Status</td><td>Read only. Connected, or what is missing.</td></tr>
-<tr><td>Echo Account Agent</td><td>The agent to use. Leave empty to use the only agent in the project.</td></tr>
+<tr><td>Alexa Account Agent</td><td>The agent to use. Leave empty to use the only agent in the project.</td></tr>
 <tr><td>Alexa Device</td><td>The Echo this driver controls, from the agent's device list. The choice is remembered.</td></tr>
 <tr><td>Volume Step</td><td>Volume change per press: 1, 2, 5 (default) or 10.</td></tr>
 <tr><td>Volume Method</td><td>Auto (default), Direct or Routine.</td></tr>
@@ -84,15 +84,15 @@ th { background: #f5f5f5; }
 
 <h2>Troubleshooting</h2>
 <ul>
-<li><strong>Status "Add the Echo Account Agent to the project"</strong>: add the agent. The driver finds it by itself.</li>
-<li><strong>Status "Sign in on the Echo Account Agent"</strong>: the agent has no Amazon sign-in yet.</li>
+<li><strong>Status "Add the Alexa Account Agent to the project"</strong>: add the agent. The driver finds it by itself.</li>
+<li><strong>Status "Sign in on the Alexa Account Agent"</strong>: the agent has no Amazon sign-in yet.</li>
 <li><strong>Status "Choose the Echo in Alexa Device"</strong>: pick the Echo in the drop-down.</li>
 <li><strong>Volume or Do Not Disturb change failed</strong>: Amazon rejected one change. Control4 shows the Echo's real state again, and the next press tries again.</li>
 </ul>
 
 <h2>Version history</h2>
 <ul>
-<li>2026.12.30.2 - First release.</li>
+<li>2026.12.30.3 - First release.</li>
 </ul>
 </body>
 </html>

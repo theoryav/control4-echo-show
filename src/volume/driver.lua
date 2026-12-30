@@ -3,7 +3,7 @@
 
 	Control4 volume, mute and Do Not Disturb for an Amazon Echo without Fire TV
 	(Echo, Echo Dot, Echo Studio, Echo Show without Fire TV...). Everything goes
-	through the Alexa cloud, by way of the Echo Account Agent, which holds the
+	through the Alexa cloud, by way of the Alexa Account Agent, which holds the
 	one Amazon sign-in for the project.
 
 	Proxy: avswitch (5001) with a room audio connection, so the room's volume
@@ -13,22 +13,21 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.2'
+DRIVER_VERSION = '2026.12.30.3'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
 require('theory_updater')
 require('echo_volume')
 require('echo_controls')
+require('alexa_link')
 
 local BINDING_PROXY = 5001
 local DEFAULT_OUTPUT = 4000
-local AGENT_FILE = 'echo_account_agent.c4z'
-local REQUEST_TIMEOUT_MS = 30000
 local DEBUG_TIMEOUT_MS = 10 * 60 * 1000
 
 Echo = Echo or {}            -- volume model state (see echo_volume.lua)
-Link = Link or { reqs = {}, seq = 0 }
+Link = Link or {}
 
 --------------------------------------------------------------------------------
 -- Debug (default Off, turns itself Off after 10 minutes)
@@ -83,21 +82,8 @@ local function myId()
 end
 
 --------------------------------------------------------------------------------
--- The Echo Account Agent
+-- The Alexa Account Agent (alexa_link.lua)
 --------------------------------------------------------------------------------
-
--- The agent this driver uses: the one picked in Properties, otherwise the only
--- (or first) one in the project.
-local function agentId()
-	local picked = tonumber(string.match(Properties['Echo Account Agent'] or '', '(%d+)'))
-	local agents = C4:GetDevicesByC4iName(AGENT_FILE) or {}
-	if (picked and agents[picked]) then return picked end
-	local first
-	for id in pairs(agents) do
-		if (first == nil or id < first) then first = id end
-	end
-	return first
-end
 
 local function chosenLabel()
 	local l = PersistData and PersistData.alexaDevice
@@ -105,57 +91,10 @@ local function chosenLabel()
 	return l
 end
 
-local function toAgent(cmd, params)
-	local id = agentId()
-	if (id == nil) then return false end
-	params = params or {}
-	params.DEVICE_ID = myId()
-	local ok = pcall(function() C4:SendToDevice(id, cmd, params) end)
-	return ok
-end
-
-local function linked()
-	return Link.signedIn and chosenLabel() ~= nil and agentId() ~= nil
-end
+local function linked() return AlexaLink.linked() end
 
 function SayHello()
-	if (agentId() == nil) then
-		setStatus('Add the Echo Account Agent to the project')
-		return
-	end
-	toAgent('ECHO_HELLO', { LABEL = chosenLabel() or '' })
-end
-
--- One request to the agent; done(...) is always called once.
-local function agentRequest(cmd, params, done)
-	if (agentId() == nil) then done(nil) return end
-	Link.seq = Link.seq + 1
-	local req = tostring(Link.seq)
-	local entry = { done = done }
-	entry.timer = C4:SetTimer(REQUEST_TIMEOUT_MS, function()
-		if (Link.reqs[req] == entry) then
-			Link.reqs[req] = nil
-			dbg('no answer from the Echo Account Agent (%s)', cmd)
-			pcall(done, nil)
-		end
-	end)
-	Link.reqs[req] = entry
-	params.REQ = req
-	if (not toAgent(cmd, params)) then
-		Link.reqs[req] = nil
-		entry.timer:Cancel()
-		done(nil)
-	end
-end
-
-local function finishRequest(req, ...)
-	local entry = req and Link.reqs[req]
-	if (entry == nil) then return false end
-	Link.reqs[req] = nil
-	if (entry.timer) then entry.timer:Cancel() end
-	local ok, err = pcall(entry.done, ...)
-	if (not ok) then dbg('request callback error: %s', tostring(err)) end
-	return true
+	if (not AlexaLink.hello()) then setStatus('Add the Alexa Account Agent to the project') end
 end
 
 local function volumePref() return Properties['Volume Method'] or 'Auto' end
@@ -171,48 +110,9 @@ local function publishMute(muted)
 	EchoControls.onMute(muted)
 end
 
-local function parseState(p)
-	local entry
-	if (tonumber(p.VOLUME)) then entry = { volume = tonumber(p.VOLUME), muted = (p.MUTED == 'True') } end
-	local dnd
-	if (p.DND == 'True') then dnd = true elseif (p.DND == 'False') then dnd = false end
-	return entry, dnd
-end
-
+local T = AlexaLink.transport(volumePref, Echo)
 local EV = EchoVolume.new(Echo, {
-	send = function(kind, value, done)
-		if (not linked()) then done(nil) return end
-		local v = (kind == 'level') and tostring(value) or (value and 'True' or 'False')
-		agentRequest('ECHO_SEND', { LABEL = chosenLabel(), KIND = kind, VALUE = v, PREF = volumePref() }, function(p)
-			if (p == nil) then done(nil) return end
-			local code = tonumber(p.CODE)
-			if (p.METHOD == 'routine' and volumePref() == 'Auto') then Echo.directRefused = true end
-			done(code, tonumber(p.RETRY_MS), (p.METHOD ~= '' and p.METHOD) or nil)
-		end)
-	end,
-	read = function(done)
-		if (not linked()) then done(nil) return end
-		agentRequest('ECHO_READ', { LABEL = chosenLabel() }, function(p)
-			if (p == nil) then done(nil) return end
-			local entry, dnd = parseState(p)
-			Echo.lastDndRead = dnd
-			done(entry)
-		end)
-	end,
-	readDnd = function(done)
-		if (not linked()) then done(nil) return end
-		agentRequest('ECHO_READ', { LABEL = chosenLabel() }, function(p)
-			if (p == nil) then done(nil) return end
-			local _, dnd = parseState(p)
-			done(dnd)
-		end)
-	end,
-	method = function()
-		local pref = volumePref()
-		if (pref == 'Routine') then return 'routine' end
-		if (pref == 'Direct') then return 'direct' end
-		return Echo.directRefused and 'routine' or 'direct'
-	end,
+	send = T.send, read = T.read, readDnd = T.readDnd, method = T.method,
 	status = function(msg) setStatus('%s', msg) end,
 	dropSession = function() end, -- the agent keeps the session
 	enabled = function() return true end,
@@ -229,28 +129,23 @@ EchoDeviceVolume = EV
 
 -- The agent sent the account's device list and status.
 local function onDevices(p)
-	Link.signedIn = (p.SIGNED_IN == 'Yes')
-	local labels = {}
-	for l in string.gmatch(p.LIST or '', '[^,]+') do labels[#labels + 1] = l end
+	local labels = AlexaLink.labelList or {}
 	local want = chosenLabel()
 	Link.listing = true
 	if (#labels == 0) then
 		C4:UpdatePropertyList('Alexa Device', want or 'none', want or 'none')
 	else
-		local present = false
-		for _, l in ipairs(labels) do if (l == want) then present = true end end
 		local list = table.concat(labels, ',')
-		if (want and not present) then list = list .. ',' .. want end
+		if (want and not AlexaLink.labels[want]) then list = list .. ',' .. want end
 		C4:UpdatePropertyList('Alexa Device', list, want or 'none')
 	end
 	Link.listing = false
-	if (not Link.signedIn) then
-		setStatus('Sign in on the Echo Account Agent')
+	if (not AlexaLink.signedIn) then
+		setStatus('Sign in on the Alexa Account Agent')
 	elseif (want == nil) then
 		setStatus('Choose the Echo in Alexa Device')
 	elseif (#labels > 0) then
-		local present = false
-		for _, l in ipairs(labels) do if (l == want) then present = true end end
+		local present = AlexaLink.labels[want] == true
 		setStatus(present and 'Connected' or ('"' .. want .. '" is not on the Amazon account'))
 		if (present and not Link.readOnce) then
 			Link.readOnce = true
@@ -258,9 +153,19 @@ local function onDevices(p)
 			EV.readDnd(nil, true)
 		end
 	else
-		setStatus('%s', (p.STATUS and p.STATUS ~= '') and ('Agent: ' .. p.STATUS) or 'Waiting for the Echo Account Agent')
+		setStatus('%s', (p.STATUS and p.STATUS ~= '') and ('Agent: ' .. p.STATUS) or 'Waiting for the Alexa Account Agent')
 	end
 end
+
+AlexaLink.setup({
+	label = chosenLabel,
+	onDevices = onDevices,
+	onState = function(entry, dnd)
+		if (entry) then EV.applyReading(entry, false) end
+		if (dnd ~= nil) then EV.applyDnd(dnd, false) end
+	end,
+	log = function(m) dbg('%s', m) end,
+})
 
 --------------------------------------------------------------------------------
 -- Driver entry points
@@ -292,16 +197,7 @@ function ExecuteCommand(strCommand, tParams)
 	tParams = tParams or {}
 	if (strCommand == 'LUA_ACTION' and tParams.ACTION) then strCommand = tParams.ACTION end
 	local ok, err = pcall(function()
-		if (strCommand == 'ECHO_DEVICES' or strCommand == 'ECHO_AGENT_HELLO') then
-			if (strCommand == 'ECHO_AGENT_HELLO') then SayHello() end
-			onDevices(tParams)
-		elseif (strCommand == 'ECHO_RESULT') then finishRequest(tParams.REQ, tParams)
-		elseif (strCommand == 'ECHO_STATE') then
-			if (finishRequest(tParams.REQ, tParams)) then return end
-			if (tParams.LABEL ~= chosenLabel()) then return end
-			local entry, dnd = parseState(tParams)
-			if (entry) then EV.applyReading(entry, false) end
-			if (dnd ~= nil) then EV.applyDnd(dnd, false) end
+		if (AlexaLink.handle(strCommand, tParams)) then -- messages from the Alexa Account Agent
 		elseif (strCommand == 'Set Volume') then EV.setVolume(tonumber(tParams.Level) or 0)
 		elseif (strCommand == 'READ_NOW') then
 			EV.read(function(v) print('[EchoVolume] Echo volume: ' .. tostring(v)) end, true)
@@ -331,7 +227,7 @@ function OnPropertyChanged(strProperty)
 			Link.readOnce = false
 			SayHello()
 		end
-	elseif (strProperty == 'Echo Account Agent') then
+	elseif (strProperty == 'Alexa Account Agent') then
 		Link.readOnce = false
 		SayHello()
 	elseif (strProperty == 'Volume Method') then
@@ -344,8 +240,8 @@ function EchoDeviceReport()
 	return table.concat({
 		'Echo Device - Volume Only ' .. DRIVER_VERSION,
 		'Status          : ' .. tostring(Properties['Status']),
-		'Agent found     : ' .. tostring(agentId() ~= nil),
-		'Agent signed in : ' .. tostring(Link.signedIn and true or false),
+		'Agent found     : ' .. tostring(AlexaLink.agentId() ~= nil),
+		'Agent signed in : ' .. tostring(AlexaLink.signedIn and true or false),
 		'Echo chosen     : ' .. tostring(chosenLabel() ~= nil),
 		'Volume shown    : ' .. tostring(Echo.shown) .. (Echo.muted and ' (muted)' or ''),
 		'Volume on Echo  : ' .. tostring(Echo.volume),
@@ -395,12 +291,12 @@ function OnDriverLateInit()
 		C4:UpdatePropertyList('Alexa Device', want, want)
 		Link.listing = false
 	end
-	setStatus('Looking for the Echo Account Agent')
+	setStatus('Looking for the Alexa Account Agent')
 	SayHello()
 	-- the agent may load after this driver: try again shortly
 	Link.retry = C4:SetTimer(15000, function()
 		Link.retry = nil
-		if (not Link.signedIn) then SayHello() end
+		if (not AlexaLink.signedIn) then SayHello() end
 	end)
 end
 
@@ -412,5 +308,5 @@ function OnDriverDestroyed()
 	if (DebugTimer) then DebugTimer:Cancel() end
 	if (Link.retry) then Link.retry:Cancel() end
 	pcall(EV.holdStop)
-	toAgent('ECHO_BYE', {})
+	AlexaLink.bye()
 end
