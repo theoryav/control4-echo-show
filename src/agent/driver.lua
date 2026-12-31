@@ -739,9 +739,11 @@ function Agent.moveToRoomsOn(leaderId, on)
 	Agent.moveCast(task, target, dev)
 end
 
--- Amazon may refuse to move music from one group straight to a smaller group
--- of the same Echos (seen as HTTP 500 with the target listed DISCOURAGED). Then
--- the music goes to one Echo of the target first, and from there to the group.
+-- Amazon lists a smaller group of the Echos already playing as DISCOURAGED
+-- while a bigger group plays (STATIC_GROUP_NETWORK_MISMATCH). Moving there
+-- directly answers HTTP 500 and half happens: the new group joins the session
+-- but the old group stays, so every Echo keeps playing. So the music goes to
+-- one Echo of the target first (the old group stops), then on to the group.
 function Agent.moveViaOne(task, target, dev, extra, first)
 	local one
 	for _, m in ipairs(target.members or {}) do
@@ -788,7 +790,7 @@ function Agent.moveCast(task, target, dev, extra, second)
 			C4Groups.used(target.serial)
 			C4:SetTimer(3000, function() if (Agent.npCheck) then pcall(Agent.npCheck) end end)
 		end
-	end, dev)
+	end, dev, { avoidDiscouraged = (not second) and target.members ~= nil and #target.members > 1 })
 end
 
 -- A room with its own Echo Device picked another Echo Device's source: add this

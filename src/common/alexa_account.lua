@@ -852,7 +852,7 @@ end
 
 -- Move a playing session. dev = an Echo in the session (asks Amazon for the
 -- targets it offers); the target's endpoint is sent exactly as listed there.
-function AlexaApi.cast(task, target, done, dev)
+function AlexaApi.cast(task, target, done, dev, opts)
 	local function send(body, how)
 		withSession(function(ok)
 			if (not ok) then done(nil, how) return end
@@ -868,6 +868,8 @@ function AlexaApi.cast(task, target, done, dev)
 		if (code == 200) then ep, class = AlexaApi.targetEndpoint(body, target.serial) end
 		if (ep == nil) then send(AlexaApi.castBody(task, target), 'built (not in targets, HTTP ' .. tostring(code) .. ')') return end
 		if (class == 'DISALLOWED') then done(nil, 'Amazon does not allow moving there now') return end
+		-- a DISCOURAGED group move can half happen (the group joins, the old one stays): let the caller go another way
+		if (class == 'DISCOURAGED' and opts and opts.avoidDiscouraged) then done(nil, 'listed DISCOURAGED, not sent') return end
 		AlexaApi.get('/api/np/list-media-sessions?deviceSerialNumber=' .. dev.serial .. '&deviceType=' .. dev.deviceType, function(c2, b2)
 			local ctl = (c2 == 200) and AlexaApi.controllerEndpoint(b2, task, dev.serial) or nil
 			send(AlexaApi.castRaw(task, ep, ctl), 'listed' .. (class and (' ' .. class) or '') .. (ctl and ', controller Echo named' or ', no controller found'))

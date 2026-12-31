@@ -7,12 +7,12 @@
       "critical": false,
       "published": "2026-12-31",
       "stable_since": null,
-      "notes": "Alexa Account Agent 2026.12.31.20 + Echo Device 2026.12.31.27: when Amazon refuses to move the music from a bigger group straight to a smaller group of the same Echos, it goes to one Echo of that group first, then on to the group. Includes adding a room (2026.12.31.37). Install the agent first.",
+      "notes": "Alexa Account Agent 2026.12.31.20 + Echo Device 2026.12.31.27: moving music from a bigger group to a smaller group of the same Echos goes through one Echo of that group first (Amazon half does the direct move, so every Echo kept playing). Includes adding a room (2026.12.31.37). Install the agent first.",
       "files": {
         "alexa_account_agent.c4z": {
           "version": "2026.12.31.20",
           "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.38/alexa_account_agent.c4z",
-          "sha256": "9feaaacfe750730f9d4ac50ab228c0ac90e0e85319c459a708ca7ddee2374f88"
+          "sha256": "802bc85d13688ce32680942f40b6f0286e12c84d8e52beee57566cd2e68542b4"
         },
         "echo_device.c4z": {
           "version": "2026.12.31.27",
