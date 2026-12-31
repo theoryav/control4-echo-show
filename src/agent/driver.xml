@@ -4,8 +4,8 @@
 	<model>Amazon Alexa account</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/30/2026 19:00</created>
-	<modified>12/31/2026 11:45</modified>
-	<version>2026123115</version>
+	<modified>12/31/2026 12:35</modified>
+	<version>2026123116</version>
 	<control>lua_gen</control>
 	<controlmethod>IP</controlmethod>
 	<driver>DriverWorks</driver>
@@ -78,6 +78,24 @@
 				<type>STRING</type>
 				<default>0</default>
 				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Make C4 Groups</name>
+				<type>LIST</type>
+				<items>
+					<item>On</item>
+					<item>Off</item>
+				</items>
+				<default>On</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Purge C4 Groups After (days)</name>
+				<type>RANGED_INTEGER</type>
+				<minimum>0</minimum>
+				<maximum>365</maximum>
+				<default>30</default>
+				<readonly>false</readonly>
 			</property>
 			<property>
 				<name>Feedback Refresh</name>
@@ -176,6 +194,10 @@
 			<action>
 				<name>Move Music to the Rooms Still On</name>
 				<command>MOVE_MUSIC</command>
+			</action>
+			<action>
+				<name>Purge C4 Groups</name>
+				<command>PURGE_C4_GROUPS</command>
 			</action>
 			<action>
 				<name>Speaker Group Timing Test</name>

@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.34",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.16: when the rooms still on match no single Echo or saved group, a speaker group named 'C4 - ' plus the room names is made and the music moves there. Properties Make C4 Groups and Purge C4 Groups After (days) (30, 0 = never); Purge C4 Groups action.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.16",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.34/alexa_account_agent.c4z",
+          "sha256": "fac1656cded14623624dac026c8f416969cd38442d8ec7f11899ff51fe749946"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.33",
       "status": "beta",
       "critical": false,
