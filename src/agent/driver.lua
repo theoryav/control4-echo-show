@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.5'
+DRIVER_VERSION = '2026.12.31.6'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -497,7 +497,7 @@ local function npCheck()
 					local d = Agent.devs[w.label]
 					if (d) then
 						local np = AlexaApi.npPick(data, d)
-						if (np) then d.npTarget, d.npMediaId = np.target, np.mediaId end -- where transport commands go
+						if (np) then d.npTarget, d.npMediaId, d.npTask = np.target, np.mediaId, np.task end -- where transport commands go
 						tell(w.id, 'ALEXA_NP', Agent.linkFields(npMessage({ PUSH = 'Yes', LABEL = w.label, CODE = np and '200' or '500' }, np), w.id))
 					end
 				end

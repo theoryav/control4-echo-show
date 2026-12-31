@@ -610,7 +610,7 @@ end
 local function npPick(data, dev)
 	local list = type(data) == 'table' and data.mediaSessionList or nil
 	if (type(list) ~= 'table') then return nil end
-	local best, target
+	local best, target, task
 	for _, sess in ipairs(list) do
 		local mine, group = false, nil
 		for _, ep in ipairs(sess.endpointList or {}) do
@@ -626,7 +626,7 @@ local function npPick(data, dev)
 		end
 		if (mine and type(sess.nowPlayingData) == 'table') then
 			local npd = sess.nowPlayingData
-			if (best == nil or npd.playerState == 'PLAYING') then best, target = npd, group end
+			if (best == nil or npd.playerState == 'PLAYING') then best, target, task = npd, group, sess.taskSessionId end
 		end
 	end
 	if (best == nil) then return {} end
@@ -646,7 +646,7 @@ local function npPick(data, dev)
 		next = on(tr.next), previous = on(tr.previous), playPause = on(tr.playPause),
 		-- SELECTED is taken as "on"; ENABLED = offered; anything else = not offered
 		shuffle = tr.shuffle, ['repeat'] = tr['repeat'], thumbsUp = tr.thumbsUp, thumbsDown = tr.thumbsDown,
-		mediaId = best.mediaId,
+		mediaId = best.mediaId, task = task,
 		target = target, -- { serial, deviceType } of the group playing, or nil (the Echo itself)
 	}
 end
@@ -656,7 +656,7 @@ function AlexaApi.nowPlaying(dev, callback)
 	AlexaApi.get('/api/np/list-media-sessions?deviceSerialNumber=' .. tostring(dev.serial) .. '&deviceType=' .. tostring(dev.deviceType),
 		function(code, body, retryMs)
 			local np = (code == 200) and npPick(jsonDecode(body or ''), dev) or nil
-			if (np) then dev.npTarget, dev.npMediaId = np.target, np.mediaId end -- where transport commands go
+			if (np) then dev.npTarget, dev.npMediaId, dev.npTask = np.target, np.mediaId, np.task end -- where transport commands go
 			callback(np, code, retryMs)
 		end)
 end
@@ -688,7 +688,9 @@ local function npBody(cmd, to, dev)
 	-- taking a thumb back: the player's own preference command, sent for a
 	-- thumb that is already set
 	if (cmd == 'ClearThumbsUp' or cmd == 'ClearThumbsDown') then
-		return '/api/np/command', string.format('{"type":"ExpressPreferenceCommand","expressPreferenceType":"%s"}',
+		local M = 'http://internal.amazon.com/coral/com.amazon.dee.web.coral.model/'
+		return '/api/np/control-media-session', string.format('{"taskSessionId":"%s","controllerEndpoint":{"__type":"NPSingletonEndpoint:%s","id":{"__type":"NPEndpointIdentifier:%s","deviceSerialNumber":"%s","deviceType":"%s"}},"command":{"type":"ExpressPreferenceCommand","expressPreferenceType":"%s"}}',
+			jsonEscape(tostring(dev.npTask or '')), M, M, tostring(dev.serial), tostring(dev.deviceType),
 			(cmd == 'ClearThumbsUp') and 'LIKE' or 'DISLIKE')
 	end
 	if (cmd == 'ThumbsUp' or cmd == 'ThumbsDown') then

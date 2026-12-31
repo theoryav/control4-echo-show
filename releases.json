@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.22",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "TEST. Alexa Account Agent 2026.12.31.6: taking a thumb back goes to the media session control request (for Echo Device 2026.12.31.21).",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.6",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.22/alexa_account_agent.c4z",
+          "sha256": "ee933aa9be4bc8f996f630ec2325fbb3f15d1ae98c60b86429b0611f0ce5cb1e"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.21",
       "status": "beta",
       "critical": false,
