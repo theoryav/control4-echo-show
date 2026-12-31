@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Echo Device</h1>
-<p>Version 2026.12.30.16 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.30.17 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>An Amazon Echo without Fire TV (Echo, Echo Dot, Echo Studio, Echo Show...) as a listen source in its Control4 room, with volume, mute and Do Not Disturb. Selecting the Echo turns the room's audio on, and the room's volume slider, buttons and mute then control the Echo. Playback control is not included yet. It uses Amazon's Alexa web service through the <strong>Alexa Account Agent</strong>, which holds the Amazon sign-in.</p>
 <div class="note">This uses Amazon's Alexa web service, which Amazon does not publish. An Amazon change can stop it working.</div>
@@ -24,7 +24,7 @@ th { background: #f5f5f5; }
 <ol>
 <li>Add the <strong>Alexa Account Agent</strong> and sign it in (see its documentation). One agent serves every Echo.</li>
 <li>Add <strong>Echo Device</strong> for each Echo and choose the Echo in <em>Alexa Device</em>. <em>Status</em> shows Connected.</li>
-<li>The driver adds two devices: <em>Echo Device</em> (the listen source) and <em>Echo Device Speaker</em> (the Echo's own speaker, which takes the room's volume slider, buttons and mute). When the driver is first added, once its start-up has finished, it makes these connections where they are still empty: Echo Device <em>Audio Out</em> to Echo Device Speaker <em>Audio In</em>, and the speaker's <em>Room Selection - Speaker</em> to the room's <em>Audio End-Point</em> and <em>Audio Volume</em>. It never replaces a connection that already has a device, and it only runs once, so a connection you remove stays removed. <em>Room Connections</em> shows the result. Run <em>Connect to Room</em> to make the empty ones again, or connect them in Connections.</li>
+<li>The driver adds two devices: <em>Echo Device</em> (the listen source) and <em>Echo Device Speaker</em> (the Echo's own speaker, which takes the room's volume slider, buttons and mute). When the driver is first added, once its start-up has finished, it makes these connections where they are still empty: Echo Device <em>Audio Out</em> (4100) to Echo Device Speaker <em>Audio In</em>, and the speaker's <em>Room Selection - Speaker</em> to the room's <em>Audio End-Point</em> and <em>Audio Volume</em>. It never replaces a connection that already has a device, and it only runs once, so a connection you remove stays removed. <em>Room Connections</em> shows the result. Run <em>Connect to Room</em> to make the empty ones again, or connect them in Connections.</li>
 <li>A room does not pass the volume slider's exact level to a media player (only volume up/down and mute), which is why the speaker is a separate amplifier device. The speaker is hidden from the Navigators in every room once, when the driver starts (also on an update from an earlier version). If you show it again in Composer, it stays shown. <em>Hide Speaker from Navigators</em> hides it again.</li>
 <li>For a keypad, connect a button to <em>Do Not Disturb</em>, <em>Mute</em>, <em>Volume Up</em> or <em>Volume Down</em>, and set its LED behaviour to <em>Follow Connection</em>.</li>
 </ol>
@@ -83,10 +83,9 @@ th { background: #f5f5f5; }
 <tr><th>Id</th><th>Name</th><th>Class</th></tr>
 <tr><td>5001</td><td>Echo Device</td><td>Media player proxy (listen source)</td></tr>
 <tr><td>5002</td><td>Echo Device Speaker</td><td>Amplifier proxy (volume slider, buttons and mute)</td></tr>
-<tr><td>4000</td><td>Audio Out (Echo Device)</td><td>STEREO, to the speaker's Audio In</td></tr>
+<tr><td>4000</td><td>Speaker Out (Echo Device Speaker)</td><td>SPEAKER. The one output of the speaker, paired with its room output 7000. Nothing needs to be connected to it.</td></tr>
+<tr><td>4100</td><td>Audio Out (Echo Device)</td><td>STEREO, to the speaker's Audio In</td></tr>
 <tr><td>3000</td><td>Audio In (Echo Device Speaker)</td><td>STEREO</td></tr>
-<tr><td>4001</td><td>Stereo Out (Echo Device Speaker)</td><td>STEREO, line level (RCA). Nothing needs to be connected to it.</td></tr>
-<tr><td>4002</td><td>Speaker Out (Echo Device Speaker)</td><td>SPEAKER, not line level: the Echo's own speaker. Nothing needs to be connected to it.</td></tr>
 <tr><td>7000</td><td>Room Selection - Speaker</td><td>AUDIO_SELECTION, AUDIO_VOLUME</td></tr>
 <tr><td>300 / 301 / 302 / 303</td><td>Do Not Disturb / Mute / Volume Up / Volume Down</td><td>BUTTON_LINK for keypad buttons.</td></tr>
 </table>
@@ -101,6 +100,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.30.17 - Test build: Echo Device Speaker is laid out as a one-zone amplifier: one input (3000), one speaker output (4000) and one room output (7000), with counts of 1 in, 1 out and no video. Echo Device's Audio Out moves to 4100. Delete and re-add the driver.</li>
 <li>2026.12.30.16 - Test build for Composer's control page for Echo Device Speaker (video output count error): the audio output count now matches the speaker's own outputs (2) instead of all three. Delete and re-add may be needed for Composer to read the new count.</li>
 <li>2026.12.30.15 - Hides Echo Device Speaker from the Navigators once (every room), so only Echo Device shows as the source. New action <em>Hide Speaker from Navigators</em>. Installs over 2026.12.30.14 with no re-add.</li>
 <li>2026.12.30.14 - Echo Device Speaker gets a stereo (line level) output and a speaker-level output; capability counts match (3 audio outputs, 1 audio input, no video). Delete and re-add the driver to move to this version from 2026.12.30.11 or earlier.</li>

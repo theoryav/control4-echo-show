@@ -2,8 +2,23 @@
   "family": "echo-show",
   "releases": [
     {
-      "version": "2026.12.30.16",
+      "version": "2026.12.30.17",
       "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device test build for Composer's control page of Echo Device Speaker: the speaker is laid out as a one-zone amplifier with one input (3000), one speaker output (4000) paired with its room output (7000), and counts of 1 in, 1 out, no video. Echo Device's Audio Out moves to 4100. Keeps the Navigator hiding, auto-connect and hub tests. Proxies and connections changed: delete and re-add. 2026.12.30.14 and .15 stay available.",
+      "files": {
+        "echo_device.c4z": {
+          "version": "2026.12.30.17",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.17/echo_device.c4z",
+          "sha256": "4d77e53b963d0717fc3223e889e4e7916da816fece849ded65cc04d7a37ca93b"
+        }
+      }
+    },
+    {
+      "version": "2026.12.30.16",
+      "status": "withdrawn",
       "critical": false,
       "published": "2026-12-31",
       "stable_since": null,

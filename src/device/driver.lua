@@ -8,7 +8,7 @@
 
 	Proxies: media_player (5001) makes the Echo a listen source in the room;
 	amplifier (5002) is the Echo's own speaker. Inside the driver, the media
-	player's Audio Out (4000) feeds the speaker's Audio In (3000), and the
+	player's Audio Out (4100) feeds the speaker's Audio In (3000), and the
 	speaker's room connection (7000) is the room's audio end point and volume.
 	Selecting the Echo turns the room's audio on, and the room's volume and
 	mute reach the Echo. Once, after the first init, the driver makes the
@@ -19,7 +19,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.16'
+DRIVER_VERSION = '2026.12.30.17'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -30,7 +30,7 @@ require('alexa_link')
 
 local BINDING_SOURCE = 5001   -- media_player proxy
 local BINDING_PROXY = 5002    -- amplifier proxy (speaker, volume)
-local BINDING_OUT = 4000      -- media player Audio Out
+local BINDING_OUT = 4100      -- media player Audio Out
 local BINDING_IN = 3000       -- speaker Audio In
 local DEFAULT_OUTPUT = 7000
 local BINDING_ROOM = 7000
@@ -258,7 +258,7 @@ end
 --------------------------------------------------------------------------------
 -- Room connections. Once, at the end of the first OnDriverLateInit (and on
 -- demand with 'Connect to Room'), make the connections that are still empty:
---   media player Audio Out (4000) -> speaker Audio In (3000)
+--   media player Audio Out (4100) -> speaker Audio In (3000)
 --   speaker Room Selection (7000) -> room Audio End-Point (AUDIO_SELECTION)
 --   speaker Room Selection (7000) -> room Audio Volume (AUDIO_VOLUME)
 -- A connection that already has a device is never replaced.
