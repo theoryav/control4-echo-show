@@ -2,8 +2,43 @@
   "family": "echo-show",
   "releases": [
     {
-      "version": "2026.12.31.14",
+      "version": "2026.12.31.16",
       "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device (DELETE AND RE-ADD, new connections) + Alexa Account Agent 2026.12.31.4 (update the agent first): rooms of Echos playing together in an Alexa speaker group are linked in Control4 (music stops only when every linked room is off); Echo Devices connect to each other by themselves; saved Alexa groups can be picked as one Echo Device; Volume Controls setting (This Echo Only / All Echos Playing Together); keypad buttons for Play/Pause, Next, Previous, Thumbs Up, Thumbs Down, Shuffle and Repeat with LEDs; includes 2026.12.31.15.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.4",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.16/alexa_account_agent.c4z",
+          "sha256": "e4ad1e8c79c1ec3e307c170a63b8bd7d8afc310b5c483abb6eda749988d2e9b5"
+        },
+        "echo_device.c4z": {
+          "version": "2026.12.31.16",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.16/echo_device.c4z",
+          "sha256": "bcecab81bdc3c13981a320b0381a762f7809adecdd5d4d3793f7bfba4525610d"
+        }
+      }
+    },
+    {
+      "version": "2026.12.31.15",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device: a thumb that changes shows on an open Navigator straight away without the other buttons moving. Same layout as 2026.12.31.11 (no re-add). Needs Alexa Account Agent 2026.12.31.3.",
+      "files": {
+        "echo_device.c4z": {
+          "version": "2026.12.31.15",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.15/echo_device.c4z",
+          "sha256": "7175efad7e98f087babc7bcde795923b570f9848f5211d3a438fea78e30f5ce4"
+        }
+      }
+    },
+    {
+      "version": "2026.12.31.14",
+      "status": "withdrawn",
       "critical": false,
       "published": "2026-12-31",
       "stable_since": null,
