@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Echo Device</h1>
-<p>Version 2026.12.31.4 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.31.5 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>An Amazon Echo without Fire TV (Echo, Echo Dot, Echo Studio, Echo Show...) as a listen source in its Control4 room, with volume, mute and Do Not Disturb. Selecting the Echo turns the room's audio on, and the room's volume slider, buttons and mute then control the Echo. Playback control is not included yet. It uses Amazon's Alexa web service through the <strong>Alexa Account Agent</strong>, which holds the Amazon sign-in.</p>
 <div class="note">This uses Amazon's Alexa web service, which Amazon does not publish. An Amazon change can stop it working.</div>
@@ -115,6 +115,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.31.5 (test) - Removed the Grid test rows (the app shows media service screens as lists) and the Album Art Test action. Everything else as 2026.12.31.3.</li>
 <li>2026.12.31.4 (test) - Layout test: For You ends with Grid test A to D, which open the first section in four different forms (list screen, collection screen, pictures and titles only, items marked as albums) to find one the app shows as tiles. Will be removed once the answer is known.</li>
 <li>2026.12.31.3 (test) - Every row in For You and on Now Playing has a picture: the cover from Amazon when there is one, otherwise a default picture for the music service (Amazon Music, Spotify, iHeartRadio, Audible, Apple Music, TuneIn, SiriusXM, Pandora, Deezer, Tidal), for Recently Played, radio, books and lists, or a general one for other services. The pictures are loaded from this driver's GitHub repository. Needs Alexa Account Agent 2026.12.31.2.</li>
 <li>2026.12.31.2 (test) - For You starts with a Now Playing row (when When Room Turns On is Resume Music) that shows the current or last music and opens the Now Playing screen without changing it. New Set Volume When Room Turns On, Room On Volume and Night Mode (own volume, start and end time; action, programming command and NIGHT_MODE variable). The volume is set before the music resumes.</li>

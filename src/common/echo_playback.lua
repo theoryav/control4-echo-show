@@ -136,7 +136,6 @@ function P.artUrl(u)
 end
 
 function P.updateMedia(force)
-	if (P.artTesting) then return end
 	local np = P.playbackOn() and P.np or nil
 	local playing = np and np.state ~= nil and np.state ~= ''
 	local m = {
@@ -181,7 +180,6 @@ end
 
 -- Now Playing screen: the current track as a one-item queue.
 function P.updateQueue()
-	if (P.artTesting) then return end
 	local np = P.playbackOn() and P.np or nil
 	local list = ''
 	if (np and np.state and np.state ~= '' and np.title) then
@@ -551,71 +549,11 @@ function P.nowPlayingRow()
 	return P.browseXml({ it })[1]
 end
 
--- Layout test (temporary): rows at the end of For You open the first
--- section's items in different forms, titled Grid test A to D, so someone
--- watching can say which one the app shows as tiles.
-P.GRID_TESTS = {
-	{ id = 'gA', letter = 'A', screen = 'BrowseScreen', what = 'list screen, as now' },
-	{ id = 'gB', letter = 'B', screen = 'GridTestB', what = 'collection screen' },
-	{ id = 'gC', letter = 'C', screen = 'GridTestC', what = 'pictures and titles only' },
-	{ id = 'gD', letter = 'D', screen = 'BrowseScreen', what = 'items marked as albums' },
-}
-function P.gridTest(id)
-	for _, g in ipairs(P.GRID_TESTS) do if (g.id == id) then return g end end
-end
-
-function P.gridRows()
-	local out = {}
-	for _, g in ipairs(P.GRID_TESTS) do
-		out[#out + 1] = '<item>' .. tags({ { 'id', g.id }, { 'itemType', 'gridtest' }, { 'title', 'Grid test ' .. g.letter },
-			{ 'subtitle', g.what }, { 'default_action', 'SelectItem' }, { 'isLink', 'true' } }) ..
-			'<image_list width="300" height="300">' .. xmlEscape(P.safeUrl(P.ICON_BASE .. 'list.png')) .. '</image_list></item>'
-	end
-	return out
-end
-
--- The first section's items in the form of grid test g.
-function P.gridBrowse(params, g)
-	local section = P.firstSection
-	if (section == nil) then reply(params, '<List>' .. header('Open For You first') .. '</List>') return end
-	AlexaLink.browse(section.id, function(code, items)
-		if (items == nil) then reply(params, '<List>' .. header('Amazon did not answer (HTTP ' .. tostring(code) .. ')') .. '</List>') return end
-		local out = {}
-		for _, it in ipairs(items) do
-			local url = xmlEscape(P.safeUrl((it.image and it.image ~= '') and it.image or P.defaultIcon(it)))
-			local img = '<image_list width="300" height="300">' .. url .. '</image_list>'
-			local x = { { 'id', it.id }, { 'itemType', it.kind }, { 'title', it.title }, { 'default_action', 'SelectItem' } }
-			if (g.letter == 'C') then
-				out[#out + 1] = '<item>' .. tags(x) .. img .. '</item>'
-			else
-				if (it.subtitle and it.subtitle ~= '') then x[#x + 1] = { 'subtitle', it.subtitle } end
-				if (it.kind == 'folder') then x[#x + 1] = { 'isLink', 'true' } end
-				if (g.letter == 'D') then
-					x[#x + 1] = { 'type', 'album' }
-					x[#x + 1] = { 'isContainer', 'true' }
-					out[#out + 1] = '<item>' .. tags(x) .. img .. '<ImageUrl>' .. url .. '</ImageUrl></item>'
-				else
-					out[#out + 1] = '<item>' .. tags(x) .. img .. '</item>'
-				end
-			end
-		end
-		local data = '<List>' .. table.concat(out) .. '</List>'
-		if (g.letter == 'B') then
-			data = '<Collection>' .. tags({ { 'title', section.title or 'For You' }, { 'subtitle', 'Grid test B' } }) ..
-				'<image_list width="300" height="300">' .. xmlEscape(P.safeUrl((section.image and section.image ~= '') and section.image or P.defaultIcon(section))) ..
-				'</image_list></Collection>' .. data
-		end
-		reply(params, data)
-	end)
-end
-
 function P.browse(params, args)
 	if (not P.playbackOn()) then
 		reply(params, '<List>' .. header('Set Control Mode to Volume and Playback to browse') .. '</List>')
 		return
 	end
-	local g = (args.itemType == 'gridtest') and P.gridTest(args.id) or nil
-	if (g) then P.gridBrowse(params, g) return end
 	local id = (args.itemType == 'folder') and args.id or ''
 	AlexaLink.browse(id, function(code, items)
 		if (items == nil) then
@@ -624,9 +562,7 @@ function P.browse(params, args)
 		end
 		local list = P.browseXml(items)
 		if (id == '') then
-			if (items[1]) then P.firstSection = items[1] end
 			if (setting('When Room Turns On') == 'Resume Music') then table.insert(list, 1, P.nowPlayingRow()) end
-			if (#items > 0) then for _, r in ipairs(P.gridRows()) do list[#list + 1] = r end end
 		end
 		if (#list == 0) then list = { header('Nothing here yet') } end
 		reply(params, '<List>' .. table.concat(list) .. '</List>')
@@ -634,11 +570,6 @@ function P.browse(params, args)
 end
 
 function P.selectItem(params, args)
-	if (args.itemType == 'gridtest') then
-		local g = P.gridTest(args.id)
-		reply(params, g and ('<NextScreen>' .. g.screen .. '</NextScreen>') or '')
-		return
-	end
 	if (args.itemType == 'folder') then
 		reply(params, '<NextScreen>BrowseScreen</NextScreen>')
 		return
@@ -690,45 +621,6 @@ function P.received(cmd, params)
 	end
 	if (params.NAVID and params.SEQ) then reply(params, '') end
 	return handled
-end
-
--- Album art test: shows several forms of the cover on the Now Playing screen,
--- one after another, each titled "Art test A", "Art test B"..., so someone
--- watching can say which one shows a picture. Display only: nothing is sent
--- to the Echo. done(text) when finished.
-P.ART_STEP_MS = 20000
-function P.artTest(done)
-	local np = P.np or {}
-	local u = tostring(np.art or '')
-	if (u == '') then u = 'https://m.media-amazon.com/images/I/81H0otOQLOL._UL256_.jpg' end
-	local enc = P.safeUrl(u)
-	local plain = string.gsub(u, '%?.*$', '')
-	local b64 = P.artUrl(u)
-	local variants = {
-		{ 'A', 'plain address', { IMAGEURL = enc } },
-		{ 'B', 'http instead of https', { IMAGEURL = (string.gsub(enc, '^https:', 'http:')) } },
-		{ 'C', 'picture stored in the driver', { IMAGEURL = 'controller://driver/echo_device/icons/device/device_300.png' } },
-		{ 'D', 'room style fields', { IMAGEURL = enc, LINE1 = 'Art test D', LINE2 = 'room style fields', LINE3 = '', LINE4 = '', MEDIATYPE = 'secondary', MERGE = 'False' } },
-		{ 'E', 'address Base64 encoded (used for Now Playing)', { IMAGEURL = b64 } },
-		{ 'F', 'address without settings after ?', { IMAGEURL = plain } },
-	}
-	P.artTesting = true
-	local i = 0
-	local function step()
-		i = i + 1
-		local v = variants[i]
-		if (v == nil) then
-			P.artTesting = false
-			P.refreshUi(true)
-			if (done) then pcall(done, 'Art test finished: A to F shown ' .. (P.ART_STEP_MS / 1000) .. ' s each') end
-			return
-		end
-		local m = { TITLE = 'Art test ' .. v[1], ARTIST = v[2], ALBUM = '', GENRE = '' }
-		for k, val in pairs(v[3]) do m[k] = val end
-		pcall(function() C4:SendToProxy(P.cfg.binding, 'UPDATE_MEDIA_INFO', m, 'COMMAND', true) end)
-		P.artTimer = C4:SetTimer(P.ART_STEP_MS, function() P.artTimer = nil step() end)
-	end
-	step()
 end
 
 function P.report()

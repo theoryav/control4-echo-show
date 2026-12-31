@@ -22,7 +22,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.4'
+DRIVER_VERSION = '2026.12.31.5'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -263,7 +263,6 @@ function ExecuteCommand(strCommand, tParams)
 		elseif (strCommand == 'NIGHT_MODE_TOGGLE') then setNightMode(Properties['Night Mode'] ~= 'On')
 		elseif (strCommand == 'NIGHT_MODE_ON') then setNightMode(true)
 		elseif (strCommand == 'NIGHT_MODE_OFF') then setNightMode(false)
-		elseif (strCommand == 'ART_TEST') then EchoPlayback.artTest(function(t) print(t) end)
 		elseif (EchoControls.execute(strCommand, tParams)) then -- Do Not Disturb, Mute, Volume Up/Down
 		else
 			dbg('unhandled command: %s', tostring(strCommand))
@@ -681,12 +680,6 @@ local function addonsSetup()
 							HubReporter.ActionResult(ctx, string.format('%s: HTTP %s', cmd, tostring(code)), code ~= nil and code >= 200 and code < 300)
 						end)
 						return nil
-					end },
-				{ id = 'art_test', label = 'Album Art Test', readonly = true,
-					description = 'Display only: shows six forms of the cover on the Now Playing screen, 20 s each, titled Art test A to F; nothing is sent to the Echo',
-					run = function(args, ctx)
-						EchoPlayback.artTest(function(t) HubReporter.ActionResult(ctx, t, true) end)
-						return 'Art test started: A to F, 20 s each (2 minutes)'
 					end },
 				{ id = 'echo_report', label = 'Echo Device Report', readonly = true,
 					description = 'Link, volume, mute and Do Not Disturb state (no account details)',
