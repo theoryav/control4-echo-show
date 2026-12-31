@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.39",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.21 + Echo Device 2026.12.31.27: C4 groups are stand-alone multi-room music groups (no Alexa room); one playing session is one set of linked rooms with every Echo playing, whatever groups Amazon lists with it; the session is read back after each move and moved again through one Echo if the old group is still attached. Includes adding a room. Install the agent first.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.21",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.39/alexa_account_agent.c4z",
+          "sha256": "5743997d2b80321b523673e124ff2124e629af46d63f2bc9a4843ed7a51d1a99"
+        },
+        "echo_device.c4z": {
+          "version": "2026.12.31.27",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.39/echo_device.c4z",
+          "sha256": "10f61b490a4ef6b2f4451e11fae755cae9ff668002eddc48eca22fb0c4b1d445"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.38",
       "status": "withdrawn",
       "critical": false,
