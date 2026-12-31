@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.30.16",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device test build: Composer's control page for Echo Device Speaker showed a video output count error. The audio output count now matches the speaker's own outputs (2) instead of all three outputs in the driver. Includes the Navigator hiding from 2026.12.30.15. Composer may only read the new count after a delete and re-add.",
+      "files": {
+        "echo_device.c4z": {
+          "version": "2026.12.30.16",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.16/echo_device.c4z",
+          "sha256": "cb27ddb55516fce0c3f2111e107709590a681c5f696b211c069971e61055e271"
+        }
+      }
+    },
+    {
       "version": "2026.12.30.15",
       "status": "beta",
       "critical": false,

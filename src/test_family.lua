@@ -518,7 +518,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.30.9' and dot.DRIVER_VERSION == '2026.12.30.15' and show.DRIVER_VERSION == '2026.12.30.4', 'versions (agent .9, Show .4, Echo Device .15)')
+check(agent.DRIVER_VERSION == '2026.12.30.9' and dot.DRIVER_VERSION == '2026.12.30.16' and show.DRIVER_VERSION == '2026.12.30.4', 'versions (agent .9, Show .4, Echo Device .16)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')

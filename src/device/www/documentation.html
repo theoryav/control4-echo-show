@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Echo Device</h1>
-<p>Version 2026.12.30.15 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.30.16 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>An Amazon Echo without Fire TV (Echo, Echo Dot, Echo Studio, Echo Show...) as a listen source in its Control4 room, with volume, mute and Do Not Disturb. Selecting the Echo turns the room's audio on, and the room's volume slider, buttons and mute then control the Echo. Playback control is not included yet. It uses Amazon's Alexa web service through the <strong>Alexa Account Agent</strong>, which holds the Amazon sign-in.</p>
 <div class="note">This uses Amazon's Alexa web service, which Amazon does not publish. An Amazon change can stop it working.</div>
@@ -101,6 +101,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.30.16 - Test build for Composer's control page for Echo Device Speaker (video output count error): the audio output count now matches the speaker's own outputs (2) instead of all three. Delete and re-add may be needed for Composer to read the new count.</li>
 <li>2026.12.30.15 - Hides Echo Device Speaker from the Navigators once (every room), so only Echo Device shows as the source. New action <em>Hide Speaker from Navigators</em>. Installs over 2026.12.30.14 with no re-add.</li>
 <li>2026.12.30.14 - Echo Device Speaker gets a stereo (line level) output and a speaker-level output; capability counts match (3 audio outputs, 1 audio input, no video). Delete and re-add the driver to move to this version from 2026.12.30.11 or earlier.</li>
 <li>2026.12.30.12 - Aimed at the room's volume slider: the room does not pass slider levels to a media player, so the Echo's speaker is a separate amplifier device behind the source (with its own output and matching counts). Current Version shows the release status. Delete and re-add the driver to move to this version.</li>
