@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.30.22",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Faster playback commands: they go ahead of everything waiting in the agent's request queue, and the speaker group that worked is remembered. Echo Device's report shows how long the last command took (queue and Amazon). Update the agent first.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.30.22",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.22/alexa_account_agent.c4z",
+          "sha256": "169932a1d8f4fcbfabf1ad80134075ee3c104ab709bb55290122063e1cc0ad11"
+        },
+        "echo_device.c4z": {
+          "version": "2026.12.30.22",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.22/echo_device.c4z",
+          "sha256": "d65abf18c07a3c1159ed5ee7f805a6a4167125e0b163279d0446ab2e20b397c7"
+        }
+      }
+    },
+    {
       "version": "2026.12.30.21",
       "status": "beta",
       "critical": false,

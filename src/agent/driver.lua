@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.21'
+DRIVER_VERSION = '2026.12.30.22'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -211,8 +211,10 @@ local function handleNpCommand(p)
 	withDevice(p.LABEL, function(dev)
 		if (dev == nil) then tell(id, 'ALEXA_RESULT', { REQ = req, CODE = '404', METHOD = '' }) return end
 		local function go()
-			AlexaApi.npCommand(dev, tostring(p.CMD or ''), function(code, retryMs, toGroup)
-				tell(id, 'ALEXA_RESULT', { REQ = req, CODE = code and tostring(code) or '', RETRY_MS = retryMs and tostring(retryMs) or '', METHOD = toGroup and 'group' or '' })
+			AlexaApi.npCommand(dev, tostring(p.CMD or ''), function(code, retryMs, toGroup, timing)
+				tell(id, 'ALEXA_RESULT', { REQ = req, CODE = code and tostring(code) or '', RETRY_MS = retryMs and tostring(retryMs) or '',
+					METHOD = toGroup and 'group' or 'echo',
+					WAIT_MS = timing and tostring(math.floor(timing.wait)) or '', AMAZON_MS = timing and tostring(math.floor(timing.amazon)) or '' })
 			end)
 		end
 		-- the first command after a restart: read now playing first, to know

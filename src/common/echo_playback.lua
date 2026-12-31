@@ -28,6 +28,12 @@
 EchoPlayback = EchoPlayback or { np = nil, items = nil, media = nil }
 
 local P = EchoPlayback
+
+function AlexaNowMsLocal()
+	local ms
+	pcall(function() ms = tonumber(C4:GetTime()) end)
+	return ms or (os.time() * 1000)
+end
 local FAST_MS, SLOW_MS, MAX_MS = 10000, 60000, 300000
 local AFTER_COMMAND_MS = 1500
 
@@ -222,8 +228,11 @@ function P.command(cmd, done)
 		if (done) then done(nil) end
 		return
 	end
-	AlexaLink.npCommand(cmd, function(code, retryMs)
-		P.lastCommand = string.format('%s -> HTTP %s', cmd, tostring(code))
+	local t0 = AlexaNowMsLocal()
+	AlexaLink.npCommand(cmd, function(code, retryMs, info)
+		info = info or {}
+		P.lastCommand = string.format('%s -> HTTP %s, to %s, %d ms in all (queue %s ms, Amazon %s ms)', cmd, tostring(code),
+			tostring(info.to or '?'), AlexaNowMsLocal() - t0, tostring(info.wait or '?'), tostring(info.amazon or '?'))
 		if (code and code >= 200 and code < 300 and P.np) then
 			if (cmd == 'Play') then P.np.state = 'PLAYING' elseif (cmd == 'Pause') then P.np.state = 'PAUSED' end
 			P.updateDashboard(false)

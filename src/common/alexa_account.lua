@@ -201,8 +201,24 @@ end
 -- Generic Alexa web request. One at a time for the whole account, so every
 -- request to Amazon from this driver is paced in one place.
 local alexaProcess
-function AlexaRequest(method, url, body, headers, callback)
-	table.insert(Alexa.queue, { method = method, url = url, body = body or '', headers = headers or {}, callback = callback })
+-- urgent: goes ahead of everything waiting (playback commands), not ahead of
+-- the one already with Amazon.
+function AlexaNowMs()
+	local ms
+	pcall(function() ms = tonumber(C4:GetTime()) end)
+	return ms or (os.time() * 1000)
+end
+
+function AlexaRequest(method, url, body, headers, callback, urgent)
+	local item = { method = method, url = url, body = body or '', headers = headers or {}, callback = callback, queuedAt = AlexaNowMs() }
+	if (urgent) then
+		local pos = 1
+		while (Alexa.queue[pos] and Alexa.queue[pos].urgent) do pos = pos + 1 end
+		item.urgent = true
+		table.insert(Alexa.queue, pos, item)
+	else
+		table.insert(Alexa.queue, item)
+	end
 	alexaProcess()
 end
 local alexaRequest = AlexaRequest
@@ -223,6 +239,8 @@ alexaProcess = function()
 	if (item == nil) then return end
 	Alexa.busy = true
 	Alexa.current = item
+	item.sentAt = AlexaNowMs()
+	Alexa.lastSent = item
 	alog('alexa %s %s', item.method, item.url)
 
 	-- Whatever happens to this request, the queue moves on.
@@ -625,15 +643,24 @@ function AlexaApi.npCommand(dev, cmd, done, retried)
 		if (not ok) then done(nil) return end
 		local function send(to, fallback)
 			local url = alexaBase() .. '/api/np/command?deviceSerialNumber=' .. tostring(to.serial) .. '&deviceType=' .. tostring(to.deviceType)
+			local queuedAt = AlexaNowMs()
+			local item
 			alexaRequest('POST', url, '{"type":"' .. t .. '"}', webHeaders(true), function(code, _, responses)
 				if ((code == 401 or code == 403) and not retried) then
 					Alexa.session = nil
 					AlexaApi.npCommand(dev, cmd, done, true)
 					return
 				end
-				if (code == 404 and fallback) then send(fallback, nil) return end
-				done(code, retryAfterMs(responses), to ~= dev)
-			end)
+				if (code == 404 and fallback) then
+					if (to ~= dev) then dev.npTarget = nil end -- the group is gone
+					send(fallback, nil)
+					return
+				end
+				if (code and code >= 200 and code < 300 and to ~= dev) then dev.npTarget = to end
+				local cur = Alexa.lastSent or {}
+				local timing = { wait = (cur.sentAt or queuedAt) - queuedAt, amazon = AlexaNowMs() - (cur.sentAt or queuedAt) }
+				done(code, retryAfterMs(responses), to ~= dev, timing)
+			end, true)
 		end
 		if (dev.npTarget) then send(dev.npTarget, dev) else send(dev, nil) end
 	end)

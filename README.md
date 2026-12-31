@@ -13,8 +13,8 @@ Control4 drivers for Amazon Echo devices.
 | Driver | File | Type | Version | What it does |
 |---|---|---|---|---|
 | Echo Show with FireTV | `echo_show_firetv.c4z` | TV proxy, plus a UI Button tile | 2026.12.30.19 | One per Echo Show with Fire TV. Power, Fire TV remote keys, app inputs for minidrivers, an on-screen remote with search, and optional cloud volume and Do Not Disturb through the agent |
-| Echo Device | `echo_device.c4z` | Media player (source) and amplifier (speaker) proxies | 2026.12.30.20 | One per Echo without Fire TV. Volume, mute and Do Not Disturb, with keypad buttons and LEDs; optional play, pause, next, previous and now playing |
-| Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2026.12.30.21 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
+| Echo Device | `echo_device.c4z` | Media player (source) and amplifier (speaker) proxies | 2026.12.30.22 | One per Echo without Fire TV. Volume, mute and Do Not Disturb, with keypad buttons and LEDs; optional play, pause, next, previous and now playing |
+| Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2026.12.30.22 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
 
 Each driver updates itself from this repo on its own. A release can change one driver without offering an update to the others.
 
@@ -59,7 +59,7 @@ Now playing and transport depend on what the music service reports to Amazon. On
 
 | Service | Now playing read from Amazon | Shown in the Navigator | Play / pause / next / previous | Driver version |
 |---|---|---|---|---|
-| Amazon Music | Title, artist, album, cover art, playing state, track length and position (confirmed through the agent's read-only check) | Not confirmed yet | Not confirmed yet | Alexa Account Agent 2026.12.30.18 |
+| Amazon Music | Title, artist, album, cover art, playing state, track length and position | Transport buttons shown; song information not shown yet | Play and pause confirmed from Composer actions, including while the Echo plays in a speaker group (about 2-3 s to take effect); next and previous not confirmed yet | Echo Device 2026.12.30.19, Alexa Account Agent 2026.12.30.21 |
 
 ## Untested or partly tested
 
