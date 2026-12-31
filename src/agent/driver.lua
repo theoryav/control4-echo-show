@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.24'
+DRIVER_VERSION = '2026.12.31.25'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -810,7 +810,7 @@ function Agent.sessionGroups(body, task)
 end
 
 function Agent.moveReadBack(task, target, dev, extra, second)
-	local d = dev
+	local d = Agent.appController() or dev
 	if (d == nil or d.serial == nil) then return end
 	AlexaApi.get('/api/np/list-media-sessions?deviceSerialNumber=' .. d.serial .. '&deviceType=' .. d.deviceType, function(code, body)
 		if (code ~= 200) then return end
@@ -841,20 +841,43 @@ function Agent.sessionController(task, dev)
 	return nil
 end
 
--- Report only: the sign-ins of this kind Amazon lists (Alexa app device type),
--- and the one this agent saved at sign-in, masked. Not used for moves yet.
+-- The Alexa app names itself (its own sign-in) as a move's controller. This
+-- agent's sign-in is listed by Amazon as an Alexa app device: the one saved at
+-- sign-in, else the only one named "...Control4...". nil when not found.
+function Agent.appController()
+	local saved = PersistData and PersistData.alexaAppSerial
+	local named = {}
+	for _, a in ipairs(AlexaApi.appIdentities or {}) do
+		if (saved and a.serial == saved) then return { serial = a.serial, deviceType = a.deviceType, kind = 'this sign-in' } end
+		if (a.mine) then named[#named + 1] = a end
+	end
+	if (#named == 1) then return { serial = named[1].serial, deviceType = named[1].deviceType, kind = 'this sign-in' } end
+	return nil
+end
+
+-- Report: the sign-ins of this kind Amazon lists (Alexa app device type),
+-- and the one this agent saved at sign-in, masked.
 function Agent.appIdentityLine()
 	local list = AlexaApi.appIdentities
 	local saved = PersistData and PersistData.alexaAppSerial
 	local parts = {}
 	for _, a in ipairs(list or {}) do
-		local tag = (saved and a.serial == saved) and 'saved at sign-in' or (a.mine and 'named like this agent' or 'other')
+		local tag = (saved and a.serial == saved) and 'saved at sign-in' or (a.mine and 'named Control4' or 'other')
 		parts[#parts + 1] = string.format('...%s (%s)', string.sub(tostring(a.serial), -2), tag)
 	end
-	return string.format('%d listed%s; saved at sign-in: %s', #parts, #parts > 0 and (': ' .. table.concat(parts, ', ')) or '', saved and ('...' .. string.sub(saved, -2)) or 'none (signed in before this build)')
+	local ctl = Agent.appController()
+	return string.format('%d listed%s; move controller: %s; saved at sign-in: %s',  #parts, #parts > 0 and (': ' .. table.concat(parts, ', ')) or '', ctl and ('this sign-in ...' .. string.sub(tostring(ctl.serial), -2)) or 'the playing group (no sign-in found)', saved and ('...' .. string.sub(saved, -2)) or 'none (signed in before this build)')
 end
 
 function Agent.moveCast(task, target, dev, extra, second)
+	local app = Agent.appController()
+	if (app == nil) then
+		-- naming the playing group as controller is suspected of leaving Amazon's
+		-- record of the session half moved: no move without this agent's own sign-in
+		Agent.lastLinkNote = string.format('%s one room off: no move sent to %s: this agent\'s own Amazon sign-in was not found in the device list (see App identity)', os.date('%H:%M:%S'), tostring(target.label))
+		dbg('%s', Agent.lastLinkNote)
+		return
+	end
 	AlexaApi.cast(task, target, function(code, how, body)
 		local okMove = code and code >= 200 and code < 300
 		local why = ''
@@ -867,7 +890,7 @@ function Agent.moveCast(task, target, dev, extra, second)
 			if (Agent.npCheck) then pcall(Agent.npCheck) end
 			Agent.moveReadBack(task, target, dev, extra, second)
 		end)
-	end, dev, { controllerId = Agent.sessionController(task, dev) })
+	end, dev, { controllerId = app, asId = app })
 end
 
 -- A room with its own Echo Device picked another Echo Device's source: add this
@@ -1037,6 +1060,25 @@ local function npCheck()
 				-- a group session started: read the saved groups again (changed in the app?)
 				if (nowPlaying and not wasPlaying and Alexa.refreshDevices) then pcall(Alexa.refreshDevices) end
 				for serial, cl in pairs(Agent.clusters) do if (LINK_STATES[cl.state]) then C4Groups.used(serial) end end
+				-- a C4 group whose music grew back to a bigger group: Amazon keeps listing
+				-- it with that session and the Alexa app then labels the music with it,
+				-- so it is removed once seen that way on two checks in a row
+				for serial, e in pairs(C4Groups.all()) do
+					local grown = false
+					for key, cl in pairs(Agent.clusters) do
+						if (LINK_STATES[cl.state] and key ~= serial and cl.listed and cl.listed[tostring(serial)] and #(cl.members or {}) > #(e.members or {})) then grown = true end
+					end
+					if (grown and not e.deleting) then
+						e.grownChecks = (e.grownChecks or 0) + 1
+						if (e.grownChecks >= 2) then
+							e.deleting = true
+							C4Groups.note = os.date('%H:%M:%S') .. ' ' .. tostring(e.name) .. ': music grew back to a bigger group, removing it'
+							C4Groups.delete(serial, function(ok) if (not ok and C4Groups.all()[serial]) then C4Groups.all()[serial].deleting = nil end end)
+						end
+					elseif (not grown) then
+						e.grownChecks = nil
+					end
+				end
 				if (C4Groups.days() < 0) then
 					for serial, e in pairs(C4Groups.all()) do
 						if (not C4Groups.isPlaying(serial) and e.last and os.time() - e.last >= 60 and not e.deleting) then

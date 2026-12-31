@@ -344,7 +344,7 @@ function AlexaApi.deviceList(data)
 		-- sign-ins like this one (Alexa app device type) are listed too; kept for the report
 		if (d.deviceType == 'A2IVLV5VM2W81' and d.serialNumber) then
 			apps[#apps + 1] = { serial = d.serialNumber, deviceType = d.deviceType, name = d.accountName,
-				mine = (AlexaHost.appName ~= nil and string.find(tostring(d.accountName or ''), AlexaHost.appName, 1, true) ~= nil) }
+				mine = string.find(tostring(d.accountName or ''), 'Control4', 1, true) ~= nil }
 		end
 	end
 	AlexaApi.appIdentities = apps
@@ -916,11 +916,20 @@ function AlexaApi.cast(task, target, done, dev, opts)
 			end, true)
 		end)
 	end
-	if (dev == nil or dev.serial == nil) then send(AlexaApi.castBody(task, target), 'built') return end
-	AlexaApi.get('/api/np/list-targets?deviceSerialNumber=' .. dev.serial .. '&deviceType=' .. dev.deviceType ..
-		'&taskSessionId=' .. urlencode(tostring(task)), function(code, body)
+	-- with opts.asId (this agent's own sign-in) the targets are read as the Alexa
+	-- app reads them, and nothing is sent unless Amazon lists the target
+	local asId = opts and opts.asId
+	if (asId == nil and (dev == nil or dev.serial == nil)) then send(AlexaApi.castBody(task, target), 'built') return end
+	local who = asId or dev
+	AlexaApi.get('/api/np/list-targets?deviceSerialNumber=' .. who.serial .. '&deviceType=' .. who.deviceType ..
+		'&taskSessionId=' .. urlencode(tostring(task)) .. (asId and '&softwareVersion=1.0' or ''), function(code, body)
 		local ep, class = nil, nil
 		if (code == 200) then ep, class = AlexaApi.targetEndpoint(body, target.serial) end
+		if (ep == nil and asId) then
+			AlexaApi.lastCast = { body = 'not sent: target not in the list Amazon gave this sign-in (HTTP ' .. tostring(code) .. ')' }
+			done(nil, 'not in targets read as this sign-in (HTTP ' .. tostring(code) .. ')')
+			return
+		end
 		if (ep == nil) then send(AlexaApi.castBody(task, target), 'built (not in targets, HTTP ' .. tostring(code) .. ')') return end
 		if (class == 'DISALLOWED') then done(nil, 'Amazon does not allow moving there now') return end
 		-- The Alexa app names the controller by id only ({"id":{serial, type}}): the
@@ -937,7 +946,7 @@ function AlexaApi.cast(task, target, done, dev, opts)
 					AlexaApi.lastCast.code, AlexaApi.lastCast.answer = code, rbody
 					local how1 = 'listed' .. (class and (' ' .. class) or '') .. ', controller ' .. tostring(opts.controllerId.kind or 'id') .. (nMembers > 0 and (', group + ' .. nMembers .. ' Echos') or '')
 					if (code and code >= 200 and code < 300) then done(code, how1, rbody) return end
-					if (code ~= 400) then done(code, how1, rbody) return end
+					if (code ~= 400 or asId) then done(code, how1, rbody) return end
 					AlexaApi.get('/api/np/list-media-sessions?deviceSerialNumber=' .. dev.serial .. '&deviceType=' .. dev.deviceType, function(c2, b2)
 						local ctl = (c2 == 200) and AlexaApi.controllerEndpoint(b2, task, dev.serial) or nil
 						local body2 = AlexaApi.castRaw(task, ep, ctl)

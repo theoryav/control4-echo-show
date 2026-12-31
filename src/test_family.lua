@@ -521,7 +521,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.24' and dot.DRIVER_VERSION == '2026.12.31.27' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.24, Show .24, Echo Device 2026.12.31.27)')
+check(agent.DRIVER_VERSION == '2026.12.31.25' and dot.DRIVER_VERSION == '2026.12.31.27' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.25, Show .24, Echo Device 2026.12.31.27)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1445,6 +1445,7 @@ do
 	local realRefresh = A.Alexa.refreshDevices
 	A.Alexa.refreshDevices = function(done) if (done) then done(true) end end
 	A.AlexaApi.cast = function(task, target, done) casts[#casts + 1] = { task, target } done(200) end
+	A.AlexaApi.appIdentities = { { serial = 'APP0', deviceType = 'A2IVLV5VM2W81', name = "Sam's Control4 Echo Show", mine = true } }
 	for _, d in pairs(A.Agent.devs) do d.npTask = 'TS1' end
 	told = {}
 	roomSrc[711], roomSrc[712] = 0, 612
@@ -1482,7 +1483,13 @@ do
 	A.Agent.roomOff(503)
 	advance(8100)
 	check(#casts == 1 and casts[1][2].serial == 'C9' and string.find(A.Agent.lastLinkNote or '', 'could not move music to', 1, true), 'room off: the move goes straight to the group once; a refusal is reported, no detour')
-	check(casts[1][3] and casts[1][3].controllerId ~= nil, 'room off: the controller is named by id, as the Alexa app does')
+	check(casts[1][3] and casts[1][3].controllerId and casts[1][3].controllerId.serial == 'APP0' and casts[1][3].asId.serial == 'APP0', 'room off: the controller is this agent\'s own sign-in, and targets are read as it, as the Alexa app does')
+	local savedIds = A.AlexaApi.appIdentities
+	A.AlexaApi.appIdentities = {}
+	casts = {}
+	A.Agent.moveCast('TS9', { serial = 'E2', label = 'Two' }, nil)
+	check(#casts == 0 and string.find(A.Agent.lastLinkNote or '', 'no move sent', 1, true), 'room off: without this agent\'s own sign-in no move is sent (never the playing group as controller)')
+	A.AlexaApi.appIdentities = savedIds
 	A.AlexaApi.cast = function(task, target, done) casts[#casts + 1] = { task, target } done(200) end
 	-- adding a room: room 713 (Echo Three) picks the leader's source 612
 	A.Agent.links = {}
@@ -1537,6 +1544,10 @@ do
 	A.AlexaHost.paused = nil
 	local d = A.AlexaApi.deviceList({ devices = { { deviceFamily = 'ECHO', serialNumber = 'E1', deviceType = 'T1', accountName = 'Den' }, { deviceType = 'A2IVLV5VM2W81', serialNumber = 'APP1', accountName = "Sam's Control4 Alexa Agent" } } })
 	check(#d == 1 and A.AlexaApi.appIdentities and #A.AlexaApi.appIdentities == 1 and A.AlexaApi.appIdentities[1].mine, 'identity: sign-ins of the app type are noted, not listed as Echos')
+	local ac = A.Agent.appController()
+	check(ac and ac.serial == 'APP1' and ac.deviceType == 'A2IVLV5VM2W81', 'identity: the only Control4 sign-in is the move controller')
+	A.AlexaApi.deviceList({ devices = { { deviceType = 'A2IVLV5VM2W81', serialNumber = 'PH1', accountName = "Sam's Alexa app" } } })
+	check(A.Agent.appController() == nil, 'identity: another app sign-in is never used as controller')
 	A.AlexaApi.cast = realCast
 	A.Alexa.refreshDevices = realRefresh
 	A.Agent.consumers[503] = nil
