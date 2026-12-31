@@ -524,7 +524,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.33' and dot.DRIVER_VERSION == '2026.12.31.28' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.33, Show .24, Echo Device 2026.12.31.28)')
+check(agent.DRIVER_VERSION == '2026.12.31.34' and dot.DRIVER_VERSION == '2026.12.31.28' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.34, Show .24, Echo Device 2026.12.31.28)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1516,6 +1516,21 @@ do
 	A.Agent.roomJoin(503, 999)
 	advance(2100)
 	check(#casts == 0, 'room added: a source that is not an Echo Device -> nothing sent')
+	-- the exact case seen: one Echo left the music by itself but its room still shows the music;
+	-- a third room added -> the target is all three rooms Control4 shows (the 3-Echo saved group)
+	local e = {}
+	for cid, c in pairs(A.Agent.consumers) do local d = c.label and A.Agent.devs[c.label] if (d and not d.group) then e[cid] = d end end
+	local trio = {}
+	for _, cid in ipairs({ 501, 502, 503 }) do trio[#trio + 1] = { serial = e[cid].serial, deviceType = e[cid].deviceType } end
+	A.Agent.devs['Trio (group)'] = { label = 'Trio (group)', serial = 'G3', deviceType = 'TG', group = true, members = trio }
+	A.Agent.links = {}
+	roomSrc[711], roomSrc[712], roomSrc[713] = 612, 612, 612
+	casts, made = {}, {}
+	A.Agent.roomJoin(503, 612)
+	advance(2100)
+	check(#made == 0 and #casts == 1 and casts[1][2].serial == 'G3', 'room added: a room still showing the music counts although its Echo left -> one move to the 3-Echo group')
+	A.Agent.devs['Trio (group)'] = nil
+	roomSrc[711], roomSrc[712], roomSrc[713] = 0, 612, 612
 	-- a follower room off while its Echo still plays is put back on the group's source, with nothing sent to Amazon
 	local sel, toAmazon = {}, 0
 	local tellWas, castWas = A.C4.SendToDevice, A.AlexaApi.cast

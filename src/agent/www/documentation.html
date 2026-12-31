@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Alexa Account Agent</h1>
-<p>Version 2026.12.31.33 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.31.34 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>Holds the Amazon sign-in for every Echo driver in the project: <strong>Echo Show with FireTV</strong> and <strong>Echo Device</strong>. Add one agent, sign in once, and each Echo driver picks its Echo from a list.</p>
 <ul>
@@ -69,6 +69,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.31.34 - Adding or turning off a room: the Echos the music should play on are the rooms Control4 shows on that music (linked, or on the group's source), plus or minus the room just changed, even if Amazon has stopped listing one of their Echos.</li>
 <li>2026.12.31.33 - The room rule works both ways: when an Echo leaves a speaker group's music by itself while the rest play on, its Control4 room (still on the group's source) is turned off after two checks in a row (about 16 s), never during a move. Nothing is sent to Amazon. Report line "Room turned off".</li>
 <li>2026.12.31.32 - Adding a room to playing music sends the same request as a room-off move (the agent's own sign-in as the controller, the group followed by its Echos) and reads the music back afterwards.</li>
 <li>2026.12.31.31 - Reports now hide every serial number in move requests, including the agent's own Alexa app sign-in.</li>

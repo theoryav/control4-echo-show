@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.33'
+DRIVER_VERSION = '2026.12.31.34'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -714,10 +714,19 @@ function Agent.moveTarget(leaderId)
 	local leader = Agent.consumers[leaderId]
 	local link = Agent.links[leaderId]
 	local want, n, task = {}, 0, nil
-	for cid, l in pairs(Agent.links) do
+	-- the rooms Control4 shows with this music: Echos linked to the leader, and
+	-- any Echo Device whose room is on the leader's source (even if Amazon no
+	-- longer lists its Echo in the music)
+	local function together(cid)
+		local l, c = Agent.links[cid], Agent.consumers[cid]
+		if (l and l.leader == leaderId) then return true end
+		return c ~= nil and c.room ~= nil and leader ~= nil and leader.src ~= nil and roomSource(c.room) == leader.src
+	end
+	Agent.together = together
+	for cid in pairs(Agent.consumers) do
 		local c = Agent.consumers[cid]
 		local d = c and c.label and Agent.devs[c.label]
-		if (l.leader == leaderId and c and c.room and d and not d.group) then
+		if (together(cid) and c and c.room and d and not d.group) then
 			task = task or d.npTask
 			local sel = roomSource(c.room)
 			if (sel and sel ~= 0 and (sel == c.src or (leader and sel == leader.src))) then
@@ -746,10 +755,10 @@ function Agent.moveTarget(leaderId)
 	end
 	if (n > 10) then return nil, task end
 	local members, rooms = {}, {}
-	for cid, l in pairs(Agent.links) do
+	for cid in pairs(Agent.consumers) do
 		local c = Agent.consumers[cid]
 		local d = c and c.label and Agent.devs[c.label]
-		if (l.leader == leaderId and d and want[d.serial] and not members[d.serial]) then
+		if (together(cid) and d and want[d.serial] and not members[d.serial]) then
 			members[d.serial] = true
 			members[#members + 1] = { serial = d.serial, deviceType = d.deviceType }
 			local rn
@@ -1045,6 +1054,10 @@ function Agent.addRooms(leaderId, adding)
 	end
 	addConsumer(leaderId)
 	for cid, l in pairs(Agent.links) do if (l.leader == leaderId) then addConsumer(cid) end end
+	-- rooms Control4 shows on this music although Amazon no longer lists their Echo
+	for cid, c in pairs(Agent.consumers) do
+		if (cid ~= leaderId and c.room and leader.src and roomSource(c.room) == leader.src) then addConsumer(cid) end
+	end
 	for cid in pairs(adding) do addConsumer(cid) end
 	if (n < 2 or n > 10) then return end
 	local link = Agent.links[leaderId]
