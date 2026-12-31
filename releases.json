@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.30.12",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device: the room's volume slider now has somewhere to go. The room does not pass slider levels to a media player, so the Echo's speaker is now a separate amplifier device (Echo Device Speaker) behind the Echo Device source, with its own output and capability counts that match. Auto-connect makes source to speaker and the room's Audio End-Point and Audio Volume once after the first start-up, where empty. Hub volume tests kept. Current Version shows the release status. Proxies changed: delete and re-add the driver.",
+      "files": {
+        "echo_device.c4z": {
+          "version": "2026.12.30.12",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.12/echo_device.c4z",
+          "sha256": "3296b5337d16763e0b3869ab3a4257200d6acce5ad514f1bfcec16d6258001b1"
+        }
+      }
+    },
+    {
       "version": "2026.12.30.11",
       "status": "beta",
       "critical": false,
@@ -18,7 +33,7 @@
     },
     {
       "version": "2026.12.30.10",
-      "status": "beta",
+      "status": "withdrawn",
       "critical": false,
       "published": "2026-12-31",
       "stable_since": null,
