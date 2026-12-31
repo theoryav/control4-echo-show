@@ -566,19 +566,23 @@ end
 local function npPick(data, dev)
 	local list = type(data) == 'table' and data.mediaSessionList or nil
 	if (type(list) ~= 'table') then return nil end
-	local best
+	local best, target
 	for _, sess in ipairs(list) do
-		local mine = false
+		local mine, group = false, nil
 		for _, ep in ipairs(sess.endpointList or {}) do
 			local id = ep.id or {}
 			if (id.deviceSerialNumber == dev.serial) then mine = true end
 			for _, m in ipairs(ep.memberList or {}) do
-				if (m.deviceSerialNumber == dev.serial) then mine = true end
+				if (m.deviceSerialNumber == dev.serial) then
+					mine = true
+					-- playing on a speaker group: commands go to the group
+					if (id.deviceSerialNumber and id.deviceType) then group = { serial = id.deviceSerialNumber, deviceType = id.deviceType } end
+				end
 			end
 		end
 		if (mine and type(sess.nowPlayingData) == 'table') then
 			local npd = sess.nowPlayingData
-			if (best == nil or npd.playerState == 'PLAYING') then best = npd end
+			if (best == nil or npd.playerState == 'PLAYING') then best, target = npd, group end
 		end
 	end
 	if (best == nil) then return {} end
@@ -595,6 +599,7 @@ local function npPick(data, dev)
 		provider = prov.providerName,
 		length = tonumber(prog.mediaLength), position = tonumber(prog.mediaProgress), at = os.time(),
 		next = on(tr.next), previous = on(tr.previous), playPause = on(tr.playPause),
+		target = target, -- { serial, deviceType } of the group playing, or nil (the Echo itself)
 	}
 end
 AlexaApi.npPick = npPick
@@ -603,26 +608,34 @@ function AlexaApi.nowPlaying(dev, callback)
 	AlexaApi.get('/api/np/list-media-sessions?deviceSerialNumber=' .. tostring(dev.serial) .. '&deviceType=' .. tostring(dev.deviceType),
 		function(code, body, retryMs)
 			local np = (code == 200) and npPick(jsonDecode(body or ''), dev) or nil
+			if (np) then dev.npTarget = np.target end -- where transport commands go
 			callback(np, code, retryMs)
 		end)
 end
 
 -- Transport on one Echo. cmd = 'Play', 'Pause', 'Next' or 'Previous'. done(code, retryMs)
 local NP_COMMANDS = { Play = 'PlayCommand', Pause = 'PauseCommand', Next = 'NextCommand', Previous = 'PreviousCommand' }
+-- Sent to the speaker group when the Echo is playing as part of one (seen in
+-- the last now-playing read), otherwise to the Echo; if the one tried answers
+-- 404, the other is tried once.
 function AlexaApi.npCommand(dev, cmd, done, retried)
 	local t = NP_COMMANDS[cmd]
 	if (t == nil) then done(nil) return end
 	withSession(function(ok)
 		if (not ok) then done(nil) return end
-		local url = alexaBase() .. '/api/np/command?deviceSerialNumber=' .. tostring(dev.serial) .. '&deviceType=' .. tostring(dev.deviceType)
-		alexaRequest('POST', url, '{"type":"' .. t .. '"}', webHeaders(true), function(code, _, responses)
-			if ((code == 401 or code == 403) and not retried) then
-				Alexa.session = nil
-				AlexaApi.npCommand(dev, cmd, done, true)
-				return
-			end
-			done(code, retryAfterMs(responses))
-		end)
+		local function send(to, fallback)
+			local url = alexaBase() .. '/api/np/command?deviceSerialNumber=' .. tostring(to.serial) .. '&deviceType=' .. tostring(to.deviceType)
+			alexaRequest('POST', url, '{"type":"' .. t .. '"}', webHeaders(true), function(code, _, responses)
+				if ((code == 401 or code == 403) and not retried) then
+					Alexa.session = nil
+					AlexaApi.npCommand(dev, cmd, done, true)
+					return
+				end
+				if (code == 404 and fallback) then send(fallback, nil) return end
+				done(code, retryAfterMs(responses), to ~= dev)
+			end)
+		end
+		if (dev.npTarget) then send(dev.npTarget, dev) else send(dev, nil) end
 	end)
 end
 

@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.19'
+DRIVER_VERSION = '2026.12.30.21'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -210,9 +210,19 @@ local function handleNpCommand(p)
 	local req = p.REQ
 	withDevice(p.LABEL, function(dev)
 		if (dev == nil) then tell(id, 'ALEXA_RESULT', { REQ = req, CODE = '404', METHOD = '' }) return end
-		AlexaApi.npCommand(dev, tostring(p.CMD or ''), function(code, retryMs)
-			tell(id, 'ALEXA_RESULT', { REQ = req, CODE = code and tostring(code) or '', RETRY_MS = retryMs and tostring(retryMs) or '', METHOD = '' })
-		end)
+		local function go()
+			AlexaApi.npCommand(dev, tostring(p.CMD or ''), function(code, retryMs, toGroup)
+				tell(id, 'ALEXA_RESULT', { REQ = req, CODE = code and tostring(code) or '', RETRY_MS = retryMs and tostring(retryMs) or '', METHOD = toGroup and 'group' or '' })
+			end)
+		end
+		-- the first command after a restart: read now playing first, to know
+		-- whether the Echo is playing as part of a speaker group
+		if (dev.npTarget == nil and not dev.npChecked) then
+			dev.npChecked = true
+			AlexaApi.nowPlaying(dev, function() go() end)
+		else
+			go()
+		end
 	end)
 end
 

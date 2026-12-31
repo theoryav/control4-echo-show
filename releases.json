@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.30.21",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent: play, pause, next and previous go to the speaker group when the Echo is playing as part of one; if Amazon answers 404, the other target is tried once.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.30.21",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.21/alexa_account_agent.c4z",
+          "sha256": "a44f815f491942be1e359f66f3cbde5afa776f3b5f4c0f76fc77177023448a70"
+        }
+      }
+    },
+    {
       "version": "2026.12.30.20",
       "status": "beta",
       "critical": false,

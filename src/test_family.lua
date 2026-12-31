@@ -518,7 +518,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.30.19' and dot.DRIVER_VERSION == '2026.12.30.20' and show.DRIVER_VERSION == '2026.12.30.19', 'versions (agent .19, Show .19, Echo Device .20)')
+check(agent.DRIVER_VERSION == '2026.12.30.21' and dot.DRIVER_VERSION == '2026.12.30.20' and show.DRIVER_VERSION == '2026.12.30.19', 'versions (agent .21, Show .19, Echo Device .20)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -807,6 +807,9 @@ do
 	local np = agent.AlexaApi.npPick(agent.AlexaJsonDecode(json), { serial = 'SER1' })
 	check(np and np.title == 'Song' and np.artist == 'Artist \195\169' and np.album == 'Album' and np.state == 'PLAYING' and np.art == 'https://img/600.jpg'
 		and np.length == 237000 and np.next == true and np.previous == false and np.provider == 'Amazon Music', 'playback: agent picks the Echo\'s session (member of a group), UTF-8 text')
+	check(np.target and np.target.serial == 'CL1' and np.target.deviceType == 'C', 'playback: Echo playing in a speaker group -> commands go to the group')
+	local solo = agent.AlexaApi.npPick(agent.AlexaJsonDecode('{"mediaSessionList":[{"endpointList":[{"id":{"deviceSerialNumber":"SER1","deviceType":"T1"}}],"nowPlayingData":{"playerState":"PAUSED"}}]}'), { serial = 'SER1' })
+	check(solo.state == 'PAUSED' and solo.target == nil, 'playback: Echo playing alone -> commands go to the Echo')
 	local none = agent.AlexaApi.npPick(agent.AlexaJsonDecode('{"mediaSessionList":[]}'), { serial = 'SER1' })
 	check(type(none) == 'table' and none.state == nil, 'playback: nothing playing -> empty')
 
