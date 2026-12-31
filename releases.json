@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.37",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.19 + Echo Device 2026.12.31.27: adding a room. When a room with its own Echo Device picks another Echo Device's source while it plays, the music moves to one group of every Echo whose room is on it (saved group, C4 group made before, or a new C4 group). Install the agent first.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.19",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.37/alexa_account_agent.c4z",
+          "sha256": "b8f36c3a66b4f31f7185b406c686e28830d33970ea38b57f40ebc382973d24d0"
+        },
+        "echo_device.c4z": {
+          "version": "2026.12.31.27",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.37/echo_device.c4z",
+          "sha256": "10f61b490a4ef6b2f4451e11fae755cae9ff668002eddc48eca22fb0c4b1d445"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.36",
       "status": "beta",
       "critical": false,

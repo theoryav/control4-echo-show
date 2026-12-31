@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.18'
+DRIVER_VERSION = '2026.12.31.19'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -754,6 +754,105 @@ function Agent.moveCast(task, target, dev, extra)
 	end, dev)
 end
 
+-- A room with its own Echo Device picked another Echo Device's source: add this
+-- room's Echo to that music by moving it to one Echo group made of every room
+-- now on it (a saved group, a C4 group made before, or a new C4 group).
+-- Rooms the agent links itself never get here: their Echo Device is a follower.
+Agent.joinTimers = Agent.joinTimers or {}
+Agent.joinWait = Agent.joinWait or {}
+function Agent.roomJoin(id, src)
+	local joiner = Agent.consumers[id]
+	if (joiner == nil or src == nil or joiner.src == src) then return end
+	local leaderId
+	for cid, c in pairs(Agent.consumers) do if (c.src == src and c.np) then leaderId = cid end end
+	if (leaderId == nil) then return end -- not an Echo Device's source
+	local l = Agent.links[id]
+	if (l and l.leader == leaderId) then return end -- already playing together
+	local ll = Agent.links[leaderId]
+	if (ll and ll.leader and ll.leader ~= leaderId) then leaderId = ll.leader end
+	if (Agent.links[leaderId] and Agent.links[leaderId].groupDevice) then
+		Agent.lastJoinNote = os.date('%H:%M:%S') .. ' room joined a saved group device: not changed'
+		return
+	end
+	Agent.joinWait[leaderId] = Agent.joinWait[leaderId] or {}
+	Agent.joinWait[leaderId][id] = true
+	if (Agent.joinTimers[leaderId]) then return end
+	-- wait a moment so rooms added together become one group
+	Agent.joinTimers[leaderId] = C4:SetTimer(2000, function()
+		Agent.joinTimers[leaderId] = nil
+		local adding = Agent.joinWait[leaderId] or {}
+		Agent.joinWait[leaderId] = nil
+		Agent.addRooms(leaderId, adding)
+	end)
+end
+
+function Agent.addRooms(leaderId, adding)
+	local leader = Agent.consumers[leaderId]
+	local ldev = leader and leader.label and Agent.devs[leader.label]
+	if (ldev == nil or ldev.group) then return end
+	local task = ldev.npTask
+	if (task == nil) then
+		Agent.lastJoinNote = os.date('%H:%M:%S') .. ' room joined, but nothing is playing on that Echo: nothing moved'
+		return
+	end
+	local want, n, members, rooms = {}, 0, {}, {}
+	local function addConsumer(cid)
+		local c = Agent.consumers[cid]
+		local d = c and c.label and Agent.devs[c.label]
+		if (c == nil or d == nil or d.group or want[d.serial]) then return end
+		local sel = c.room and roomSource(c.room)
+		if (cid ~= leaderId and not (sel and sel ~= 0 and (sel == c.src or sel == leader.src))) then return end
+		want[d.serial] = d n = n + 1
+		members[#members + 1] = { serial = d.serial, deviceType = d.deviceType }
+		local rn
+		pcall(function() rn = C4:GetDeviceDisplayName(c.room) end)
+		rooms[#rooms + 1] = tostring(rn or ('Room ' .. tostring(c.room)))
+	end
+	addConsumer(leaderId)
+	for cid, l in pairs(Agent.links) do if (l.leader == leaderId) then addConsumer(cid) end end
+	for cid in pairs(adding) do addConsumer(cid) end
+	if (n < 2 or n > 10) then return end
+	local link = Agent.links[leaderId]
+	local target
+	for _, d in pairs(Agent.devs) do
+		if (target == nil and d.group and type(d.members) == 'table' and #d.members == n and not (link and link.cluster == d.serial)) then
+			local all = true
+			for _, m in ipairs(d.members) do if (not want[m.serial]) then all = false break end end
+			if (all) then target = { serial = d.serial, deviceType = d.deviceType, members = d.members, label = d.label } end
+		end
+	end
+	if (target == nil) then
+		for serial, e in pairs(C4Groups.all()) do
+			if (target == nil and #e.members == n) then
+				local all = true
+				for _, m in ipairs(e.members) do if (not want[m.serial]) then all = false break end end
+				if (all) then target = { serial = serial, deviceType = AlexaApi.GROUP_TYPE, members = e.members, label = e.name } end
+			end
+		end
+	end
+	if (link and target and link.cluster == target.serial) then return end
+	local function note(fmt, ...) Agent.lastJoinNote = os.date('%H:%M:%S') .. ' ' .. string.format(fmt, ...) dbg('%s', Agent.lastJoinNote) end
+	local function cast(t, extra)
+		AlexaApi.cast(task, t, function(code, how, body)
+			local okMove = code and code >= 200 and code < 300
+			note('room added: %s %s (HTTP %s%s)', okMove and 'music moved to' or 'could not move music to', tostring(t.label), tostring(code), extra and (', ' .. extra) or '')
+			if (okMove) then
+				C4Groups.used(t.serial)
+				C4:SetTimer(3000, function() if (Agent.npCheck) then pcall(Agent.npCheck) end end)
+			end
+		end, ldev)
+	end
+	if (target) then cast(target) return end
+	if (Properties['Make C4 Groups'] == 'Off') then note('room added: no saved group has these Echos and Make C4 Groups is Off: nothing moved') return end
+	table.sort(rooms)
+	local name = C4Groups.nameFor(rooms)
+	local t0 = AlexaNowMs()
+	C4Groups.create(name, members, ldev, task, function(serial, why)
+		if (serial == nil) then note('room added: could not make %s (%s)', name, tostring(why)) return end
+		cast({ serial = serial, deviceType = AlexaApi.GROUP_TYPE, members = members, label = name }, string.format('made in %.1f s', (AlexaNowMs() - t0) / 1000))
+	end)
+end
+
 Agent.roomOffTimers = Agent.roomOffTimers or {}
 function Agent.roomOff(id)
 	local l = Agent.links[id]
@@ -1323,6 +1422,7 @@ function AgentReport()
 			((Agent.np.fails > 0) and (', ' .. Agent.np.fails .. ' failure(s), backing off') or ''),
 		'Speaker groups  : ' .. Agent.linkReport(),
 		'Last room off   : ' .. tostring(Agent.lastLinkNote or 'none'),
+		'Last room added : ' .. tostring(Agent.lastJoinNote or 'none'),
 		'C4 groups       : ' .. ((#C4Groups.reportLines() > 0) and ('\n  ' .. table.concat(C4Groups.reportLines(), '\n  ')) or 'none') .. ' (' .. ((C4Groups.days() < 0) and 'removed when their music ends' or (C4Groups.days() == 0 and 'kept' or ('purged after ' .. C4Groups.days() .. ' unused days'))) .. ')',
 		'Group test      : ' .. ((#Agent.groupTest.lines > 0) and ('\n  ' .. table.concat(Agent.groupTest.lines, '\n  ')) or 'not run'),
 		'Saved groups    : ' .. (function()
@@ -1381,6 +1481,9 @@ function ExecuteCommand(strCommand, tParams)
 		elseif (strCommand == 'ALEXA_ROOM_OFF') then
 			local id = tonumber(tParams.DEVICE_ID)
 			if (id) then Agent.roomOff(id) end
+		elseif (strCommand == 'ALEXA_ROOM_JOIN') then
+			local id = tonumber(tParams.DEVICE_ID)
+			if (id) then Agent.roomJoin(id, tonumber(tParams.SRC)) end
 		elseif (strCommand == 'ALEXA_SEND') then handleSend(tParams)
 		elseif (strCommand == 'ALEXA_READ') then handleRead(tParams)
 		elseif (strCommand == 'ALEXA_NP_READ') then handleNpRead(tParams)

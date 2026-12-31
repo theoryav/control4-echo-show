@@ -521,7 +521,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.18' and dot.DRIVER_VERSION == '2026.12.31.26' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.18, Show .24, Echo Device 2026.12.31.26)')
+check(agent.DRIVER_VERSION == '2026.12.31.19' and dot.DRIVER_VERSION == '2026.12.31.27' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.19, Show .24, Echo Device 2026.12.31.27)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1474,6 +1474,27 @@ do
 	A.Agent.roomOff(503)
 	advance(2100)
 	check(#made == 0 and #casts == 1 and casts[1][2].serial == 'C9', 'room off: the same rooms again -> the C4 group made before is reused')
+	-- adding a room: room 713 (Echo Three) picks the leader's source 612
+	A.Agent.links = {}
+	A.PersistData.C4Groups = {}
+	A.C4Groups.create = function(name, members, dev, task, done) made[#made + 1] = { name, members } A.C4Groups.all()['C7'] = { name = name, members = members, last = 1 } done('C7') end
+	casts, made = {}, {}
+	A.Agent.consumers[502].src = 612
+	roomSrc[711], roomSrc[712], roomSrc[713] = 0, 612, 612
+	local leaderCid
+	for cid, c in pairs(A.Agent.consumers) do if (c.src == 612) then leaderCid = cid end end
+	A.Agent.roomJoin(503, 612)
+	advance(2100)
+	check(#made == 1 and #made[1][2] == 2 and #casts == 1 and casts[1][2].serial == 'C7', 'room added: no group has these Echos -> a C4 group is made and the music moves to it')
+	casts, made = {}, {}
+	A.Agent.links = { [503] = { leader = leaderCid, role = 'follower' } }
+	A.Agent.roomJoin(503, 612)
+	advance(2100)
+	check(#made == 0 and #casts == 0, 'room added: a room already playing with that Echo -> nothing sent')
+	A.Agent.links = {}
+	A.Agent.roomJoin(503, 999)
+	advance(2100)
+	check(#casts == 0, 'room added: a source that is not an Echo Device -> nothing sent')
 	A.C4Groups.create = realCreate
 	check(A.C4Groups.nameFor({ 'Bedroom 2', 'Dining' }) == 'C4 - Bedroom 2 + Dining', 'C4 group name: prefix plus room names')
 	A.PersistData.C4Groups = {}

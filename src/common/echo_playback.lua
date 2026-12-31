@@ -628,6 +628,10 @@ function P.roomVariable(idDevice, idVariable, value)
 		end
 		return true
 	end
+	if (now and now ~= 0 and now ~= src and now ~= before and not (l and l.role == 'follower') and P.playbackOn()) then
+		-- maybe another Echo Device's source: the agent decides whether to add this Echo to its music
+		if (AlexaLink.roomJoin) then pcall(AlexaLink.roomJoin, now) end
+	end
 	if (now == src and before ~= src) then
 		pcall(P.roomOn, P.watchedRoom)
 	elseif (before == src and now ~= src) then

@@ -298,6 +298,11 @@ function L.roomOff()
 	return L.toAgent('ALEXA_ROOM_OFF', {})
 end
 
+-- The room picked another Echo Device's source: the agent may add this Echo to that music.
+function L.roomJoin(src)
+	return L.toAgent('ALEXA_ROOM_JOIN', { SRC = tostring(src) })
+end
+
 function L.bye()
 	L.toAgent('ALEXA_BYE', {})
 end
