@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Alexa Account Agent</h1>
-<p>Version 2026.12.31.40 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.31.41 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>Holds the Amazon sign-in for every Echo driver in the project: <strong>Echo Show with FireTV</strong> and <strong>Echo Device</strong>. Add one agent, sign in once, and each Echo driver picks its Echo from a list.</p>
 <ul>
@@ -69,6 +69,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.31.41 - After every room goes off, the music moved to one Echo is paused there (Amazon starts it playing after a move), and no room is put back while that move runs.</li>
 <li>2026.12.31.40 - When every room goes off and the music goes back to one Echo, it goes to the most used room's Echo in that music (time with music playing and the room on, last 30 days, kept across restarts); with no history or a tie, the group's lead Echo. The report shows room usage.</li>
 <li>2026.12.31.39 - Resume Music After Dropout (minutes, 0 = off, default 10): when a group's music pauses because one of its Echos dropped off or came back, or the internet went out, Play is sent once when things are steady again, if a room playing it is still on. A pause by voice, in the app or from Control4 is never resumed.</li>
 <li>2026.12.31.38 - Speaker groups use their full member list from Amazon's group list, so an offline Echo still counts and a group that only looks smaller is never taken as an exact match. Members that are not Echos count too. Groups Amazon makes and changes by itself (such as Everywhere) are never used as a match. The report lists every Echo on the account with online status and whether it has an Echo Device driver.</li>

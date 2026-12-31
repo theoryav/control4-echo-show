@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.40'
+DRIVER_VERSION = '2026.12.31.41'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -1050,6 +1050,8 @@ Agent.offSince = Agent.offSince or {}
 Agent.relinkedAt = Agent.relinkedAt or {}
 function Agent.relinkRooms(leaderId, why, now)
 	now = now or os.time()
+	-- music being moved to one Echo after every room went off: no room is put back
+	if (Agent.parkingUntil and now < Agent.parkingUntil) then return 0 end
 	local moving = Agent.movingSince and (now - Agent.movingSince) < 20
 	local n = 0
 	for cid, l in pairs(Agent.links or {}) do
@@ -1521,10 +1523,18 @@ end
 function Agent.parkMove(task, target, dev, why, after)
 	local app = Agent.appController()
 	if (app == nil) then Agent.parkNote = os.date('%H:%M:%S') .. ' ' .. why .. ': not moved to one Echo (this agent\'s own sign-in not found)' if (after) then after(false) end return end
+	Agent.parkingUntil = os.time() + 25
+	Agent.controlAt = os.time()
 	AlexaApi.cast(task, target, function(code, how, body)
 		local ok = code and code >= 200 and code < 300
 		Agent.parkNote = string.format('%s %s: music %s %s (HTTP %s, target %s)', os.date('%H:%M:%S'), why, ok and 'moved to' or 'could not be moved to', tostring(target.label), tostring(code), tostring(how))
-		if (ok) then Agent.parked = { task = task, serial = target.serial, label = target.label, at = os.time() } end
+		if (ok) then
+			Agent.parked = { task = task, serial = target.serial, label = target.label, at = os.time() }
+			-- Amazon starts the music playing on the Echo it was moved to: pause it there
+			AlexaApi.npCommand({ serial = target.serial, deviceType = target.deviceType }, 'Pause', function(pc)
+				Agent.parkNote = Agent.parkNote .. '; pause sent (HTTP ' .. tostring(pc) .. ')'
+			end)
+		end
 		C4:SetTimer(3000, function()
 			if (Agent.npCheck) then pcall(Agent.npCheck) end
 			C4:SetTimer(1500, function()

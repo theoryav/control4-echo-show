@@ -524,7 +524,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.40' and dot.DRIVER_VERSION == '2026.12.31.28' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.40, Show .24, Echo Device 2026.12.31.28)')
+check(agent.DRIVER_VERSION == '2026.12.31.41' and dot.DRIVER_VERSION == '2026.12.31.28' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.41, Show .24, Echo Device 2026.12.31.28)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1640,8 +1640,13 @@ do
 	A.Properties['When All Rooms Are Off'] = 'Go Back to One Echo'
 	A.Agent.clusters = { CL1 = { state = 'PAUSED', task = 'TS7', members = { { serial = e[leaderCid].serial }, { serial = e[503].serial } } } }
 	A.Usage.data = {}
+	local pausesTo, npWas = {}, A.AlexaApi.npCommand
+	A.AlexaApi.npCommand = function(dev, cmd, done) if (cmd == 'Pause') then pausesTo[#pausesTo + 1] = dev.serial end done(200) end
 	A.Agent.parkAfterStop(leaderCid, 503)
 	advance(4100)
+	A.AlexaApi.npCommand = npWas
+	check(#pausesTo == 1 and pausesTo[1] == e[leaderCid].serial, 'all rooms off: the moved music is paused on that Echo (Amazon starts it playing)')
+	check(A.Agent.relinkRooms(nil, nil) == 0, 'all rooms off: no room is put back while the music is moved to one Echo')
 	check(#parks == 1 and parks[1][1] == 'TS7' and parks[1][2].label == A.Agent.consumers[leaderCid].label and parks[1][2].members == nil and parks[1][3].controllerId.serial == 'APP0', 'all rooms off: no usage yet -> the paused music goes to the lead Echo, same move request')
 	check(string.find(A.Agent.parkNote or '', 'no usage yet', 1, true) ~= nil, 'all rooms off: the report says why that Echo')
 	advance(5000)
