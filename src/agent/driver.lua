@@ -1506,7 +1506,7 @@ function Usage.reportLines(now)
 end
 
 function Agent.parkAfterStop(leaderId, lastCid)
-	if (Properties['When All Rooms Are Off'] == 'Keep the Group') then return end
+	if (Properties['When All Rooms Are Off'] ~= 'Go Back to One Echo') then return end
 	local leader = Agent.consumers[leaderId]
 	local ldev = leader and leader.label and Agent.devs[leader.label]
 	if (ldev == nil or ldev.group) then return end -- a saved group set as one Echo Device stays a group
@@ -2340,7 +2340,7 @@ function AgentReport()
 		'Move refused    : ' .. (Agent.refusedTask and 'yes: no more moves on this music until a new session starts' or 'no'),
 		'App identity    : ' .. Agent.appIdentityLine(),
 		'Signed in since : ' .. AgentSinceLine(),
-		'All rooms off   : ' .. tostring(Properties['When All Rooms Are Off'] or 'Go Back to One Echo'),
+		'All rooms off   : ' .. tostring(Properties['When All Rooms Are Off'] or 'Keep the Group'),
 		'Parked music    : ' .. tostring(Agent.parkNote or 'none'),
 		'Room usage      : ' .. (function() local l = Usage.reportLines() return (#l > 0) and (table.concat(l, ', ') .. ' (music playing with the room on, last ' .. Usage.days .. ' days)') or 'none' end)(),
 		'Dropout resume  : ' .. (Agent.resumeMinutes() > 0 and ('within ' .. Agent.resumeMinutes() .. ' min') or 'off') .. ' | ' .. tostring(Agent.resume.note or 'nothing yet'),

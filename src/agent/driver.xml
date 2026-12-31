@@ -102,7 +102,7 @@
 					<item>Go Back to One Echo</item>
 					<item>Keep the Group</item>
 				</items>
-				<default>Go Back to One Echo</default>
+				<default>Keep the Group</default>
 				<readonly>false</readonly>
 			</property>
 			<property>
