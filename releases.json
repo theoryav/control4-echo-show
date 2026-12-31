@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.30.26",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent: the probe can also read one For You section's items and where a playing session can move (read only).",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.30.26",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.26/alexa_account_agent.c4z",
+          "sha256": "4b57ef8a88941d5d8e473ad7e1534b267ddeb064d95a05de19e5466a2eb52c67"
+        }
+      }
+    },
+    {
       "version": "2026.12.30.25",
       "status": "beta",
       "critical": false,

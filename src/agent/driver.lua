@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.25'
+DRIVER_VERSION = '2026.12.30.26'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -345,10 +345,43 @@ local function maskIds(text)
 	return text
 end
 
+local function probeEncode(v)
+	return (tostring(v):gsub('[^%w%-%._~]', function(c) return string.format('%%%02X', string.byte(c)) end))
+end
+
+-- Two-step reads: a For You section's items, or the targets a playing session can move to.
+local function probeTwoStep(which, dev, args, finish)
+	if (which == 'section') then
+		AlexaApi.get('/api/entertainment/v1/screen', function(code, body)
+			local data = (code == 200) and AlexaJsonDecode(body or '') or nil
+			local want = string.lower(tostring(args.section or 'recent'))
+			local found
+			for _, sec in ipairs((type(data) == 'table' and data.sections) or {}) do
+				local id, title = string.lower(tostring(sec.id or '')), string.lower(tostring(sec.title or ''))
+				if (string.find(id, want, 1, true) or string.find(title, want, 1, true)) then found = sec break end
+			end
+			local token = found and type(found.mediaCollection) == 'table' and found.mediaCollection.contentToken
+			if (not token) then finish(code, 'section not found: ' .. want) return end
+			AlexaApi.get('/api/entertainment/v1/mediaCollections?contentToken=' .. probeEncode(token), finish)
+		end)
+		return true
+	elseif (which == 'targets') then
+		AlexaApi.get('/api/np/list-media-sessions?deviceSerialNumber=' .. dev.serial .. '&deviceType=' .. dev.deviceType, function(code, body)
+			local data = (code == 200) and AlexaJsonDecode(body or '') or nil
+			local s1 = type(data) == 'table' and type(data.mediaSessionList) == 'table' and data.mediaSessionList[1]
+			local id = type(s1) == 'table' and s1.taskSessionId
+			if (not id) then finish(code, 'no playing session found') return end
+			AlexaApi.get('/api/np/list-targets?taskSessionId=' .. probeEncode(id), finish)
+		end)
+		return true
+	end
+	return false
+end
+
 function AgentNowPlayingProbe(args, ctx)
 	args = args or {}
 	local which = tostring(args.endpoint or 'player')
-	if (NP_PATHS[which] == nil) then return 'endpoint must be one of: sessions, sessions_dev, player, state, queue, history, recent, screen, collections, providers' end
+	if (NP_PATHS[which] == nil and which ~= 'section' and which ~= 'targets') then return 'endpoint must be one of: sessions, sessions_dev, player, state, queue, history, recent, screen, collections, providers, section, targets' end
 	local label = args.label
 	if (label == nil or label == '') then
 		for _, c in pairs(Agent.consumers) do if (c.label) then label = c.label break end end
@@ -356,14 +389,15 @@ function AgentNowPlayingProbe(args, ctx)
 	local max = math.max(500, math.min(6000, tonumber(args.max) or 4000))
 	withDevice(label, function(dev)
 		if (dev == nil) then HubReporter.ActionResult(ctx, 'Echo not found: ' .. tostring(label), false) return end
-		AlexaApi.get(NP_PATHS[which](dev), function(code, body)
+		local function finish(code, body)
 			local text = maskIds(body or '')
 			local total = #text
 			local from = math.max(1, tonumber(args.offset) or 1)
 			if (from > 1) then text = string.sub(text, from) end
 			if (#text > max) then text = string.sub(text, 1, max) .. ' ...(' .. total .. ' chars, next offset ' .. (from + max) .. ')' end
 			HubReporter.ActionResult(ctx, string.format('%s for %s: HTTP %s\n%s', which, tostring(label), tostring(code), text), code == 200)
-		end)
+		end
+		if (not probeTwoStep(which, dev, args, finish)) then AlexaApi.get(NP_PATHS[which](dev), finish) end
 	end)
 	return nil
 end
@@ -465,7 +499,7 @@ local function addonsSetup()
 			version = DRIVER_VERSION,
 			actions = {
 				{ id = 'np_probe', label = 'Now Playing Probe', readonly = true,
-					description = 'Reads what Amazon reports as playing on one Echo or what it offers to play (args {"label": "...", "endpoint": "player|sessions|sessions_dev|state|queue|history|recent|screen|collections|providers", "max": n, "offset": n}); read only, identifiers masked',
+					description = 'Reads what Amazon reports as playing on one Echo or what it offers to play (args {"label": "...", "endpoint": "player|sessions|sessions_dev|state|queue|history|recent|screen|collections|providers|section|targets", "section": "id or title words", "max": n, "offset": n}); read only, identifiers masked',
 					run = function(args, ctx) return AgentNowPlayingProbe(args, ctx) end },
 				{ id = 'agent_report', label = 'Alexa Agent Report', readonly = true,
 					description = 'Sign-in state, Echo device count and linked drivers (no account details)',
