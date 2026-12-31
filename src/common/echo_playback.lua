@@ -249,7 +249,7 @@ function P.received(cmd, params)
 	if (cmd == 'GetDashboard' or cmd == 'GetQueue') then
 		P.updateDashboard(true)
 		P.updateProgress()
-	elseif (cmd == 'DEVICE_SELECTED') then
+	elseif (cmd == 'DEVICE_SELECTED' or cmd == 'SELECT_SOURCE') then
 		local room = tonumber(params.ROOM_ID or params.ROOMID)
 		if (room) then P.rooms = P.rooms or {} P.rooms[room] = true end
 		P.refreshUi(true)

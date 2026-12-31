@@ -20,7 +20,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.22'
+DRIVER_VERSION = '2026.12.30.23'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -202,6 +202,7 @@ function ReceivedFromProxy(idBinding, strCommand, tParams)
 		-- source proxy: power state, playback control and Navigator requests
 		if (strCommand == 'ON' or strCommand == 'OFF') then
 			pcall(function() C4:SendToProxy(BINDING_SOURCE, strCommand, {}, 'NOTIFY') end)
+			if (strCommand == 'OFF') then EchoPlayback.rooms = {} end
 		elseif (not EchoPlayback.received(strCommand, tParams)) then
 			dbg('source command not used: %s', strCommand)
 		end

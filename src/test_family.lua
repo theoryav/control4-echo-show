@@ -518,7 +518,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.30.22' and dot.DRIVER_VERSION == '2026.12.30.22' and show.DRIVER_VERSION == '2026.12.30.19', 'versions (agent .22, Show .19, Echo Device .22)')
+check(agent.DRIVER_VERSION == '2026.12.30.22' and dot.DRIVER_VERSION == '2026.12.30.23' and show.DRIVER_VERSION == '2026.12.30.19', 'versions (agent .22, Show .19, Echo Device .23)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -910,6 +910,11 @@ do
 	local last = sent[#sent]
 	check(last and last.room == 95 and last.p.TITLE == 'Song' and last.p.LINE2 == 'Artist' and last.p.IMAGEURL == 'https://img/a.jpg', 'playback: now playing sent to the room where the Echo is selected')
 	w.ReceivedFromProxy(5001, 'DEVICE_DESELECTED', { ROOM_ID = '95' })
+	check(w.EchoPlayback.selectedRooms()[95] == nil, 'playback: deselected')
+	w.ReceivedFromProxy(5001, 'SELECT_SOURCE', { ROOM_ID = '96', MEDIA_ID = '0' })
+	check(w.EchoPlayback.selectedRooms()[96] == true, 'playback: SELECT_SOURCE marks the room')
+	w.ReceivedFromProxy(5001, 'OFF', {})
+	check(w.EchoPlayback.selectedRooms()[96] == nil, 'playback: room off forgets the room')
 	check(w.EchoPlayback.selectedRooms()[95] == nil, 'playback: deselected room gets no more updates')
 end
 

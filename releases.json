@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.30.23",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device: now playing also goes to a room that selects the Echo as its source (the room sends SELECT_SOURCE rather than DEVICE_SELECTED); turning the room off stops it.",
+      "files": {
+        "echo_device.c4z": {
+          "version": "2026.12.30.23",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.23/echo_device.c4z",
+          "sha256": "4dba5f6029f1924bea88bb235b7133295a53f939b9cbae673bda83163ccd6b3b"
+        }
+      }
+    },
+    {
       "version": "2026.12.30.22",
       "status": "beta",
       "critical": false,
