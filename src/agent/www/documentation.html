@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Alexa Account Agent</h1>
-<p>Version 2026.12.31.21 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.31.22 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>Holds the Amazon sign-in for every Echo driver in the project: <strong>Echo Show with FireTV</strong> and <strong>Echo Device</strong>. Add one agent, sign in once, and each Echo driver picks its Echo from a list.</p>
 <ul>
@@ -69,6 +69,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.31.22 - One move, straight to the matching saved group or C4 group (no detour through one Echo). The move names the controller by id, as the Alexa app does, and falls back to the single-Echo form only if Amazon rejects that request (HTTP 400). Saved Alexa groups are read again every 10 minutes and before a C4 group is made. Report lines Groups read, Move request and Move answer (identifiers masked).</li>
 <li>2026.12.31.21 - C4 groups are made as stand-alone multi-room music groups, not as a room's speaker group (Amazon attached a room's speaker group to the music of a bigger group with the same Echos, so the app showed that music on the C4 group and a move could leave the music on both). No Alexa group "C4" is made any more; Purge C4 Groups removes the empty one earlier versions made. After each move the agent reads the session back and, if the music is still on another group too, moves it once more through one Echo. New report line Move check.</li>
 <li>2026.12.31.20 - Amazon does not move music cleanly from a bigger group straight to a smaller group of the same Echos (it lists that group as discouraged, and the move half happens, so every Echo keeps playing). The music now goes to one Echo of that group first and then on to the group (a few seconds longer). The agent report says when this happened.</li>
 <li>2026.12.31.19 - Adding a room: when a room with its own Echo Device picks another Echo Device's source while it plays, the music moves to one group of every Echo whose room is on it (a saved group, a C4 group made before, or a new C4 group). Rooms picked within 2 seconds become one group. The agent report shows Last room added.</li>

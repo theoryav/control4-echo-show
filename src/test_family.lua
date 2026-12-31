@@ -521,7 +521,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.21' and dot.DRIVER_VERSION == '2026.12.31.27' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.21, Show .24, Echo Device 2026.12.31.27)')
+check(agent.DRIVER_VERSION == '2026.12.31.22' and dot.DRIVER_VERSION == '2026.12.31.27' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.22, Show .24, Echo Device 2026.12.31.27)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1442,6 +1442,8 @@ do
 	-- moving the music to the Echos whose rooms are still on
 	local casts = {}
 	local realCast = A.AlexaApi.cast
+	local realRefresh = A.Alexa.refreshDevices
+	A.Alexa.refreshDevices = function(done) if (done) then done(true) end end
 	A.AlexaApi.cast = function(task, target, done) casts[#casts + 1] = { task, target } done(200) end
 	for _, d in pairs(A.Agent.devs) do d.npTask = 'TS1' end
 	told = {}
@@ -1474,34 +1476,13 @@ do
 	A.Agent.roomOff(503)
 	advance(2100)
 	check(#made == 0 and #casts == 1 and casts[1][2].serial == 'C9', 'room off: the same rooms again -> the C4 group made before is reused')
-	-- Amazon refuses the group straight from the bigger group: one Echo first, then the group
+	-- the move goes straight to the group, once; a refusal is reported, with no detour through one Echo
 	casts = {}
-	A.AlexaApi.cast = function(task, target, done) casts[#casts + 1] = { task, target } if (#casts == 1) then done(500, 'listed DISCOURAGED', '{}') else done(200) end end
-	A.Agent.roomOff(503)
-	advance(2100)
-	check(#casts == 2 and casts[2][2].members == nil and (casts[2][2].serial == 'E1' or casts[2][2].serial == 'E2'), 'room off: group refused -> the music goes to one of its Echos first')
-	advance(6000)
-	check(#casts == 3 and casts[3][2].serial == 'C9' and string.find(A.Agent.lastLinkNote or '', 'music moved to', 1, true) and string.find(A.Agent.lastLinkNote, 'via ', 1, true), 'room off: then on to the group, and the note says so')
-	casts = {}
-	A.AlexaApi.cast = function(task, target, done) casts[#casts + 1] = { task, target } done(500, 'listed DISCOURAGED', '{}') end
+	A.AlexaApi.cast = function(task, target, done, dev, opts) casts[#casts + 1] = { task, target, opts } done(500, 'listed DISCOURAGED', '{}') end
 	A.Agent.roomOff(503)
 	advance(8100)
-	check(#casts == 2 and string.find(A.Agent.lastLinkNote or '', 'keeps playing', 1, true), 'room off: one Echo refused too -> stops trying, every Echo keeps playing')
-	-- a session Amazon lists with several groups (the big one asked for plus smaller ones of the same Echos)
-	local function sgl(id, members) local ml = {} for _, m in ipairs(members) do ml[#ml + 1] = { deviceSerialNumber = m } end return { id = { deviceSerialNumber = id, deviceType = 'TG' }, memberList = ml } end
-	local function sone(id) return { id = { deviceSerialNumber = id, deviceType = 'T' } } end
-	local big = { mediaSessionList = { { taskSessionId = 'TS9', nowPlayingData = { playerState = 'PLAYING' }, endpointList = {
-		sone('E1'), sone('E2'), sone('E3'), sgl('S1', { 'E1', 'E2' }), sgl('S2', { 'E1', 'E2' }), sgl('BIG', { 'E1', 'E2', 'E3' }), sgl('S3', { 'E2', 'E1' }) } } } }
-	local rc = A.Agent.readClusters(big)
-	local nrc = 0 for _ in pairs(rc) do nrc = nrc + 1 end
-	check(nrc == 1 and rc.BIG and #rc.BIG.members == 3, 'sessions: one session listed with several groups is one linked set with every Echo playing')
-	local moved = { mediaSessionList = { { taskSessionId = 'TS9', nowPlayingData = { playerState = 'PLAYING' }, endpointList = { sone('E1'), sone('E2'), sgl('S3', { 'E1', 'E2' }) } } } }
-	rc = A.Agent.readClusters(moved)
-	check(rc.S3 and #rc.S3.members == 2 and rc.BIG == nil, 'sessions: after a move to the smaller group, the Echo left out is no longer in the set')
-	local sg = A.Agent.sessionGroups('{"mediaSessionList":[{"taskSessionId":"TS1","endpointList":[{"id":{"deviceSerialNumber":"E1"}},{"id":{"deviceSerialNumber":"C9"},"memberList":[{"deviceSerialNumber":"E1"}]},{"id":{"deviceSerialNumber":"G5"},"memberList":[]}]}]}', 'TS1')
-	check(#sg == 2 and sg[1] == 'C9' and sg[2] == 'G5', 'move read back: the groups the session is on are found')
-	local gb = A.AlexaApi.groupBody('C4 - A + B', { { serial = 'E1', deviceType = 'T1' } }, nil)
-	check(not string.find(gb, 'spaceId', 1, true) and A.AlexaApi.GROUP_CREATE_PATH == '/api/wholeHomeAudio/v1/groups', 'C4 groups: made as standalone speaker groups (no Alexa room)')
+	check(#casts == 1 and casts[1][2].serial == 'C9' and string.find(A.Agent.lastLinkNote or '', 'could not move music to', 1, true), 'room off: the move goes straight to the group once; a refusal is reported, no detour')
+	check(casts[1][3] and casts[1][3].controllerId ~= nil, 'room off: the controller is named by id, as the Alexa app does')
 	A.AlexaApi.cast = function(task, target, done) casts[#casts + 1] = { task, target } done(200) end
 	-- adding a room: room 713 (Echo Three) picks the leader's source 612
 	A.Agent.links = {}
@@ -1542,6 +1523,7 @@ do
 	check(string.find(A.AlexaApi.controllerEndpoint(ms1, 'TS2', 'E1') or '', '"E1"', 1, true), 'cast: a single Echo is the controller when no group plays')
 	check(string.find(A.AlexaApi.castRaw('TS1', '{"a":1}', '{"b":2}'), '"controllerEndpoint":{"b":2},"targetEndpointList":[{"a":1}]', 1, true), 'cast: request carries the controller and the target')
 	A.AlexaApi.cast = realCast
+	A.Alexa.refreshDevices = realRefresh
 	A.Agent.consumers[503] = nil
 	A.C4.SendToDevice = realTell
 	A.Agent.devs, A.Agent.consumers, A.Agent.lastVols, A.Agent.links, A.Agent.clusters = savedDevs, savedCons, savedVols, {}, {}

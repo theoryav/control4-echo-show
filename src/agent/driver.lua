@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.21'
+DRIVER_VERSION = '2026.12.31.22'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -766,6 +766,16 @@ function Agent.moveToRoomsOn(leaderId, on)
 	end
 	local leader = Agent.consumers[leaderId]
 	local dev = leader and leader.label and Agent.devs[leader.label]
+	if (target.create and not Agent.moveRefreshed) then
+		-- no saved group matched: read the groups again first (one made in the app since)
+		Alexa.refreshDevices(function()
+			Agent.moveRefreshed = true
+			local ok, err = pcall(Agent.moveToRoomsOn, leaderId, on)
+			Agent.moveRefreshed = nil
+			if (not ok) then dbg('move after refresh: %s', tostring(err)) end
+		end)
+		return
+	end
 	if (target.create) then
 		if (Properties['Make C4 Groups'] == 'Off') then
 			Agent.lastLinkNote = os.date('%H:%M:%S') .. ' one room off, ' .. on .. ' linked room(s) still on, no single Echo or saved group matches and Make C4 Groups is Off: every Echo keeps playing'
@@ -786,45 +796,8 @@ function Agent.moveToRoomsOn(leaderId, on)
 	Agent.moveCast(task, target, dev)
 end
 
--- Amazon lists a smaller group of the Echos already playing as DISCOURAGED
--- while a bigger group plays (STATIC_GROUP_NETWORK_MISMATCH). Moving there
--- directly answers HTTP 500 and half happens: the new group joins the session
--- but the old group stays, so every Echo keeps playing. So the music goes to
--- one Echo of the target first (the old group stops), then on to the group.
-function Agent.moveViaOne(task, target, dev, extra, first)
-	local one
-	for _, m in ipairs(target.members or {}) do
-		if (dev and m.serial == dev.serial) then one = dev end
-	end
-	if (one == nil) then
-		for _, d in pairs(Agent.devs) do
-			if (not d.group and target.members and target.members[1] and d.serial == target.members[1].serial) then one = d end
-		end
-	end
-	if (one == nil) then return false end
-	local t0 = AlexaNowMs()
-	AlexaApi.cast(task, { serial = one.serial, deviceType = one.deviceType, label = one.label }, function(code, how)
-		if (not (code and code >= 200 and code < 300)) then
-			Agent.lastLinkNote = string.format('%s one room off: could not move music to %s (%s), nor to %s first (HTTP %s): every Echo keeps playing',
-				os.date('%H:%M:%S'), tostring(target.label), first, tostring(one.label), tostring(code))
-			dbg('%s', Agent.lastLinkNote)
-			return
-		end
-		-- let Amazon settle, read the session again, then move it on to the group
-		C4:SetTimer(3000, function()
-			if (Agent.npCheck) then pcall(Agent.npCheck) end
-			C4:SetTimer(2500, function()
-				local note = string.format('via %s in %.1f s after: %s', tostring(one.label), (AlexaNowMs() - t0) / 1000, first)
-				Agent.moveCast(one.npTask or task, target, one, (extra and (extra .. ', ') or '') .. note, true)
-			end)
-		end)
-	end, dev)
-	return true
-end
-
--- After a move, read the session back: Amazon can answer 2xx (or 500) and leave
--- the music on two groups at once (the new one and the old one). Then the move
--- is tried once more through one Echo of the target.
+-- After a move (answered or not), read the session back and report which groups
+-- and Echos it is on: Amazon can answer 500 and still half do a move.
 function Agent.sessionGroups(body, task)
 	local found = {}
 	body = tostring(body or '')
@@ -847,35 +820,46 @@ function Agent.moveReadBack(task, target, dev, extra, second)
 	AlexaApi.get('/api/np/list-media-sessions?deviceSerialNumber=' .. d.serial .. '&deviceType=' .. d.deviceType, function(code, body)
 		if (code ~= 200) then return end
 		local groups = Agent.sessionGroups(body, task)
+		local echos = 0
+		local t = AlexaJsonDecode(body or '')
+		for _, ms in ipairs(type(t) == 'table' and type(t.mediaSessionList) == 'table' and t.mediaSessionList or {}) do
+			if (type(ms) == 'table' and (ms.taskSessionId == nil or ms.taskSessionId == task)) then
+				for _, ep in ipairs(type(ms.endpointList) == 'table' and ms.endpointList or {}) do
+					if (type(ep) == 'table' and ep.memberList == nil) then echos = echos + 1 end
+				end
+			end
+		end
 		local other = 0
 		for _, g in ipairs(groups) do if (g ~= tostring(target.serial)) then other = other + 1 end end
-		Agent.lastMoveCheck = string.format('%s read back: session on %d group(s)%s', os.date('%H:%M:%S'), #groups, other > 0 and (', ' .. other .. ' not the target') or '')
-		if (other > 0 and not second and target.members and #target.members > 1) then
-			Agent.lastMoveCheck = Agent.lastMoveCheck .. ': moving again through one Echo'
-			Agent.moveViaOne(task, target, dev, extra, 'read back found the old group still attached')
-		end
+		Agent.lastMoveCheck = string.format('%s read back: session on %d Echo(s), %d group(s) listed%s', os.date('%H:%M:%S'), echos, #groups, other > 0 and (', ' .. other .. ' not the target') or '')
+
 	end)
+end
+
+-- What the music plays on now, by id, as the Alexa app names its controller:
+-- the session's group when it plays on one, else the Echo asked about.
+function Agent.sessionController(task, dev)
+	for _, cl in pairs(Agent.clusters or {}) do
+		if (cl.task and task and cl.task == task and cl.serial) then return { serial = cl.serial, deviceType = cl.deviceType, kind = 'group id' } end
+	end
+	if (dev and dev.serial) then return { serial = dev.serial, deviceType = dev.deviceType, kind = 'Echo id' } end
+	return nil
 end
 
 function Agent.moveCast(task, target, dev, extra, second)
 	AlexaApi.cast(task, target, function(code, how, body)
 		local okMove = code and code >= 200 and code < 300
-		if (not okMove and not second and target.members and #target.members > 1) then
-			if (Agent.moveViaOne(task, target, dev, extra, string.format('HTTP %s, target %s', tostring(code), tostring(how)))) then return end
-		end
 		local why = ''
 		if (not okMove and body and body ~= '') then why = ', Amazon said: ' .. string.sub(maskIds(tostring(body)), 1, 160) end
 		Agent.lastLinkNote = string.format('%s one room off: %s %s (HTTP %s, target %s%s%s)', os.date('%H:%M:%S'),
 			okMove and 'music moved to' or 'could not move music to', tostring(target.label), tostring(code), tostring(how), extra and (', ' .. extra) or '', why)
 		dbg('%s', Agent.lastLinkNote)
-		if (okMove) then
-			C4Groups.used(target.serial)
-			C4:SetTimer(3000, function()
-				if (Agent.npCheck) then pcall(Agent.npCheck) end
-				Agent.moveReadBack(task, target, dev, extra, second)
-			end)
-		end
-	end, dev, { avoidDiscouraged = (not second) and target.members ~= nil and #target.members > 1 })
+		if (okMove) then C4Groups.used(target.serial) end
+		C4:SetTimer(3000, function()
+			if (Agent.npCheck) then pcall(Agent.npCheck) end
+			Agent.moveReadBack(task, target, dev, extra, second)
+		end)
+	end, dev, { controllerId = Agent.sessionController(task, dev) })
 end
 
 -- A room with its own Echo Device picked another Echo Device's source: add this
@@ -1546,7 +1530,10 @@ function AgentReport()
 			((Agent.np.fails > 0) and (', ' .. Agent.np.fails .. ' failure(s), backing off') or ''),
 		'Speaker groups  : ' .. Agent.linkReport(),
 		'Last room off   : ' .. tostring(Agent.lastLinkNote or 'none'),
+		'Groups read     : ' .. (Alexa.devicesRead and os.date('%H:%M:%S', Alexa.devicesRead) or 'at sign-in') .. ' (every 10 min, and before making a C4 group)',
 		'Move check      : ' .. tostring(Agent.lastMoveCheck or 'none'),
+		'Move request    : ' .. (AlexaApi.lastCast and string.sub(maskIds(tostring(AlexaApi.lastCast.body2 or AlexaApi.lastCast.body)), 1, 600) or 'none'),
+		'Move answer     : ' .. (AlexaApi.lastCast and (tostring(AlexaApi.lastCast.code) .. ' ' .. string.sub(maskIds(tostring(AlexaApi.lastCast.answer or '')), 1, 300)) or 'none'),
 		'Last room added : ' .. tostring(Agent.lastJoinNote or 'none'),
 		'C4 groups       : ' .. ((#C4Groups.reportLines() > 0) and ('\n  ' .. table.concat(C4Groups.reportLines(), '\n  ')) or 'none') .. ' (' .. ((C4Groups.days() < 0) and 'removed when their music ends' or (C4Groups.days() == 0 and 'kept' or ('purged after ' .. C4Groups.days() .. ' unused days'))) .. ')',
 		'Group test      : ' .. ((#Agent.groupTest.lines > 0) and ('\n  ' .. table.concat(Agent.groupTest.lines, '\n  ')) or 'not run'),
@@ -1695,6 +1682,9 @@ function OnDriverLateInit()
 	addonsSetup()
 	if (Agent.purgeTimer) then Agent.purgeTimer:Cancel() end
 	Agent.purgeTimer = C4:SetTimer(6 * 3600 * 1000, function() pcall(C4Groups.purge, false) end, true)
+	-- saved Alexa groups change in the app: read them again every 10 minutes
+	if (Agent.groupsTimer) then pcall(function() Agent.groupsTimer:Cancel() end) end
+	Agent.groupsTimer = C4:SetTimer(10 * 60 * 1000, function() pcall(Alexa.refreshDevices) end, true)
 	updateCounts()
 	AgentStartPoll()
 	if (AlexaRefreshToken()) then

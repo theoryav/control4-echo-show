@@ -426,6 +426,23 @@ local function alexaConnect(callback)
 	end)
 end
 
+-- Read the account's devices and saved groups again (groups added, changed or
+-- removed in the Alexa app). done(ok)
+function Alexa.refreshDevices(done)
+	AlexaWithSession(function(ok)
+		if (not ok) then if (done) then done(false) end return end
+		alexaRequest('GET', alexaBase() .. '/api/devices-v2/device?cached=false', '', webHeaders(true), function(code, body)
+			local list = (code == 200) and AlexaApi.deviceList(jsonDecode(body or '')) or nil
+			if (list and #list > 0) then
+				Alexa.devices = list
+				Alexa.devicesRead = os.time()
+				if (AlexaHost.onDevices) then pcall(AlexaHost.onDevices, list) end
+			end
+			if (done) then done(list ~= nil and #list > 0) end
+		end, true)
+	end)
+end
+
 -- Run callback(ok) with a live session. Calls that arrive while signing in
 -- wait for that sign-in instead of starting their own (parallel sign-ins wipe
 -- each other's cookies).
@@ -862,6 +879,8 @@ function AlexaApi.cast(task, target, done, dev, opts)
 		withSession(function(ok)
 			if (not ok) then done(nil, how) return end
 			alexaRequest('POST', alexaBase() .. '/api/np/cast-media-session', body, webHeaders(true), function(code, rbody)
+				AlexaApi.lastCast = AlexaApi.lastCast or { body = body }
+				AlexaApi.lastCast.code, AlexaApi.lastCast.answer = code, rbody
 				done(code, how, rbody)
 			end, true)
 		end)
@@ -873,11 +892,34 @@ function AlexaApi.cast(task, target, done, dev, opts)
 		if (code == 200) then ep, class = AlexaApi.targetEndpoint(body, target.serial) end
 		if (ep == nil) then send(AlexaApi.castBody(task, target), 'built (not in targets, HTTP ' .. tostring(code) .. ')') return end
 		if (class == 'DISALLOWED') then done(nil, 'Amazon does not allow moving there now') return end
-		-- a DISCOURAGED group move can half happen (the group joins, the old one stays): let the caller go another way
-		if (class == 'DISCOURAGED' and opts and opts.avoidDiscouraged) then done(nil, 'listed DISCOURAGED, not sent') return end
+		-- The Alexa app names the controller by id only ({"id":{serial, type}}): the
+		-- group (or Echo) the music plays on now. If Amazon refuses that form, the
+		-- full single-Echo endpoint from the session is sent instead (worked 11:48).
+		if (opts and opts.controllerId) then
+			local ctlId = string.format('{"id":{"deviceSerialNumber":"%s","deviceType":"%s"}}', jsonEscape(tostring(opts.controllerId.serial)), jsonEscape(tostring(opts.controllerId.deviceType)))
+			local body1 = AlexaApi.castRaw(task, ep, ctlId)
+			AlexaApi.lastCast = { body = body1, class = class }
+			withSession(function(ok)
+				if (not ok) then done(nil, 'not signed in') return end
+				alexaRequest('POST', alexaBase() .. '/api/np/cast-media-session', body1, webHeaders(true), function(code, rbody)
+					AlexaApi.lastCast.code, AlexaApi.lastCast.answer = code, rbody
+					if (code and code >= 200 and code < 300) then done(code, 'listed' .. (class and (' ' .. class) or '') .. ', controller ' .. tostring(opts.controllerId.kind or 'id'), rbody) return end
+					if (code ~= 400) then done(code, 'listed' .. (class and (' ' .. class) or '') .. ', controller ' .. tostring(opts.controllerId.kind or 'id'), rbody) return end
+					AlexaApi.get('/api/np/list-media-sessions?deviceSerialNumber=' .. dev.serial .. '&deviceType=' .. dev.deviceType, function(c2, b2)
+						local ctl = (c2 == 200) and AlexaApi.controllerEndpoint(b2, task, dev.serial) or nil
+						local body2 = AlexaApi.castRaw(task, ep, ctl)
+						AlexaApi.lastCast.body2 = body2
+						send(body2, 'listed' .. (class and (' ' .. class) or '') .. ', id form refused (HTTP 400), then ' .. (ctl and 'controller Echo named' or 'no controller found'))
+					end)
+				end, true)
+			end)
+			return
+		end
 		AlexaApi.get('/api/np/list-media-sessions?deviceSerialNumber=' .. dev.serial .. '&deviceType=' .. dev.deviceType, function(c2, b2)
 			local ctl = (c2 == 200) and AlexaApi.controllerEndpoint(b2, task, dev.serial) or nil
-			send(AlexaApi.castRaw(task, ep, ctl), 'listed' .. (class and (' ' .. class) or '') .. (ctl and ', controller Echo named' or ', no controller found'))
+			local body2 = AlexaApi.castRaw(task, ep, ctl)
+			AlexaApi.lastCast = { body = body2, class = class }
+			send(body2, 'listed' .. (class and (' ' .. class) or '') .. (ctl and ', controller Echo named' or ', no controller found'))
 		end)
 	end)
 end
