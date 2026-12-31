@@ -612,8 +612,9 @@ local function npPick(data, dev)
 	local function on(v) return v == 'ENABLED' end
 	return {
 		state = tostring(best.playerState or ''),
-		title = info.title, artist = info.subText1, album = info.subText2,
-		art = art.fullUrl or art.largeUrl or art.mediumUrl,
+		-- live radio may give only the station name: show the service as the artist
+		title = info.title, artist = info.subText1 or (info.title and prov.providerName) or nil, album = info.subText2,
+		art = art.largeUrl or art.fullUrl or art.mediumUrl, -- 256 px, the size the browse lists use
 		provider = prov.providerName,
 		length = tonumber(prog.mediaLength), position = tonumber(prog.mediaProgress), at = os.time(),
 		next = on(tr.next), previous = on(tr.previous), playPause = on(tr.playPause),
@@ -718,14 +719,41 @@ function AlexaApi.browse(id, callback)
 		AlexaApi.get('/api/entertainment/v1/screen', function(code, body)
 			local data = (code == 200) and jsonDecode(body or '') or nil
 			if (type(data) ~= 'table') then callback(code, nil) return end
-			local list = {}
+			local list, tokens = {}, {}
 			for _, sec in ipairs(type(data.sections) == 'table' and data.sections or {}) do
 				local token = type(sec) == 'table' and type(sec.mediaCollection) == 'table' and sec.mediaCollection.contentToken
 				if (token and sec.title and sec.title ~= '') then
-					list[#list + 1] = { id = 'c' .. browseKeep({ token = token }), kind = 'folder', title = tostring(sec.title) }
+					list[#list + 1] = { id = 'c' .. browseKeep({ token = token }), kind = 'folder', title = tostring(sec.title),
+						key = tostring(sec.id or sec.title) }
+					tokens[#tokens + 1] = token
 				end
 			end
-			callback(code, list)
+			-- each section shows the cover of its first item (kept 10 minutes)
+			Alexa.browseArt = Alexa.browseArt or {}
+			local i = 0
+			local function nextArt()
+				i = i + 1
+				local e = list[i]
+				if (e == nil) then callback(code, list) return end
+				local c = Alexa.browseArt[e.key]
+				if (c and os.time() - c.at < 600) then e.image = c.url nextArt() return end
+				AlexaApi.get('/api/entertainment/v1/mediaCollections?contentToken=' .. urlencode(tokens[i]), function(code2, body2)
+					local d = (code2 == 200) and jsonDecode(body2 or '') or nil
+					if (type(d) == 'table' and d.items) then d = { d } end
+					local url
+					for _, col in ipairs(type(d) == 'table' and d or {}) do
+						for _, item in ipairs(type(col) == 'table' and type(col.items) == 'table' and col.items or {}) do
+							url = type(item) == 'table' and browseImage(item.images)
+							if (url) then break end
+						end
+						if (url) then break end
+					end
+					if (url) then Alexa.browseArt[e.key] = { url = url, at = os.time() } end
+					e.image = url
+					nextArt()
+				end)
+			end
+			nextArt()
 		end)
 		return
 	end

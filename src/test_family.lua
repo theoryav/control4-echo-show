@@ -518,7 +518,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.30.29' and dot.DRIVER_VERSION == '2026.12.30.29' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent .29, Show .24, Echo Device .29)')
+check(agent.DRIVER_VERSION == '2026.12.30.30' and dot.DRIVER_VERSION == '2026.12.30.30' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent .30, Show .24, Echo Device .30)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -942,7 +942,7 @@ do
 	end
 	local secs
 	agent.AlexaApi.browse('', function(code, list) secs = list end)
-	check(secs and #secs == 2 and secs[1].kind == 'folder' and secs[1].title == 'Recently Played' and secs[2].title == 'Radio', 'browse: For You sections with content only')
+	check(secs and #secs == 2 and secs[1].kind == 'folder' and secs[1].title == 'Recently Played' and secs[2].title == 'Radio' and secs[1].image == 'https://m', 'browse: For You sections with content only, each with its first cover')
 	local got
 	agent.AlexaApi.browse(secs[1].id, function(code, list) got = list end)
 	check(got and #got == 2 and got[1].kind == 'play' and got[1].title == 'Song One' and got[1].image == 'https://m'
@@ -982,7 +982,16 @@ do
 	d = dataFor('12')
 	check(browsed[#browsed] == 'c1' and d and string.find(d, '<title>Song &amp; Co</title>', 1, true) and string.find(d, 'https://m', 1, true), 'browse: folder items, text escaped')
 	w.ReceivedFromProxy(5001, 'SelectItem', { NAVID = 'n', SEQ = '13', ARGS = '<args><arg name="id">p5</arg><arg name="itemType">play</arg></args>' })
-	check(played[1] == 'p5' and dataFor('13') == '', 'browse: selecting an item starts it on the Echo')
+	check(played[1] == 'p5' and dataFor('13') == '<NextScreen>#nowplaying</NextScreen>', 'browse: selecting an item starts it on the Echo and shows Now Playing')
+	w.AlexaLink.playItem = function(id, done) done(500) end
+	w.ReceivedFromProxy(5001, 'SelectItem', { NAVID = 'n', SEQ = '14', ARGS = '<args><arg name="id">p5</arg><arg name="itemType">play</arg></args>' })
+	local errNote
+	for i = #w.notes, 1, -1 do local n = w.notes[i] if (n.cmd == 'DATA_RECEIVED' and n.params.SEQ == '14') then errNote = n.params break end end
+	check(errNote and errNote.DATA == '' and errNote.ERROR and string.find(errNote.ERROR, '500', 1, true), 'browse: a failed start stays on the list with the reason')
+	w.AlexaLink.playItem = function(id, done) played[#played + 1] = id done(200) end
+	check(w.EchoPlayback.safeUrl('https://i.x.com/v3/url/aGR0?ops=fit(256,256)') == 'https://i.x.com/v3/url/aGR0?ops=fit%28256%2C256%29', 'art: commas and brackets percent-encoded')
+	local radio = agent.AlexaApi.npPick(agent.AlexaJsonDecode('{"mediaSessionList":[{"endpointList":[{"id":{"deviceSerialNumber":"SER1","deviceType":"T1"}}],"nowPlayingData":{"playerState":"PLAYING","infoText":{"title":"Station 1","subText1":null},"mainArt":{"fullUrl":"https://f","largeUrl":"https://l"},"provider":{"providerName":"iHeartRadio"}}}]}'), { serial = 'SER1' })
+	check(radio.title == 'Station 1' and radio.artist == 'iHeartRadio' and radio.art == 'https://l', 'radio: station name, service as artist, 256 px art')
 
 	-- room behaviour
 	local roomSel = 0

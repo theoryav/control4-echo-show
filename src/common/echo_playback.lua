@@ -86,13 +86,11 @@ local function tags(list)
 	return table.concat(out)
 end
 
--- Image addresses: Amazon's can hold '+' (and rarely spaces), which a
--- Navigator may read as a space; send them percent-encoded.
+-- Image addresses: Amazon's can hold '+' and commas (crop settings), which
+-- the media information does not carry well; send them percent-encoded.
 function P.safeUrl(u)
 	u = tostring(u or '')
-	u = string.gsub(u, '%+', '%%2B')
-	u = string.gsub(u, ' ', '%%20')
-	return u
+	return (string.gsub(u, '[^%w%-%._~:/%%%?=&]', function(c) return string.format('%%%02X', string.byte(c)) end))
 end
 
 local function sendEvent(name, data)
@@ -452,11 +450,15 @@ function P.selectItem(params, args)
 		reply(params, '<NextScreen>BrowseScreen</NextScreen>')
 		return
 	end
-	reply(params, '')
-	if (args.itemType ~= 'play' or not P.playbackOn()) then return end
+	if (args.itemType ~= 'play' or not P.playbackOn()) then reply(params, '') return end
 	local t0 = AlexaNowMsLocal()
 	AlexaLink.playItem(args.id, function(code)
 		P.lastCommand = string.format('Play item -> HTTP %s, %d ms', tostring(code), AlexaNowMsLocal() - t0)
+		if (ok2xx(code)) then
+			reply(params, '<NextScreen>#nowplaying</NextScreen>') -- show what is now playing
+		else
+			reply(params, '', 'Amazon could not start this (HTTP ' .. tostring(code) .. ')')
+		end
 		P.schedule(2000)
 	end)
 end

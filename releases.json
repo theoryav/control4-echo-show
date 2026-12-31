@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.30.30",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent: Stop is followed by \"go home\"; now playing uses the 256 px cover and shows the service name for live radio; For You sections carry the cover of their first item.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.30.30",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.30/alexa_account_agent.c4z",
+          "sha256": "7337a7f65e7b88e9af4b611a80e3df9df9dd51d4c83f3efdee9c16968c4f3078"
+        }
+      }
+    },
+    {
       "version": "2026.12.30.29",
       "status": "beta",
       "critical": false,
