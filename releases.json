@@ -13,6 +13,11 @@
           "version": "2026.12.31.14",
           "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.14/echo_device.c4z",
           "sha256": "29413f31286f4ffe37c5487414c9813a5b47ca85364f91ae0ac2f8200cb4f1d0"
+        },
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.4",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.14/alexa_account_agent.c4z",
+          "sha256": "e4ad1e8c79c1ec3e307c170a63b8bd7d8afc310b5c483abb6eda749988d2e9b5"
         }
       }
     },
