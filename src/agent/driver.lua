@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.34'
+DRIVER_VERSION = '2026.12.31.35'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -120,13 +120,19 @@ AlexaHost.appName = 'Control4 Alexa Agent'
 AlexaHost.log = function(msg) dbg('%s', msg) end
 AlexaHost.onDevices = function(list)
 	local labels = {}
+	local old, fresh = Agent.devs or {}, {}
 	for _, d in ipairs(list) do
 		labels[#labels + 1] = d.label
-		local keep = Agent.devs[d.label]
-		Agent.devs[d.label] = { deviceType = d.deviceType, serial = d.serial, family = d.family,
+		local keep = old[d.label]
+		local same = keep and keep.serial == d.serial
+		fresh[d.label] = { deviceType = d.deviceType, serial = d.serial, family = d.family,
 			group = d.group, members = d.members, label = d.label,
-			directRefused = keep and keep.serial == d.serial and keep.directRefused or nil }
+			directRefused = same and keep.directRefused or nil,
+			npTarget = same and keep.npTarget or nil, npMediaId = same and keep.npMediaId or nil,
+			npTask = same and keep.npTask or nil, npState = same and keep.npState or nil, npChecked = same and keep.npChecked or nil }
 	end
+	-- a whole new list: groups deleted or renamed in the Alexa app don't linger
+	Agent.devs = fresh
 	Agent.devsLoaded = true
 	for _, d in ipairs(list) do if (Agent.devs[d.label]) then Agent.devs[d.label].name = d.name end end
 	pcall(C4Groups.adopt)
@@ -483,10 +489,44 @@ C4Groups.PREFIX = 'C4 - '
 local function urlEncodeAll(v)
 	return (tostring(v):gsub('[^%w%-%._~]', function(c) return string.format('%%%02X', string.byte(c)) end))
 end
+-- The record of groups this agent made is also kept in the driver's own store
+-- (written at once), because a driver update can bring back an older PersistData.
+-- One line per group: serial|name|last|made|memberSerial:type,...
+function C4Groups.encode(reg)
+	local lines = {}
+	for serial, e in pairs(reg or {}) do
+		local ms = {}
+		for _, m in ipairs(e.members or {}) do ms[#ms + 1] = tostring(m.serial) .. ':' .. tostring(m.deviceType) end
+		lines[#lines + 1] = table.concat({ tostring(serial), (string.gsub(tostring(e.name or ''), '[|\n]', ' ')), tostring(e.last or 0), tostring(e.made or 0), table.concat(ms, ',') }, '|')
+	end
+	table.sort(lines)
+	return table.concat(lines, '\n')
+end
+function C4Groups.decode(text)
+	local reg = {}
+	for line in string.gmatch(tostring(text or ''), '[^\n]+') do
+		local serial, name, last, made, ms = string.match(line, '^([^|]+)|([^|]*)|([^|]*)|([^|]*)|(.*)$')
+		if (serial) then
+			local members = {}
+			for ser, typ in string.gmatch(ms, '([^:,]+):([^,]*)') do members[#members + 1] = { serial = ser, deviceType = typ } end
+			reg[serial] = { name = name, last = tonumber(last), made = tonumber(made), members = members }
+			if (reg[serial].made == 0) then reg[serial].made = nil end
+		end
+	end
+	return reg
+end
 function C4Groups.all()
 	PersistData = PersistData or {}
+	if (not C4Groups.loaded) then
+		C4Groups.loaded = true
+		local kept = AgentKept and AgentKept('AgentC4Groups')
+		if (type(kept) == 'string') then PersistData.C4Groups = C4Groups.decode(kept) end
+	end
 	PersistData.C4Groups = PersistData.C4Groups or {}
 	return PersistData.C4Groups
+end
+function C4Groups.save()
+	if (AgentKeep) then AgentKeep('AgentC4Groups', C4Groups.encode(C4Groups.all())) end
 end
 function C4Groups.nameFor(rooms)
 	local name = C4Groups.PREFIX .. table.concat(rooms, ' + ')
@@ -500,7 +540,11 @@ function C4Groups.days()
 end
 function C4Groups.used(serial)
 	local e = C4Groups.all()[serial]
-	if (e) then e.last = os.time() end
+	if (e) then
+		local was = e.last or 0
+		e.last = os.time()
+		if (e.last - was >= 300) then C4Groups.save() end
+	end
 end
 function C4Groups.isPlaying(serial)
 	-- playing when it is a session's group, or listed with a playing session
@@ -509,23 +553,199 @@ function C4Groups.isPlaying(serial)
 	end
 	return false
 end
--- Groups named "C4 - ..." on the account but not in the list (after a reinstall):
--- start counting their idle time now.
-function C4Groups.adopt()
+--[[
+	The combination table: one row per set of two or more Echos that have an
+	Echo Device, with the groups Amazon lists for exactly that set.
+	  - A group the user made always wins over one of ours with the same Echos.
+	    Two user groups with the same Echos: the one first by name (then id),
+	    so the pick never changes between reads.
+	  - One of ours made redundant by a user group (made later, or edited to the
+	    same Echos) is removed once nothing plays on it.
+	  - One of ours renamed or given other Echos in the Alexa app becomes the
+	    user's: it leaves our record and is never purged.
+	  - A group deleted in the app leaves the table (ours: after 2 minutes, so a
+	    group just made and not yet listed isn't dropped).
+	Purging only ever touches groups in our record (C4Groups.all()).
+]]
+Combos = Combos or {}
+Combos.MAX_FULL = 8 -- up to this many Echo Devices every combination gets a row
+local function setKey(serials)
+	local list = {}
+	for _, s in ipairs(serials) do list[#list + 1] = tostring(s) end
+	table.sort(list)
+	return table.concat(list, ',')
+end
+Combos.setKey = setKey
+local function memberKey(members)
+	local list = {}
+	for _, m in ipairs(members or {}) do list[#list + 1] = m.serial end
+	return setKey(list)
+end
+Combos.memberKey = memberKey
+
+-- Echos that have an Echo Device: { serial, deviceType, room }
+function Combos.echos()
+	local out, seen = {}, {}
+	for _, c in pairs(Agent.consumers or {}) do
+		local d = c.label and Agent.devs[c.label]
+		if (d and not d.group and d.serial and not seen[d.serial]) then
+			seen[d.serial] = true
+			local rn
+			pcall(function() rn = C4:GetDeviceDisplayName(c.room) end)
+			out[#out + 1] = { serial = d.serial, deviceType = d.deviceType, room = tostring(rn or c.label) }
+		end
+	end
+	table.sort(out, function(a, b) return a.room < b.room end)
+	return out
+end
+
+-- Every group Amazon lists, by its set of Echos: byKey[key] = { user = {...}, ours = {...} }
+function Combos.groupsByKey()
 	local reg = C4Groups.all()
+	local byKey = {}
 	for _, d in pairs(Agent.devs or {}) do
-		if (d.group and d.serial and type(d.name) == 'string' and string.sub(d.name, 1, #C4Groups.PREFIX) == C4Groups.PREFIX and reg[d.serial] == nil) then
-			reg[d.serial] = { name = d.name, members = d.members or {}, last = os.time() }
+		if (d.group and d.serial and type(d.members) == 'table' and #d.members >= 2) then
+			local key = memberKey(d.members)
+			byKey[key] = byKey[key] or { user = {}, ours = {} }
+			local g = { serial = d.serial, deviceType = d.deviceType or AlexaApi.GROUP_TYPE, members = d.members, label = d.label, name = d.name or d.label }
+			if (reg[d.serial]) then table.insert(byKey[key].ours, g) else table.insert(byKey[key].user, g) end
 		end
 	end
-	-- forget groups Amazon no longer lists (removed in the Alexa app)
-	if (Agent.devsLoaded) then
-		local listed = {}
-		for _, d in pairs(Agent.devs or {}) do if (d.serial) then listed[d.serial] = true end end
-		for serial, e in pairs(reg) do
-			if (not listed[serial] and e.last and os.time() - e.last > 3600) then reg[serial] = nil end
+	for _, row in pairs(byKey) do
+		table.sort(row.user, function(a, b) if (tostring(a.name) ~= tostring(b.name)) then return tostring(a.name) < tostring(b.name) end return tostring(a.serial) < tostring(b.serial) end)
+		table.sort(row.ours, function(a, b) return ((reg[a.serial] or {}).last or 0) > ((reg[b.serial] or {}).last or 0) end)
+	end
+	return byKey
+end
+
+-- The group to use for exactly these Echos (a set: serial -> true), or nil.
+-- A user group first, else ours. Groups of ours not yet listed by Amazon (just
+-- made) are found from the record.
+function Combos.groupFor(want)
+	local list = {}
+	for serial in pairs(want) do list[#list + 1] = serial end
+	local key = setKey(list)
+	local row = Combos.groupsByKey()[key]
+	if (row and row.user[1]) then local g = row.user[1] return { serial = g.serial, deviceType = g.deviceType, members = g.members, label = g.label, kind = 'user' } end
+	if (row and row.ours[1]) then local g = row.ours[1] return { serial = g.serial, deviceType = AlexaApi.GROUP_TYPE, members = g.members, label = (C4Groups.all()[g.serial] or {}).name or g.label, kind = 'ours' } end
+	for serial, e in pairs(C4Groups.all()) do
+		if (memberKey(e.members) == key) then return { serial = serial, deviceType = AlexaApi.GROUP_TYPE, members = e.members, label = e.name, kind = 'ours' } end
+	end
+	return nil
+end
+
+-- After each read of Amazon's groups: bring our record in line with them.
+function Combos.sync(now)
+	now = now or os.time()
+	local reg = C4Groups.all()
+	local listed = {}
+	for _, d in pairs(Agent.devs or {}) do if (d.group and d.serial) then listed[d.serial] = d end end
+	local changed = false
+	for serial, e in pairs(reg) do
+		local d = listed[serial]
+		if (d == nil) then
+			-- deleted in the app (or by us): forget it, unless just made
+			if (Agent.devsLoaded and now - (e.made or e.last or 0) > 120) then
+				reg[serial] = nil changed = true
+				Combos.note = string.format('%s %s is no longer on the account: removed from the table', os.date('%H:%M:%S'), tostring(e.name))
+			end
+		elseif ((d.name and e.name and d.name ~= e.name) or (type(d.members) == 'table' and #d.members > 0 and memberKey(d.members) ~= memberKey(e.members))) then
+			-- renamed or edited in the Alexa app: it is the user's now, never purged
+			reg[serial] = nil changed = true
+			Combos.setUserOwned(serial)
+			Combos.note = string.format('%s %s was changed in the Alexa app: now treated as the user\'s group', os.date('%H:%M:%S'), tostring(e.name))
 		end
 	end
+	-- groups named "C4 - ..." on the account but not in the record (after a
+	-- reinstall) are taken back as ours, unless a user group has the same Echos
+	local byKey = Combos.groupsByKey()
+	for serial, d in pairs(listed) do
+		if (reg[serial] == nil and type(d.name) == 'string' and string.sub(d.name, 1, #C4Groups.PREFIX) == C4Groups.PREFIX and type(d.members) == 'table' and not Combos.forgotten(serial)) then
+			reg[serial] = { name = d.name, members = d.members, last = now, made = now } changed = true
+		end
+	end
+	byKey = Combos.groupsByKey()
+	-- ours made redundant by a user group with the same Echos: remove once idle
+	for _, row in pairs(byKey) do
+		if (row.user[1]) then
+			for _, g in ipairs(row.ours) do
+				local e = reg[g.serial]
+				if (e and not e.deleting and not C4Groups.isPlaying(g.serial)) then
+					e.deleting = true
+					Combos.note = string.format('%s %s has the same Echos as the user\'s %s: removing ours', os.date('%H:%M:%S'), tostring(e.name), tostring(row.user[1].name))
+					C4Groups.delete(g.serial, function(ok) if (not ok and reg[g.serial]) then reg[g.serial].deleting = nil end end)
+				end
+			end
+		end
+	end
+	if (changed) then C4Groups.save() end
+end
+-- A "C4 - " group the user changed is theirs for good, even if its name still starts with "C4 - ".
+function Combos.userOwnedSet()
+	if (Combos.userOwned == nil) then
+		Combos.userOwned = {}
+		local kept = AgentKept and AgentKept('AgentUserOwnedGroups')
+		for serial in string.gmatch(tostring(kept or ''), '[^,]+') do Combos.userOwned[serial] = true end
+	end
+	return Combos.userOwned
+end
+function Combos.setUserOwned(serial)
+	local set = Combos.userOwnedSet()
+	set[serial] = true
+	local list = {}
+	for k in pairs(set) do list[#list + 1] = k end
+	table.sort(list)
+	if (AgentKeep) then AgentKeep('AgentUserOwnedGroups', table.concat(list, ',')) end
+end
+function Combos.forgotten(serial) return Combos.userOwnedSet()[serial] == true end
+C4Groups.adopt = function() Combos.sync() end
+
+-- Report: every combination (up to MAX_FULL Echo Devices) and its group.
+function Combos.reportLines()
+	local echos = Combos.echos()
+	local n = #echos
+	local byKey = Combos.groupsByKey()
+	local lines = {}
+	if (n < 2) then return { 'fewer than two Echo Devices: no combinations' } end
+	if (n > Combos.MAX_FULL) then
+		lines[1] = string.format('%d Echo Devices: rows are made as needed (only combinations with a group are listed)', n)
+	end
+	local have, total = 0, 0
+	local function row(set)
+		local serials, rooms = {}, {}
+		for _, e in ipairs(set) do serials[#serials + 1] = e.serial rooms[#rooms + 1] = e.room end
+		local r = byKey[setKey(serials)]
+		local what = 'no group yet'
+		if (r and r.user[1]) then
+			what = string.format('%s (user\'s)%s', tostring(r.user[1].name), (#r.user > 1) and string.format(', %d more user groups with the same Echos', #r.user - 1) or '')
+			if (r.ours[1]) then what = what .. ', ours to remove: ' .. tostring(r.ours[1].name) end
+		elseif (r and r.ours[1]) then
+			local e = C4Groups.all()[r.ours[1].serial] or {}
+			what = string.format('%s (ours, last used %s)', tostring(e.name or r.ours[1].name), e.last and os.date('%Y-%m-%d %H:%M', e.last) or 'never')
+		end
+		total = total + 1
+		if (what ~= 'no group yet') then have = have + 1 end
+		if (n <= Combos.MAX_FULL or what ~= 'no group yet') then lines[#lines + 1] = table.concat(rooms, ' + ') .. ': ' .. what end
+	end
+	if (n <= Combos.MAX_FULL) then
+		for mask = 1, (2 ^ n) - 1 do
+			local set, m = {}, mask
+			for i = 1, n do
+				if (m % 2 == 1) then set[#set + 1] = echos[i] end
+				m = math.floor(m / 2)
+			end
+			if (#set >= 2) then row(set) end
+		end
+	else
+		for key in pairs(byKey) do
+			local set = {}
+			for _, e in ipairs(echos) do if (string.find(',' .. key .. ',', ',' .. e.serial .. ',', 1, true)) then set[#set + 1] = e end end
+			if (#set >= 2 and memberKey(set) == key) then row(set) end
+		end
+	end
+	table.insert(lines, 1, string.format('%d Echo Devices, %d combinations, %d with a group', n, (n <= Combos.MAX_FULL) and total or ((2 ^ n) - n - 1), have))
+	if (Combos.note) then lines[#lines + 1] = Combos.note end
+	return lines
 end
 
 -- The empty Alexa group (room) C4 that earlier versions made as the parent of
@@ -591,7 +811,8 @@ function C4Groups.create(name, members, dev, task, done, retried)
 							local all = true
 							for _, m in ipairs(ep.memberList) do if (not want[m.deviceSerialNumber]) then all = false end end
 							if (all) then
-								C4Groups.all()[ep.id.deviceSerialNumber] = { name = name, members = members, last = os.time() }
+								C4Groups.all()[ep.id.deviceSerialNumber] = { name = name, members = members, last = os.time(), made = os.time() }
+								C4Groups.save()
 								done(ep.id.deviceSerialNumber)
 								return
 							end
@@ -636,6 +857,7 @@ function C4Groups.delete(serial, done)
 					tried[#tried + 1] = string.format('%s HTTP %s%s', w[4], tostring(code), still and ' (still there)' or (still == false and ' (gone)' or ''))
 					if (still == false) then
 						C4Groups.all()[serial] = nil
+						C4Groups.save()
 						C4Groups.deleteNote = os.date('%H:%M:%S') .. ' deleted with ' .. w[4]
 						if (done) then done(true, table.concat(tried, ', ')) end
 						return
@@ -738,20 +960,13 @@ function Agent.moveTarget(leaderId)
 	if (n == 1) then
 		for _, d in pairs(want) do return { serial = d.serial, deviceType = d.deviceType, label = d.label }, task end
 	end
-	for _, d in pairs(Agent.devs) do
-		if (d.group and type(d.members) == 'table' and #d.members == n and not (link and link.cluster == d.serial)) then
-			local all = true
-			for _, m in ipairs(d.members) do if (not want[m.serial]) then all = false break end end
-			if (all) then return { serial = d.serial, deviceType = d.deviceType, members = d.members, label = d.label }, task end
-		end
-	end
-	local reg = C4Groups.all()
-	for serial, e in pairs(reg) do
-		if (#e.members == n and not (link and link.cluster == serial)) then
-			local all = true
-			for _, m in ipairs(e.members) do if (not want[m.serial]) then all = false break end end
-			if (all) then return { serial = serial, deviceType = AlexaApi.GROUP_TYPE, members = e.members, label = e.name }, task end
-		end
+	-- the combination table: the user's group for exactly these Echos first, else ours
+	local set = {}
+	for serial in pairs(want) do set[serial] = true end
+	local g = Combos.groupFor(set)
+	if (g) then
+		if (link and link.cluster == g.serial) then return nil, task end -- already playing there
+		return g, task
 	end
 	if (n > 10) then return nil, task end
 	local members, rooms = {}, {}
@@ -1061,23 +1276,8 @@ function Agent.addRooms(leaderId, adding)
 	for cid in pairs(adding) do addConsumer(cid) end
 	if (n < 2 or n > 10) then return end
 	local link = Agent.links[leaderId]
-	local target
-	for _, d in pairs(Agent.devs) do
-		if (target == nil and d.group and type(d.members) == 'table' and #d.members == n and not (link and link.cluster == d.serial)) then
-			local all = true
-			for _, m in ipairs(d.members) do if (not want[m.serial]) then all = false break end end
-			if (all) then target = { serial = d.serial, deviceType = d.deviceType, members = d.members, label = d.label } end
-		end
-	end
-	if (target == nil) then
-		for serial, e in pairs(C4Groups.all()) do
-			if (target == nil and #e.members == n) then
-				local all = true
-				for _, m in ipairs(e.members) do if (not want[m.serial]) then all = false break end end
-				if (all) then target = { serial = serial, deviceType = AlexaApi.GROUP_TYPE, members = e.members, label = e.name } end
-			end
-		end
-	end
+	-- the combination table: the user's group for exactly these Echos first, else ours
+	local target = Combos.groupFor(want)
 	if (link and target and link.cluster == target.serial) then return end
 	local function note(fmt, ...) Agent.lastJoinNote = os.date('%H:%M:%S') .. ' ' .. string.format(fmt, ...) dbg('%s', Agent.lastJoinNote) end
 	-- the same request as a room-off move: this agent's own sign-in as the
@@ -1779,6 +1979,7 @@ function AgentReport()
 		'Room put back   : ' .. tostring(Agent.lastRelink or 'none'),
 		'Room turned off : ' .. tostring(Agent.lastLeft or 'none'),
 		'Last room added : ' .. tostring(Agent.lastJoinNote or 'none'),
+		'Combinations    : \n  ' .. table.concat(Combos.reportLines(), '\n  '),
 		'C4 groups       : ' .. ((#C4Groups.reportLines() > 0) and ('\n  ' .. table.concat(C4Groups.reportLines(), '\n  ')) or 'none') .. ' (' .. ((C4Groups.days() < 0) and 'removed when their music ends' or (C4Groups.days() == 0 and 'kept' or ('purged after ' .. C4Groups.days() .. ' unused days'))) .. ')',
 		'Group test      : ' .. ((#Agent.groupTest.lines > 0) and ('\n  ' .. table.concat(Agent.groupTest.lines, '\n  ')) or 'not run'),
 		'Saved groups    : ' .. (function()

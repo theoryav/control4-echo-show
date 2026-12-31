@@ -14,7 +14,7 @@ Control4 drivers for Amazon Echo devices.
 |---|---|---|---|---|
 | Echo Show with FireTV | `echo_show_firetv.c4z` | TV proxy, plus a UI Button tile | 2026.12.30.24 | One per Echo Show with Fire TV. Power, Fire TV remote keys, app inputs for minidrivers, an on-screen remote with search, and optional cloud volume and Do Not Disturb through the agent |
 | Echo Device | `echo_device.c4z` | Media service (source) and amplifier (speaker) proxies | 2026.12.31.28 | One per Echo without Fire TV. Volume, mute and Do Not Disturb, with keypad buttons and LEDs; optional For You browsing, transport, now playing with cover art, and room behaviour (follow the Echo, stop on room off, resume and set volume on room on, Night Mode) |
-| Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2026.12.31.34 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
+| Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2026.12.31.35 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
 
 Each driver updates itself from this repo on its own. A release can change one driver without offering an update to the others.
 
@@ -79,6 +79,17 @@ What we saw, with a three-Echo room group ("Upstairs") and a two-Echo multi-room
 - Whenever a group plays, Amazon lists with its session every other group whose Echos are all playing, of either kind.
 
 After a refused move the agent sends no further move for that music until a new session starts. Moving through one Echo first (to the single Echo, then on to the group) was tried and dropped: the second step was refused, leaving only one Echo playing. The agent's "Amazon Traffic" setting (On / Paused) stops every request to Amazon, for testing the Alexa app with the agent silent.
+
+### Speaker group table
+
+The agent keeps a table of every combination of two or more Echos that have an Echo Device (every combination up to eight Echo Devices; above that, rows are made only when needed). Each row lists the Alexa speaker groups that hold exactly those Echos. When rooms are added or turned off, the agent looks up the row for the Echos whose rooms are on and moves the music to that row's group, or makes a group for the row when it has none (Make C4 Groups On) and records it.
+
+- **The user's groups always come first.** A group made in the Alexa app is used over one of the agent's groups with the same Echos. When two of the user's groups hold the same Echos, the one first by name (then by id) is used, so the choice never changes between reads.
+- **A user group made later replaces ours.** If the user makes a group (or edits one) so that it holds the same Echos as one of the agent's groups, the agent uses the user's group from then on and deletes its own once nothing is playing on it.
+- **Groups changed in the app become the user's.** One of the agent's groups that is renamed or given other Echos in the Alexa app leaves the agent's record for good: it is treated as the user's and never deleted or purged by the agent, even if its name still starts with "C4 - ".
+- **Groups deleted in the app leave the table** at the next read of the account's groups (a group the agent has just made is kept for two minutes while Amazon starts listing it).
+- **What purging may remove:** only groups in the agent's own record (made by the agent, named "C4 - ..."), never a group the user made or changed, and never a group that is playing. "Purge C4 Groups After (days)": -1 removes a group a minute after its music ends, 0 never purges (except the least recently used idle group when Amazon refuses a new group, as a possible limit), 1 or more removes groups unused for that many days. The Purge C4 Groups action removes every idle group in the record at once.
+- The record is kept in the driver's own store, so a driver update cannot bring back groups that were already deleted. The agent report lists the table under "Combinations".
 
 ### Measured timings
 

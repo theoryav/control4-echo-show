@@ -524,7 +524,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.34' and dot.DRIVER_VERSION == '2026.12.31.28' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.34, Show .24, Echo Device 2026.12.31.28)')
+check(agent.DRIVER_VERSION == '2026.12.31.35' and dot.DRIVER_VERSION == '2026.12.31.28' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.35, Show .24, Echo Device 2026.12.31.28)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1464,6 +1464,9 @@ do
 	advance(2100)
 	check(#casts == 1 and casts[1][2].serial == 'G2' and #casts[1][2].members == 2, 'room off: the rooms left match a saved group -> the music moves to that group')
 	A.Agent.devs['Duo (group)'] = nil
+	-- the playing group itself isn't a match for the rooms left (in this test it has other Echos)
+	local pairMembers = A.Agent.devs['Pair (group)'].members
+	A.Agent.devs['Pair (group)'].members = { { serial = 'E1', deviceType = 'T1' }, { serial = 'E2', deviceType = 'T2' }, { serial = 'E3', deviceType = 'T3' } }
 	casts = {}
 	A.Properties['Make C4 Groups'] = 'Off'
 	A.Agent.roomOff(503)
@@ -1487,6 +1490,7 @@ do
 	advance(8100)
 	check(#casts == 1 and casts[1][2].serial == 'C9' and string.find(A.Agent.lastLinkNote or '', 'could not move music to', 1, true), 'room off: the move goes straight to the group once; a refusal is reported, no detour')
 	check(casts[1][3] and casts[1][3].controllerId and casts[1][3].controllerId.serial == 'APP0' and casts[1][3].asId.serial == 'APP0', 'room off: the controller is this agent\'s own sign-in, and targets are read as it, as the Alexa app does')
+	A.Agent.devs['Pair (group)'].members = pairMembers
 	local savedIds = A.AlexaApi.appIdentities
 	A.AlexaApi.appIdentities = {}
 	casts = {}
@@ -1641,6 +1645,63 @@ do
 	check(A.AgentKept('AgentSignedOut') == 'Yes' and A.Agent.shareUntil == nil, 'sign-out: Echo Show sign-in not taken back automatically')
 	A.AgentRequestShare(false)
 	check(A.Agent.shareUntil == nil, 'sign-out: automatic share request skipped')
+
+	-- the combination table
+	local realDelete, realClusters, realDevs, realLoaded = A.C4Groups.delete, A.Agent.clusters, A.Agent.devs, A.Agent.devsLoaded
+	local deleted = {}
+	A.C4Groups.delete = function(serial, done) deleted[#deleted + 1] = serial A.C4Groups.all()[serial] = nil if (done) then done(true) end end
+	A.Agent.clusters = {}
+	A.Agent.devsLoaded = true
+	local function M(...) local t = {} for _, x in ipairs({ ... }) do t[#t + 1] = { serial = x, deviceType = 'T' .. x } end return t end
+	A.PersistData.C4Groups = { OURS = { name = 'C4 - A + B', members = M('E1', 'E2'), last = 1000, made = 1000 } }
+	A.Agent.devs = {
+		['C4 - A + B'] = { label = 'C4 - A + B', name = 'C4 - A + B', serial = 'OURS', group = true, members = M('E2', 'E1') },
+		['Zeta'] = { label = 'Zeta', name = 'Zeta', serial = 'UZ', group = true, members = M('E1', 'E2') },
+		['Alpha'] = { label = 'Alpha', name = 'Alpha', serial = 'UA', group = true, members = M('E2', 'E1') },
+	}
+	local g = A.Combos.groupFor({ E1 = true, E2 = true })
+	check(g and g.serial == 'UA' and g.kind == 'user', 'table: a user group wins over ours; of two user groups the first by name, every time')
+	A.Agent.clusters = { OURS = { state = 'PLAYING', members = M('E1', 'E2') } }
+	A.Combos.sync(5000)
+	check(#deleted == 0 and A.C4Groups.all().OURS, 'table: ours made redundant by a user group is kept while it plays')
+	A.Agent.clusters = {}
+	A.Combos.sync(5000)
+	check(deleted[1] == 'OURS' and A.C4Groups.all().OURS == nil, 'table: ours made redundant by a user group is removed once idle')
+	deleted = {}
+	-- renamed in the app: the user's from then on, never purged or taken back
+	A.PersistData.C4Groups = { R1 = { name = 'C4 - C + D', members = M('E3', 'E4'), last = 1000, made = 1000 } }
+	A.Agent.devs = { ['C4 - Kids'] = { label = 'C4 - Kids', name = 'C4 - Kids', serial = 'R1', group = true, members = M('E3', 'E4') } }
+	A.Combos.sync(5000)
+	check(A.C4Groups.all().R1 == nil and A.Combos.forgotten('R1'), 'table: one of ours renamed in the app becomes the user\'s')
+	A.Combos.sync(5100)
+	check(A.C4Groups.all().R1 == nil and #deleted == 0, 'table: a renamed group is not taken back as ours (even with the C4 prefix) and not deleted')
+	g = A.Combos.groupFor({ E3 = true, E4 = true })
+	check(g and g.kind == 'user', 'table: the renamed group is used as a user group')
+	-- members edited in the app
+	A.PersistData.C4Groups = { R2 = { name = 'C4 - E + F', members = M('E5', 'E6'), last = 1000, made = 1000 } }
+	A.Agent.devs = { ['C4 - E + F'] = { label = 'C4 - E + F', name = 'C4 - E + F', serial = 'R2', group = true, members = M('E5', 'E6', 'E7') } }
+	A.Combos.sync(5000)
+	check(A.C4Groups.all().R2 == nil and A.Combos.forgotten('R2'), 'table: one of ours given other Echos in the app becomes the user\'s')
+	-- deleted in the app; a group just made and not listed yet is kept
+	A.PersistData.C4Groups = { GONE = { name = 'C4 - X', members = M('E8', 'E9'), last = 1000, made = 1000 }, NEW = { name = 'C4 - Y', members = M('E8', 'E10'), last = 4990, made = 4990 } }
+	A.Agent.devs = {}
+	A.Combos.sync(5000)
+	check(A.C4Groups.all().GONE == nil and A.C4Groups.all().NEW ~= nil, 'table: a group deleted in the app leaves the table; one just made is kept')
+	-- the record survives a reload through the driver's own store
+	local enc = A.C4Groups.encode({ S1 = { name = 'C4 - P + Q', members = M('E1', 'E2'), last = 7, made = 6 } })
+	local dec = A.C4Groups.decode(enc)
+	check(dec.S1 and dec.S1.name == 'C4 - P + Q' and #dec.S1.members == 2 and dec.S1.members[2].deviceType == 'TE2' and dec.S1.last == 7 and dec.S1.made == 6, 'table: the record is saved and read back')
+	-- report: every combination of three Echo Devices
+	A.PersistData.C4Groups = {}
+	A.Agent.devs = { ['One'] = { label = 'One', serial = 'E1' }, ['Two'] = { label = 'Two', serial = 'E2' }, ['Three'] = { label = 'Three', serial = 'E3' },
+		['Trio'] = { label = 'Trio', name = 'Trio', serial = 'U3', group = true, members = M('E1', 'E2', 'E3') } }
+	local savedCons = A.Agent.consumers
+	A.Agent.consumers = { [1] = { label = 'One', room = 1 }, [2] = { label = 'Two', room = 2 }, [3] = { label = 'Three', room = 3 } }
+	local lines = A.Combos.reportLines()
+	check(string.find(lines[1], '3 Echo Devices, 4 combinations, 1 with a group', 1, true) and #lines >= 5, 'table: report lists every combination: ' .. tostring(lines[1]))
+	A.Agent.consumers = savedCons
+	A.C4Groups.delete, A.Agent.clusters, A.Agent.devs, A.Agent.devsLoaded = realDelete, realClusters, realDevs, realLoaded
+	A.PersistData.C4Groups = {}
 end
 
 -- Echo Device side: following a group, room off rules, group connections
