@@ -521,7 +521,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.22' and dot.DRIVER_VERSION == '2026.12.31.27' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.22, Show .24, Echo Device 2026.12.31.27)')
+check(agent.DRIVER_VERSION == '2026.12.31.23' and dot.DRIVER_VERSION == '2026.12.31.27' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.23, Show .24, Echo Device 2026.12.31.27)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1522,6 +1522,21 @@ do
 	local ms1 = '{"mediaSessionList":[{"endpointList":[{"__type":"NPSingletonEndpoint:x","id":{"deviceSerialNumber":"E1","deviceType":"T1"}}],"taskSessionId":"TS2"}]}'
 	check(string.find(A.AlexaApi.controllerEndpoint(ms1, 'TS2', 'E1') or '', '"E1"', 1, true), 'cast: a single Echo is the controller when no group plays')
 	check(string.find(A.AlexaApi.castRaw('TS1', '{"a":1}', '{"b":2}'), '"controllerEndpoint":{"b":2},"targetEndpointList":[{"a":1}]', 1, true), 'cast: request carries the controller and the target')
+	local grp = '{"__type":"NPClusterEndpoint:x","clusterType":"CUSTOMER_MRM","id":{"deviceSerialNumber":"G1","deviceType":"TG"},"memberList":[{"deviceSerialNumber":"E1","deviceType":"T1"},{"deviceSerialNumber":"E2","deviceType":"T2"}]}'
+	local tg, nm = A.AlexaApi.withMembers(grp)
+	check(nm == 2 and string.sub(tg, 1, #grp) == grp and select(2, string.gsub(tg, 'NPSingletonEndpoint', '')) == 2 and string.find(tg, '"deviceSerialNumber":"E2","deviceType":"T2"', 1, true), 'cast: a group target is followed by each of its Echos, as the app sends it')
+	local one = '{"__type":"NPSingletonEndpoint:x","id":{"deviceSerialNumber":"E1","deviceType":"T1"}}'
+	check(select(2, A.AlexaApi.withMembers(one)) == 0 and A.AlexaApi.withMembers(one) == one, 'cast: a single Echo target is sent alone')
+	local sent = 0
+	local realReq = A.AlexaRequest
+	A.AlexaHost.paused = true
+	local got = 'x'
+	local qn = #A.Alexa.queue
+	A.AlexaRequest('GET', 'https://example/x', '', {}, function(c) got = c end)
+	check(got == nil and #A.Alexa.queue == qn, 'pause: nothing is queued for Amazon and the caller gets no answer')
+	A.AlexaHost.paused = nil
+	local d = A.AlexaApi.deviceList({ devices = { { deviceFamily = 'ECHO', serialNumber = 'E1', deviceType = 'T1', accountName = 'Den' }, { deviceType = 'A2IVLV5VM2W81', serialNumber = 'APP1', accountName = "Sam's Control4 Alexa Agent" } } })
+	check(#d == 1 and A.AlexaApi.appIdentities and #A.AlexaApi.appIdentities == 1 and A.AlexaApi.appIdentities[1].mine, 'identity: sign-ins of the app type are noted, not listed as Echos')
 	A.AlexaApi.cast = realCast
 	A.Alexa.refreshDevices = realRefresh
 	A.Agent.consumers[503] = nil

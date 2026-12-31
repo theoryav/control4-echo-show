@@ -210,6 +210,13 @@ function AlexaNowMs()
 end
 
 function AlexaRequest(method, url, body, headers, callback, urgent)
+	-- "Amazon Traffic: Paused" (agent property): nothing at all is sent to Amazon,
+	-- reads included; callers get no answer (code nil) and carry on.
+	if (AlexaHost.paused) then
+		Alexa.pausedSkipped = (Alexa.pausedSkipped or 0) + 1
+		if (callback) then pcall(callback, nil, '') end
+		return
+	end
 	local item = { method = method, url = url, body = body or '', headers = headers or {}, callback = callback, queuedAt = AlexaNowMs() }
 	if (urgent) then
 		local pos = 1
@@ -331,9 +338,16 @@ function AlexaApi.deviceList(data)
 		return e
 	end
 	local devices = (type(data) == 'table' and data.devices) or {}
+	local apps = {}
 	for _, d in ipairs(devices) do
 		if (SPEAKERS[d.deviceFamily] and d.serialNumber) then bySerial[d.serialNumber] = add(d) end
+		-- sign-ins like this one (Alexa app device type) are listed too; kept for the report
+		if (d.deviceType == 'A2IVLV5VM2W81' and d.serialNumber) then
+			apps[#apps + 1] = { serial = d.serialNumber, deviceType = d.deviceType, name = d.accountName,
+				mine = (AlexaHost.appName ~= nil and string.find(tostring(d.accountName or ''), AlexaHost.appName, 1, true) ~= nil) }
+		end
 	end
+	AlexaApi.appIdentities = apps
 	for _, d in ipairs(devices) do
 		if (d.deviceFamily == 'WHA' and d.serialNumber and type(d.clusterMembers) == 'table') then
 			local members = {}
@@ -829,6 +843,23 @@ function AlexaApi.targetEndpoint(body, serial)
 	end
 end
 
+-- The Alexa app's move screen sends the picked group AND each of its Echos as
+-- single-Echo targets: [group, {Echo 1}, {Echo 2}, ...]. A group sent alone
+-- moved Amazon's record of the session but not the Echos (HTTP 500).
+function AlexaApi.withMembers(endpointJson)
+	local data = AlexaJsonDecode(endpointJson or '')
+	if (type(data) ~= 'table' or type(data.memberList) ~= 'table') then return endpointJson, 0 end
+	local parts, n = { endpointJson }, 0
+	for _, m in ipairs(data.memberList) do
+		if (type(m) == 'table' and m.deviceSerialNumber and m.deviceType) then
+			parts[#parts + 1] = string.format('{"__type":"NPSingletonEndpoint:http://internal.amazon.com/coral/com.amazon.dee.web.coral.model/","id":{"deviceSerialNumber":"%s","deviceType":"%s","softwareVersion":null}}',
+				jsonEscape(tostring(m.deviceSerialNumber)), jsonEscape(tostring(m.deviceType)))
+			n = n + 1
+		end
+	end
+	return table.concat(parts, ','), n
+end
+
 function AlexaApi.castRaw(task, endpointJson, controllerJson)
 	if (controllerJson) then
 		return string.format('{"taskSessionId":"%s","controllerEndpoint":%s,"targetEndpointList":[%s]}', jsonEscape(tostring(task)), controllerJson, endpointJson)
@@ -897,14 +928,16 @@ function AlexaApi.cast(task, target, done, dev, opts)
 		-- full single-Echo endpoint from the session is sent instead (worked 11:48).
 		if (opts and opts.controllerId) then
 			local ctlId = string.format('{"id":{"deviceSerialNumber":"%s","deviceType":"%s"}}', jsonEscape(tostring(opts.controllerId.serial)), jsonEscape(tostring(opts.controllerId.deviceType)))
-			local body1 = AlexaApi.castRaw(task, ep, ctlId)
+			local targets, nMembers = AlexaApi.withMembers(ep)
+			local body1 = AlexaApi.castRaw(task, targets, ctlId)
 			AlexaApi.lastCast = { body = body1, class = class }
 			withSession(function(ok)
 				if (not ok) then done(nil, 'not signed in') return end
 				alexaRequest('POST', alexaBase() .. '/api/np/cast-media-session', body1, webHeaders(true), function(code, rbody)
 					AlexaApi.lastCast.code, AlexaApi.lastCast.answer = code, rbody
-					if (code and code >= 200 and code < 300) then done(code, 'listed' .. (class and (' ' .. class) or '') .. ', controller ' .. tostring(opts.controllerId.kind or 'id'), rbody) return end
-					if (code ~= 400) then done(code, 'listed' .. (class and (' ' .. class) or '') .. ', controller ' .. tostring(opts.controllerId.kind or 'id'), rbody) return end
+					local how1 = 'listed' .. (class and (' ' .. class) or '') .. ', controller ' .. tostring(opts.controllerId.kind or 'id') .. (nMembers > 0 and (', group + ' .. nMembers .. ' Echos') or '')
+					if (code and code >= 200 and code < 300) then done(code, how1, rbody) return end
+					if (code ~= 400) then done(code, how1, rbody) return end
 					AlexaApi.get('/api/np/list-media-sessions?deviceSerialNumber=' .. dev.serial .. '&deviceType=' .. dev.deviceType, function(c2, b2)
 						local ctl = (c2 == 200) and AlexaApi.controllerEndpoint(b2, task, dev.serial) or nil
 						local body2 = AlexaApi.castRaw(task, ep, ctl)
@@ -1267,11 +1300,12 @@ function AlexaCompleteSignIn(address, fromPage)
 
 	local appName = AlexaHost.appName or 'Control4 Echo'
 	local frc = C4:Base64Encode(randomBytes(313))
+	local appSerial = toHex(randomBytes(16))
 	local body = '{"requested_extensions":["device_info","customer_info"],' ..
 		'"cookies":{"website_cookies":[],"domain":".' .. SIGNIN_BASE .. '"},' ..
 		'"registration_data":{"domain":"Device","app_version":' .. jsonStr(SIGNIN_APP_VERSION) .. ',' ..
 			'"device_type":"A2IVLV5VM2W81","device_name":' .. jsonStr('%FIRST_NAME%\'s%DUPE_STRATEGY_1ST%' .. appName) .. ',' ..
-			'"os_version":"18.3.1","device_serial":' .. jsonStr(toHex(randomBytes(16))) .. ',' ..
+			'"os_version":"18.3.1","device_serial":' .. jsonStr(appSerial) .. ',' ..
 			'"device_model":"iPhone","app_name":' .. jsonStr(appName) .. ',"software_version":"1"},' ..
 		'"auth_data":{"client_id":' .. jsonStr(pending.deviceId) .. ',"authorization_code":' .. jsonStr(code) .. ',' ..
 			'"code_verifier":' .. jsonStr(pending.verifier) .. ',"code_algorithm":"SHA-256","client_domain":"DeviceLegacy"},' ..
@@ -1298,6 +1332,9 @@ function AlexaCompleteSignIn(address, fromPage)
 			return
 		end
 		PersistData.alexaSignIn = nil
+		-- the identity this sign-in registered as (the Alexa app names itself as a move's controller)
+		local info = data.response.success.extensions and data.response.success.extensions.device_info
+		PersistData.alexaAppSerial = (info and info.device_serial_number) or appSerial
 		C4:UpdateProperty('Alexa Refresh Token', token)
 		C4:UpdateProperty('Alexa Sign-in Link', '')
 		alexaStatus('Signed in - connecting')

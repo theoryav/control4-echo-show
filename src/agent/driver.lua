@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.22'
+DRIVER_VERSION = '2026.12.31.23'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -764,6 +764,11 @@ function Agent.moveToRoomsOn(leaderId, on)
 		dbg('%s', Agent.lastLinkNote)
 		return
 	end
+	if (task and Agent.refusedTask == task) then
+		Agent.lastLinkNote = os.date('%H:%M:%S') .. ' one room off: Amazon refused a move of this music before, so no new move is sent until it starts again: every Echo keeps playing'
+		dbg('%s', Agent.lastLinkNote)
+		return
+	end
 	local leader = Agent.consumers[leaderId]
 	local dev = leader and leader.label and Agent.devs[leader.label]
 	if (target.create) then
@@ -836,6 +841,19 @@ function Agent.sessionController(task, dev)
 	return nil
 end
 
+-- Report only: the sign-ins of this kind Amazon lists (Alexa app device type),
+-- and the one this agent saved at sign-in, masked. Not used for moves yet.
+function Agent.appIdentityLine()
+	local list = AlexaApi.appIdentities
+	local saved = PersistData and PersistData.alexaAppSerial
+	local parts = {}
+	for _, a in ipairs(list or {}) do
+		local tag = (saved and a.serial == saved) and 'saved at sign-in' or (a.mine and 'named like this agent' or 'other')
+		parts[#parts + 1] = string.format('...%s (%s)', string.sub(tostring(a.serial), -2), tag)
+	end
+	return string.format('%d listed%s; saved at sign-in: %s', #parts, #parts > 0 and (': ' .. table.concat(parts, ', ')) or '', saved and ('...' .. string.sub(saved, -2)) or 'none (signed in before this build)')
+end
+
 function Agent.moveCast(task, target, dev, extra, second)
 	AlexaApi.cast(task, target, function(code, how, body)
 		local okMove = code and code >= 200 and code < 300
@@ -844,7 +862,7 @@ function Agent.moveCast(task, target, dev, extra, second)
 		Agent.lastLinkNote = string.format('%s one room off: %s %s (HTTP %s, target %s%s%s)', os.date('%H:%M:%S'),
 			okMove and 'music moved to' or 'could not move music to', tostring(target.label), tostring(code), tostring(how), extra and (', ' .. extra) or '', why)
 		dbg('%s', Agent.lastLinkNote)
-		if (okMove) then C4Groups.used(target.serial) end
+		if (okMove) then C4Groups.used(target.serial) elseif (task) then Agent.refusedTask = task end
 		C4:SetTimer(3000, function()
 			if (Agent.npCheck) then pcall(Agent.npCheck) end
 			Agent.moveReadBack(task, target, dev, extra, second)
@@ -1528,8 +1546,11 @@ function AgentReport()
 		'Last room off   : ' .. tostring(Agent.lastLinkNote or 'none'),
 		'Groups read     : ' .. (Alexa.devicesRead and os.date('%H:%M:%S', Alexa.devicesRead) or 'at sign-in') .. ' (when a group session starts, then every 10 min while one plays)',
 		'Move check      : ' .. tostring(Agent.lastMoveCheck or 'none'),
-		'Move request    : ' .. (AlexaApi.lastCast and string.sub(maskIds(tostring(AlexaApi.lastCast.body2 or AlexaApi.lastCast.body)), 1, 600) or 'none'),
+		'Move request    : ' .. (AlexaApi.lastCast and string.sub(maskIds(tostring(AlexaApi.lastCast.body2 or AlexaApi.lastCast.body)), 1, 1400) or 'none'),
 		'Move answer     : ' .. (AlexaApi.lastCast and (tostring(AlexaApi.lastCast.code) .. ' ' .. string.sub(maskIds(tostring(AlexaApi.lastCast.answer or '')), 1, 300)) or 'none'),
+		'Amazon traffic  : ' .. (AlexaHost.paused and ('PAUSED since ' .. tostring(Alexa.pausedSince) .. ', ' .. tostring(Alexa.pausedSkipped or 0) .. ' request(s) not sent') or 'on'),
+		'Move refused    : ' .. (Agent.refusedTask and 'yes: no more moves on this music until a new session starts' or 'no'),
+		'App identity    : ' .. Agent.appIdentityLine(),
 		'Last room added : ' .. tostring(Agent.lastJoinNote or 'none'),
 		'C4 groups       : ' .. ((#C4Groups.reportLines() > 0) and ('\n  ' .. table.concat(C4Groups.reportLines(), '\n  ')) or 'none') .. ' (' .. ((C4Groups.days() < 0) and 'removed when their music ends' or (C4Groups.days() == 0 and 'kept' or ('purged after ' .. C4Groups.days() .. ' unused days'))) .. ')',
 		'Group test      : ' .. ((#Agent.groupTest.lines > 0) and ('\n  ' .. table.concat(Agent.groupTest.lines, '\n  ')) or 'not run'),
@@ -1632,7 +1653,26 @@ function OnPropertyChanged(strProperty)
 		AgentReset()
 	elseif (strProperty == 'Feedback Refresh') then
 		AgentStartPoll()
+	elseif (strProperty == 'Amazon Traffic') then
+		AgentSetPaused(value == 'Paused')
 	end
+end
+
+-- Amazon Traffic: Paused stops every request to Amazon (reads, polls, moves,
+-- commands from the Echo Devices), to test the Alexa app with this agent silent.
+function AgentSetPaused(on)
+	local was = AlexaHost.paused
+	AlexaHost.paused = on and true or nil
+	if (on and not was) then
+		Alexa.pausedSince, Alexa.pausedSkipped = os.date('%H:%M:%S'), 0
+		Alexa.queue = {}
+	elseif (was and not on) then
+		Alexa.pausedSince = nil
+		AgentStartPoll()
+		if (Agent.npCheck) then pcall(Agent.npCheck) end
+	end
+	if (Properties['Amazon Traffic'] ~= (on and 'Paused' or 'On')) then C4:UpdateProperty('Amazon Traffic', on and 'Paused' or 'On') end
+	return on and 'Amazon traffic paused: nothing is sent to Amazon' or 'Amazon traffic on'
 end
 
 function OnDriverInit()
@@ -1649,6 +1689,9 @@ local function addonsSetup()
 				{ id = 'np_probe', label = 'Now Playing Probe', readonly = true,
 					description = 'Reads what Amazon reports as playing on one Echo or what it offers to play (args {"label": "...", "endpoint": "player|sessions|sessions_dev|state|queue|history|recent|screen|collections|providers|section|targets", "section": "id or title words", "max": n, "offset": n}); read only, identifiers masked',
 					run = function(args, ctx) return AgentNowPlayingProbe(args, ctx) end },
+				{ id = 'amazon_traffic', label = 'Pause or Resume Amazon Traffic', readonly = false,
+					description = 'args {"state": "Paused"|"On"}: Paused sends nothing at all to Amazon (reads, polls, moves, commands) until set On again',
+					run = function(args) return AgentSetPaused(type(args) == 'table' and tostring(args.state or ''):lower() == 'paused') end },
 				{ id = 'move_music', label = 'Move Music to the Rooms Still On', readonly = false,
 					description = 'Moves the playing music of linked rooms to the Echo or saved group of the rooms still on (changes playback); the answer shows in agent_report',
 					run = function() return AgentMoveMusic() end },
@@ -1676,6 +1719,7 @@ end
 
 function OnDriverLateInit()
 	addonsSetup()
+	if (Properties['Amazon Traffic'] == 'Paused') then AgentSetPaused(true) end
 	if (Agent.purgeTimer) then Agent.purgeTimer:Cancel() end
 	Agent.purgeTimer = C4:SetTimer(6 * 3600 * 1000, function() pcall(C4Groups.purge, false) end, true)
 	-- saved Alexa groups change in the app: read them again every 10 minutes

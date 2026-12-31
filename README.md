@@ -14,7 +14,7 @@ Control4 drivers for Amazon Echo devices.
 |---|---|---|---|---|
 | Echo Show with FireTV | `echo_show_firetv.c4z` | TV proxy, plus a UI Button tile | 2026.12.30.24 | One per Echo Show with Fire TV. Power, Fire TV remote keys, app inputs for minidrivers, an on-screen remote with search, and optional cloud volume and Do Not Disturb through the agent |
 | Echo Device | `echo_device.c4z` | Media service (source) and amplifier (speaker) proxies | 2026.12.31.26 | One per Echo without Fire TV. Volume, mute and Do Not Disturb, with keypad buttons and LEDs; optional For You browsing, transport, now playing with cover art, and room behaviour (follow the Echo, stop on room off, resume and set volume on room on, Night Mode) |
-| Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2026.12.31.22 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
+| Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2026.12.31.23 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
 
 Each driver updates itself from this repo on its own. A release can change one driver without offering an update to the others.
 
@@ -58,26 +58,25 @@ Amazon moves playing music to one Echo or to one speaker group, never to a free 
   - **1 or more:** groups unused for that many days are removed (checked every 6 hours). Default 30.
 - **Purge C4 Groups** (Composer action, also from Driver Hub): removes every C4 group that isn't playing, now.
 
-### Why multi-room music groups (findings, 2026-12-31)
+### Moving music between groups (findings, 2026-12-31)
 
-Alexa makes two kinds of speaker group, and they behave differently when music moves:
+Alexa makes two kinds of speaker group a user can save, plus Amazon's own automatic "Everywhere" group:
 
 | | Room speaker group | Multi-room music group |
 |---|---|---|
 | Made from | a room in the Alexa app (the room's own speakers) | the app's multi-room music option, no room |
 | Amazon's category | `USER_MODIFIED_SPACE_MRM` | `USER_CREATED_MRM` |
-| Moving playing music from a bigger group onto it | half happens: Amazon answers HTTP 500, the music stays on the bigger group as well, and every Echo keeps playing | clean: the music moves (same session, no restart) and the Echo left out stops |
-| Listed as a place to move the music while the bigger group plays | discouraged (`STATIC_GROUP_NETWORK_MISMATCH`) | not yet checked |
 
-What we saw, with a three-Echo room group ("Upstairs") playing and two-Echo groups made from two of its Echos:
+What we saw, with a three-Echo room group ("Upstairs") and a two-Echo multi-room music group made from two of its Echos:
 
-- A room speaker group made by the agent, and one made by hand in the Alexa app, behaved the same, so it was the kind of group and not the way it was made.
-- Moving the music in the Alexa app to a multi-room music group with the same two Echos worked: the third Echo stopped and the session listed only the new group.
-- Whenever a group plays, Amazon lists with its session every other group whose Echos are all playing, of either kind. The Alexa app can then show the music as playing on one of those smaller groups, even when the bigger group was asked for. Whether a multi-room music group alone causes this label is still being tested.
+- **The kind of group was not the fix.** An early move from the room group to the two-Echo multi-room music group worked in the Alexa app, but later the same kind of move failed in the app too, and the agent's move to the multi-room music group failed on a freshly restarted system.
+- **A refused move leaves a half-done state.** Amazon answers HTTP 500, its record of the session lists both groups, and every Echo keeps playing (no short pause in the sound, which a real move always has). The Alexa app then labels the music with the smaller group and refuses to move it back. Picking a third group in the app (such as Everywhere) moved the music cleanly and cleared it; restarting all the Echos also cleared it.
+- **Moving straight between two groups that share Echos can fail in the app as well.** From the multi-room music group to the room group failed several times, while from either one to Everywhere, and from Everywhere to the room group, worked.
+- **The Alexa app's move request differs from a plain one.** It lists the picked group and then each of its Echos as targets, and names the app's own sign-in as the controller. From 2026.12.31.23 the agent lists the group plus its Echos; the controller is still the playing group, for now.
+- Amazon flags groups whose Echos it sees on different networks (`STATIC_GROUP_NETWORK_MISMATCH`, and `IN_OTHER_NETWORK` on single Echos). The single-Echo flags went away after a restart; the group flag stayed while the group played normally, so it does not block playback.
+- Whenever a group plays, Amazon lists with its session every other group whose Echos are all playing, of either kind.
 
-To make your own group of the right kind in the Alexa app: Devices, then Combine speakers, then Multi-room music. Those groups are listed under Speaker Groups (labelled Multi-Room Music), below the room groups in All Groups. The agent also moves music to a saved group whose Echos match the rooms still on; if that saved group is a room speaker group, the half-done move above can happen, so a multi-room music group is the better choice for rooms that drop out of a bigger group.
-
-So the agent makes only multi-room music groups, and checks the session after each move. Moving through one Echo first (to the single Echo, then on to the group) was tried and dropped: the second step was refused, leaving only one Echo playing. The agent's own create and move with this kind are still being tested.
+After a refused move the agent sends no further move for that music until a new session starts. Moving through one Echo first (to the single Echo, then on to the group) was tried and dropped: the second step was refused, leaving only one Echo playing. The agent's "Amazon Traffic" setting (On / Paused) stops every request to Amazon, for testing the Alexa app with the agent silent.
 
 ### Measured timings
 

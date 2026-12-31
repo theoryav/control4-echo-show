@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.41",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.23: a move to a group lists the group and each of its Echos; no further move on a session after Amazon refuses one; Amazon Traffic On/Paused setting; App identity report line.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.23",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.41/alexa_account_agent.c4z",
+          "sha256": "3da9fbee71457ac369f2498cc3b32e3f454284ba136e71af086fb621fa4a5ee0"
+        },
+        "echo_device.c4z": {
+          "version": "2026.12.31.27",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.41/echo_device.c4z",
+          "sha256": "10f61b490a4ef6b2f4451e11fae755cae9ff668002eddc48eca22fb0c4b1d445"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.40",
       "status": "beta",
       "critical": false,
