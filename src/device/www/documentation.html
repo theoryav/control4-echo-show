@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Echo Device</h1>
-<p>Version 2026.12.30.13 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.30.14 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>An Amazon Echo without Fire TV (Echo, Echo Dot, Echo Studio, Echo Show...) as a listen source in its Control4 room, with volume, mute and Do Not Disturb. Selecting the Echo turns the room's audio on, and the room's volume slider, buttons and mute then control the Echo. Playback control is not included yet. It uses Amazon's Alexa web service through the <strong>Alexa Account Agent</strong>, which holds the Amazon sign-in.</p>
 <div class="note">This uses Amazon's Alexa web service, which Amazon does not publish. An Amazon change can stop it working.</div>
@@ -24,7 +24,7 @@ th { background: #f5f5f5; }
 <ol>
 <li>Add the <strong>Alexa Account Agent</strong> and sign it in (see its documentation). One agent serves every Echo.</li>
 <li>Add <strong>Echo Device</strong> for each Echo and choose the Echo in <em>Alexa Device</em>. <em>Status</em> shows Connected.</li>
-<li>The driver adds one device, <em>Echo Device</em>: a listen source that is also its own speaker. When the driver is first added, once its start-up has finished, it connects its <em>Room Selection - Output</em> to the room's <em>Audio End-Point</em> and <em>Audio Volume</em>, where those are still empty. It never replaces a connection that already has a device, and it only runs once, so a connection you remove stays removed. <em>Room Connections</em> shows the result. Run <em>Connect to Room</em> to make the empty ones again, or connect them in Connections.</li>
+<li>The driver adds two devices: <em>Echo Device</em> (the listen source) and <em>Echo Device Speaker</em> (the Echo's own speaker, which takes the room's volume slider, buttons and mute). When the driver is first added, once its start-up has finished, it makes these connections where they are still empty: Echo Device <em>Audio Out</em> to Echo Device Speaker <em>Audio In</em>, and the speaker's <em>Room Selection - Speaker</em> to the room's <em>Audio End-Point</em> and <em>Audio Volume</em>. It never replaces a connection that already has a device, and it only runs once, so a connection you remove stays removed. <em>Room Connections</em> shows the result. Run <em>Connect to Room</em> to make the empty ones again, or connect them in Connections.</li>
 <li>For a keypad, connect a button to <em>Do Not Disturb</em>, <em>Mute</em>, <em>Volume Up</em> or <em>Volume Down</em>, and set its LED behaviour to <em>Follow Connection</em>.</li>
 </ol>
 
@@ -60,7 +60,7 @@ th { background: #f5f5f5; }
 <table>
 <tr><th>Action</th><th>Description</th></tr>
 <tr><td>Read Volume Now</td><td>Reads the Echo's volume and Do Not Disturb now and prints the volume.</td></tr>
-<tr><td>Connect to Room</td><td>Connects to the room's Audio End-Point and Audio Volume where they are empty. Never replaces one.</td></tr>
+<tr><td>Connect to Room</td><td>Makes the connections that are still empty (source to speaker, room Audio End-Point and Audio Volume). Never replaces one.</td></tr>
 <tr><td>Reconnect to Agent</td><td>Links to the agent again.</td></tr>
 <tr><td>Print Diagnostics</td><td>Prints the link, volume, mute and Do Not Disturb state. No account details.</td></tr>
 <tr><td>Check for Updates / Install Selected Version / Update to Latest Stable</td><td>Updates from GitHub.</td></tr>
@@ -79,10 +79,13 @@ th { background: #f5f5f5; }
 <h2>Connections</h2>
 <table>
 <tr><th>Id</th><th>Name</th><th>Class</th></tr>
-<tr><td>5001</td><td>Echo Device</td><td>Media player proxy (listen source, volume and mute)</td></tr>
-<tr><td>4000</td><td>Audio Out</td><td>STEREO. Marks the Echo as an audio source; nothing needs to be connected to it.</td></tr>
-<tr><td>4001</td><td>Speaker Out</td><td>SPEAKER, not line level: the Echo has its own speaker. Nothing needs to be connected to it.</td></tr>
-<tr><td>7000</td><td>Room Selection - Output</td><td>AUDIO_SELECTION, AUDIO_VOLUME</td></tr>
+<tr><td>5001</td><td>Echo Device</td><td>Media player proxy (listen source)</td></tr>
+<tr><td>5002</td><td>Echo Device Speaker</td><td>Amplifier proxy (volume slider, buttons and mute)</td></tr>
+<tr><td>4000</td><td>Audio Out (Echo Device)</td><td>STEREO, to the speaker's Audio In</td></tr>
+<tr><td>3000</td><td>Audio In (Echo Device Speaker)</td><td>STEREO</td></tr>
+<tr><td>4001</td><td>Stereo Out (Echo Device Speaker)</td><td>STEREO, line level (RCA). Nothing needs to be connected to it.</td></tr>
+<tr><td>4002</td><td>Speaker Out (Echo Device Speaker)</td><td>SPEAKER, not line level: the Echo's own speaker. Nothing needs to be connected to it.</td></tr>
+<tr><td>7000</td><td>Room Selection - Speaker</td><td>AUDIO_SELECTION, AUDIO_VOLUME</td></tr>
 <tr><td>300 / 301 / 302 / 303</td><td>Do Not Disturb / Mute / Volume Up / Volume Down</td><td>BUTTON_LINK for keypad buttons.</td></tr>
 </table>
 
@@ -96,7 +99,8 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
-<li>2026.12.30.13 - Single device again (2026.12.30.12 withdrawn). Adds a speaker-level output (4001 Speaker Out, class SPEAKER, not line level) beside the line-level Audio Out, and marks the room output as not line level, as a test of whether the room then sends exact volume levels. Updater 1.2.0: Current Version shows the release status. Installs over 2026.12.30.11; if the room still sends no levels, delete and re-add.</li>
+<li>2026.12.30.14 - Echo Device Speaker gets a stereo (line level) output and a speaker-level output; capability counts match (3 audio outputs, 1 audio input, no video). Delete and re-add the driver to move to this version from 2026.12.30.11 or earlier.</li>
+<li>2026.12.30.12 - Aimed at the room's volume slider: the room does not pass slider levels to a media player, so the Echo's speaker is a separate amplifier device behind the source (with its own output and matching counts). Current Version shows the release status. Delete and re-add the driver to move to this version.</li>
 <li>2026.12.30.11 - Two Driver Hub test actions (not read-only): set the Echo to a level from the driver, and send a level to the room as the volume slider would. Both are capped at 50 and put the old level back. Installs over 2026.12.30.10.</li>
 <li>2026.12.30.10 - Declares the same volume and mute capabilities as the Echo Show with FireTV (up/down volume and toggle mute as well as discrete), to try to get the room's volume slider passed on.</li>
 <li>2026.12.30.9 - Renamed from Echo Device - Volume Only to Echo Device, file echo_device.c4z (was echo_device_volume.c4z). Add it as a new driver.</li>

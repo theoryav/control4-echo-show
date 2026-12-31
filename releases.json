@@ -2,8 +2,23 @@
   "family": "echo-show",
   "releases": [
     {
-      "version": "2026.12.30.13",
+      "version": "2026.12.30.14",
       "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device: media player source (Echo Device) plus amplifier speaker (Echo Device Speaker). The speaker has a stereo line-level output and a speaker-level output, and takes the room's Audio End-Point and Audio Volume, so the room's volume slider has a device that accepts levels. Capability counts match the connections (3 audio outputs, 1 audio input, no video). Auto-connect once after first start-up, hub volume tests, Do Not Disturb and keypad links kept. Current Version shows the release status. 2026.12.30.13 withdrawn. Delete and re-add the driver.",
+      "files": {
+        "echo_device.c4z": {
+          "version": "2026.12.30.14",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.14/echo_device.c4z",
+          "sha256": "87e59851b7b0ddf74d5d4def92804d74e5bac9ae255eae9a9e2f7238a862f72f"
+        }
+      }
+    },
+    {
+      "version": "2026.12.30.13",
+      "status": "withdrawn",
       "critical": false,
       "published": "2026-12-31",
       "stable_since": null,

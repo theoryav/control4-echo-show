@@ -13,7 +13,7 @@ Control4 drivers for Amazon Echo devices.
 | Driver | File | Type | Version | What it does |
 |---|---|---|---|---|
 | Echo Show with FireTV | `echo_show_firetv.c4z` | TV proxy, plus a UI Button tile | 2026.12.30.4 | One per Echo Show with Fire TV. Power, Fire TV remote keys, app inputs for minidrivers, an on-screen remote with search, and optional cloud volume and Do Not Disturb through the agent |
-| Echo Device | `echo_device.c4z` | Media player proxy | 2026.12.30.13 | One per Echo without Fire TV. Volume, mute and Do Not Disturb, with keypad buttons and LEDs |
+| Echo Device | `echo_device.c4z` | Media player (source) and amplifier (speaker) proxies | 2026.12.30.14 | One per Echo without Fire TV. Volume, mute and Do Not Disturb, with keypad buttons and LEDs |
 | Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2026.12.30.9 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
 
 Each driver updates itself from this repo on its own. A release can change one driver without offering an update to the others.
@@ -96,7 +96,7 @@ These have not been confirmed on an Echo yet. Reports are welcome.
 
 1. Download `alexa_account_agent.c4z` and `echo_device.c4z` from the newest folder in [`c4z/`](c4z/), then add **Alexa Account Agent** to the project (Agents) and sign in from its **Alexa Sign-in** tab. An Echo Show with FireTV that signed in by itself in an earlier version hands its sign-in over instead.
 2. Add **Echo Device** for each Echo and choose it in **Alexa Device**.
-3. When first added, the driver connects itself to the room's **Audio End-Point** and **Audio Volume**, where those are empty (see **Room Connections**; **Connect to Room** makes the empty ones again). For keypads, connect a button to **Do Not Disturb**, **Mute**, **Volume Up** or **Volume Down** and set the LED behaviour to Follow Connection.
+3. When first added, the driver connects its source to its speaker, and its speaker to the room's **Audio End-Point** and **Audio Volume**, where those are empty (see **Room Connections**; **Connect to Room** makes the empty ones again). For keypads, connect a button to **Do Not Disturb**, **Mute**, **Volume Up** or **Volume Down** and set the LED behaviour to Follow Connection.
 
 Each driver's Documentation tab has the full property, action and troubleshooting reference.
 
