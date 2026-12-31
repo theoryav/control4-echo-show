@@ -43,6 +43,7 @@ Only what was confirmed on real hardware is listed here.
 
 | Model | Type | Firmware | Driver version | Verified | Notes |
 |---|---|---|---|---|---|
+| Echo Show 10 (generation not recorded) | Smart display without Fire TV, used with Echo Device | Not recorded | 2026.12.30.9 | Adding the driver: it connected itself to the room's Audio End-Point and Audio Volume, linked to the Alexa Account Agent, and read the Echo's volume; Composer's device controls open without errors | Room volume, mute, holds and Do Not Disturb not confirmed yet |
 | Echo Show 15 (1st generation) | Smart display with Fire TV | Fire OS 7575.1 | 2026.12.30.3 | Updater install from 2026.12.30.1 (pairing and Alexa sign-in kept), then adding the Alexa Account Agent: the agent took over the Echo Show's sign-in by itself, connected and listed the account's Echos, and the Echo Show read its volume and Do Not Disturb through the agent | Setting Do Not Disturb and the keypad links not confirmed yet |
 | Echo Show 15 (1st generation) | Smart display with Fire TV | Fire OS 7575.1 | 2026.12.30.1 | Update Driver from the earlier build (pairing and Alexa sign-in kept), cloud volume by the direct speaker-volume call: setting levels from the Control4 volume slider, with Control4 and the Echo staying in step | Mute, volume up/down holds and feedback from voice changes not confirmed yet |
 | Echo Show 15 (1st generation) | Smart display with Fire TV | Fire OS 7575.1 | 10 (before date versions) | PIN pairing, remote keys, opening Fire TV, Sleep to the Alexa home screen, launching apps from minidrivers, Alexa sign-in from the Composer tab, Alexa device list, cloud volume by the routine method, typing into Fire TV search from the tile | Amazon limited the routine method when volume changed quickly (HTTP 429), which led to the direct method in 2026.12.30.1 |
@@ -56,8 +57,8 @@ These have not been confirmed on an Echo yet. Reports are welcome.
 | Model / feature | Status | Notes |
 |---|---|---|
 | Do Not Disturb, and the Do Not Disturb / Mute / Volume keypad links (2026.12.30.3) | Untested | Simulated tests pass |
-| Echo Device (2026.12.30.9) | Untested | Simulated tests pass. No Echo model confirmed yet. Expected to work with any Echo the Alexa app can set the volume of |
-| Room source, volume buttons and automatic room connections with Echo Device | Untested | The driver is a listen source and the room's audio end-point and volume device |
+| Echo Device volume, mute, holds and Do Not Disturb (2026.12.30.9) | Untested | Simulated tests pass. Expected to work with any Echo the Alexa app can set the volume of |
+| Selecting Echo Device as a room source and the room's volume buttons | Untested | Automatic room connections are confirmed (see above) |
 | The Echo's own mute (2026.12.30.1) | Untested | Direct volume levels are confirmed (see above) |
 | Volume up/down holds and Volume Refresh feedback from voice changes (2026.12.30.1) | Untested | Simulated tests pass |
 | Remote tile with Remote / Search / Apps tabs | Untested | The earlier single Search page was confirmed |
