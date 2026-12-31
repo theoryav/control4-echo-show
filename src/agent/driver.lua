@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.31'
+DRIVER_VERSION = '2026.12.31.1'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -181,6 +181,19 @@ local function handleSend(p)
 	end)
 end
 
+local function npMessage(m, np)
+	if (np) then
+		m.STATE = np.state or ''
+		m.TITLE, m.ARTIST, m.ALBUM = np.title or '', np.artist or '', np.album or ''
+		m.ART, m.PROVIDER = np.art or '', np.provider or ''
+		m.LENGTH, m.POSITION = np.length and tostring(np.length) or '', np.position and tostring(np.position) or ''
+		m.NEXT = np.next and 'True' or 'False'
+		m.PREVIOUS = np.previous and 'True' or 'False'
+		m.PLAYPAUSE = np.playPause and 'True' or 'False'
+	end
+	return m
+end
+
 -- Now playing for one Echo (Echo Device with Control Mode "Volume and Playback").
 local function handleNpRead(p)
 	local id = tonumber(p.DEVICE_ID)
@@ -189,20 +202,67 @@ local function handleNpRead(p)
 	withDevice(label, function(dev)
 		if (dev == nil) then tell(id, 'ALEXA_NP', { REQ = req, LABEL = label, CODE = '404' }) return end
 		AlexaApi.nowPlaying(dev, function(np, code, retryMs)
-			local m = { REQ = req, LABEL = label, CODE = code and tostring(code) or '', RETRY_MS = retryMs and tostring(retryMs) or '' }
-			if (np) then
-				m.STATE = np.state or ''
-				m.TITLE, m.ARTIST, m.ALBUM = np.title or '', np.artist or '', np.album or ''
-				m.ART, m.PROVIDER = np.art or '', np.provider or ''
-				m.LENGTH, m.POSITION = np.length and tostring(np.length) or '', np.position and tostring(np.position) or ''
-				m.NEXT = np.next and 'True' or 'False'
-				m.PREVIOUS = np.previous and 'True' or 'False'
-				m.PLAYPAUSE = np.playPause and 'True' or 'False'
-			end
-			tell(id, 'ALEXA_NP', m)
+			tell(id, 'ALEXA_NP', npMessage({ REQ = req, LABEL = label, CODE = code and tostring(code) or '',
+				RETRY_MS = retryMs and tostring(retryMs) or '' }, np))
 		end)
 	end)
 end
+
+--[[
+	Shared now-playing check: one list-media-sessions request about every 8 s
+	(it answers for every Echo in the household), pushed as ALEXA_NP PUSH=Yes to
+	each Echo Device that asked for it (ALEXA_HELLO NP=Yes). Backs off on errors
+	and when Amazon asks to wait.
+]]
+local NP_MS, NP_MAX_MS = 8000, 120000
+Agent.np = Agent.np or { fails = 0 }
+
+local function npWatchers()
+	local list = {}
+	for id, c in pairs(Agent.consumers) do
+		if (c.np and c.label) then list[#list + 1] = { id = id, label = c.label } end
+	end
+	return list
+end
+
+local npSchedule
+local function npCheck()
+	local watchers = npWatchers()
+	if (#watchers == 0 or not AlexaRefreshToken() or AlexaSigningIn()) then return npSchedule() end
+	withDevice(watchers[1].label, function(dev)
+		if (dev == nil) then Agent.np.fails = Agent.np.fails + 1 return npSchedule() end
+		AlexaApi.sessionsAll(dev, function(data, code, retryMs)
+			Agent.np.code, Agent.np.at = code, os.time()
+			if (data) then
+				Agent.np.fails, Agent.np.retryMs = 0, nil
+				for _, w in ipairs(watchers) do
+					local d = Agent.devs[w.label]
+					if (d) then
+						local np = AlexaApi.npPick(data, d)
+						if (np) then d.npTarget = np.target end -- where transport commands go
+						tell(w.id, 'ALEXA_NP', npMessage({ PUSH = 'Yes', LABEL = w.label, CODE = np and '200' or '500' }, np))
+					end
+				end
+			else
+				Agent.np.fails = Agent.np.fails + 1
+				Agent.np.retryMs = retryMs
+			end
+			npSchedule()
+		end)
+	end)
+end
+
+npSchedule = function()
+	if (Agent.np.timer) then Agent.np.timer:Cancel() Agent.np.timer = nil end
+	if (#npWatchers() == 0) then return end
+	local ms = NP_MS
+	if (Agent.np.fails > 0) then
+		ms = math.min(NP_MAX_MS, NP_MS * (2 ^ Agent.np.fails))
+		if (Agent.np.retryMs and Agent.np.retryMs > ms) then ms = math.min(NP_MAX_MS, Agent.np.retryMs) end
+	end
+	Agent.np.timer = C4:SetTimer(ms, function() Agent.np.timer = nil pcall(npCheck) end)
+end
+AgentNpSchedule = function() if (Agent.np.timer == nil) then npSchedule() end end
 
 local function handleNpCommand(p)
 	local id = tonumber(p.DEVICE_ID)
@@ -474,6 +534,9 @@ function AgentReport()
 		'Requests queued : ' .. tostring(#(Alexa.queue or {})) .. (Alexa.busy and ' (one with Amazon)' or ''),
 		'Routine method  : ' .. ((#methods > 0) and table.concat(methods, ', ') or 'none'),
 		'Feedback        : ' .. tostring(Properties['Feedback Refresh']),
+		'Now playing     : ' .. tostring(#npWatchers()) .. ' Echo Device(s) get the shared check every ' .. (NP_MS / 1000) .. ' s' ..
+			(Agent.np.at and (', last ' .. os.date('%H:%M:%S', Agent.np.at) .. ' (HTTP ' .. tostring(Agent.np.code) .. ')') or '') ..
+			((Agent.np.fails > 0) and (', ' .. Agent.np.fails .. ' failure(s), backing off') or ''),
 	}, '\n')
 end
 
@@ -490,8 +553,9 @@ function ExecuteCommand(strCommand, tParams)
 			if (id == nil) then return end
 			local label = tParams.LABEL
 			if (label == '' or label == 'none') then label = nil end
-			Agent.consumers[id] = { label = label, seen = os.time() }
+			Agent.consumers[id] = { label = label, seen = os.time(), np = (tParams.NP == 'Yes') }
 			updateCounts()
+			AgentNpSchedule()
 			tell(id, 'ALEXA_DEVICES', devicesMessage())
 			if (AlexaRefreshToken()) then
 				if (not Alexa.devices) then AlexaWithSession(function() end) end

@@ -124,6 +124,17 @@ function P.updateDashboard(force)
 	sendEvent('DashboardChanged', tags({ { 'Items', items } }))
 end
 
+-- Now Playing shows the cover only when IMAGEURL is the Base64 of the address
+-- (plain addresses showed nothing; checked with the Album Art Test).
+function P.artUrl(u)
+	u = tostring(u or '')
+	if (u == '') then return '' end
+	local enc = P.safeUrl(u)
+	local ok, b64 = pcall(function() return C4:Base64Encode(enc) end)
+	if (ok and type(b64) == 'string' and b64 ~= '') then return b64 end
+	return enc
+end
+
 function P.updateMedia(force)
 	if (P.artTesting) then return end
 	local np = P.playbackOn() and P.np or nil
@@ -133,7 +144,7 @@ function P.updateMedia(force)
 		ARTIST = playing and (np.artist or '') or '',
 		ALBUM = playing and (np.album or '') or '',
 		GENRE = '',
-		IMAGEURL = playing and P.safeUrl(np.art) or '',
+		IMAGEURL = playing and P.artUrl(np.art) or '',
 	}
 	local key = m.TITLE .. '\1' .. m.ARTIST .. '\1' .. m.ALBUM .. '\1' .. m.IMAGEURL
 	if (not force and key == P.media) then return end
@@ -189,6 +200,24 @@ function P.refreshUi(force)
 	P.updateProgress()
 end
 
+-- A now-playing answer from the agent (read or push) with CODE 200.
+function P.apply(p)
+	P.failures = 0
+	local np = { state = p.STATE or '' }
+	if (np.state ~= '') then
+		np.title, np.artist, np.album = p.TITLE, p.ARTIST, p.ALBUM
+		np.art, np.provider = p.ART, p.PROVIDER
+		np.length, np.position, np.at = tonumber(p.LENGTH), tonumber(p.POSITION), os.time()
+		np.next, np.previous = (p.NEXT == 'True'), (p.PREVIOUS == 'True')
+		np.playPause = (p.PLAYPAUSE ~= 'False')
+	end
+	local was = P.np
+	P.np = np
+	P.readAt = os.time()
+	P.refreshUi(false)
+	if (was ~= nil and was.state ~= 'PLAYING' and np.state == 'PLAYING') then pcall(P.follow) end
+end
+
 -- One now-playing read. done() optional.
 function P.read(done)
 	if (not P.playbackOn() or not P.cfg.linked()) then if (done) then done() end return end
@@ -198,20 +227,7 @@ function P.read(done)
 		P.reading = false
 		P.lastCode = p and tonumber(p.CODE) or nil
 		if (p and P.lastCode == 200) then
-			P.failures = 0
-			local np = { state = p.STATE or '' }
-			if (np.state ~= '') then
-				np.title, np.artist, np.album = p.TITLE, p.ARTIST, p.ALBUM
-				np.art, np.provider = p.ART, p.PROVIDER
-				np.length, np.position, np.at = tonumber(p.LENGTH), tonumber(p.POSITION), os.time()
-				np.next, np.previous = (p.NEXT == 'True'), (p.PREVIOUS == 'True')
-				np.playPause = (p.PLAYPAUSE ~= 'False')
-			end
-			local was = P.np
-			P.np = np
-			P.readAt = os.time()
-			P.refreshUi(false)
-			if (was ~= nil and was.state ~= 'PLAYING' and np.state == 'PLAYING') then pcall(P.follow) end
+			P.apply(p)
 		else
 			P.failures = (P.failures or 0) + 1
 			P.retryMs = p and tonumber(p.RETRY_MS) or nil
@@ -221,7 +237,24 @@ function P.read(done)
 	end)
 end
 
+-- Now playing pushed by the agent's shared check (about every 8 s for all
+-- Echos with one request). While pushes arrive, this driver's own reads slow down.
+P.PUSH_FRESH_S = 45
+function P.pushed(p)
+	if (not P.playbackOn()) then return end
+	P.pushes = (P.pushes or 0) + 1
+	if (tonumber(p.CODE) ~= 200) then return end
+	P.pushAt = os.time()
+	P.lastCode = 200
+	P.apply(p)
+end
+
+function P.pushActive()
+	return P.pushAt ~= nil and (os.time() - P.pushAt) <= P.PUSH_FRESH_S
+end
+
 function P.nextDelay()
+	if (P.pushActive()) then return SLOW_MS end -- the agent's pushes keep it current
 	if (P.failures and P.failures > 0) then
 		local d = math.min(MAX_MS, SLOW_MS * (2 ^ (P.failures - 1)))
 		if (P.retryMs and P.retryMs > d) then d = math.min(MAX_MS, P.retryMs) end
@@ -237,6 +270,7 @@ function P.schedule(ms)
 	if (not P.playbackOn()) then return end
 	P.timer = C4:SetTimer(ms or P.nextDelay(), function()
 		P.timer = nil
+		if (P.pushActive() and ms == nil) then P.schedule() return end
 		P.read(function() P.schedule() end)
 	end)
 end
@@ -507,14 +541,13 @@ function P.artTest(done)
 	if (u == '') then u = 'https://m.media-amazon.com/images/I/81H0otOQLOL._UL256_.jpg' end
 	local enc = P.safeUrl(u)
 	local plain = string.gsub(u, '%?.*$', '')
-	local b64 = enc
-	pcall(function() b64 = C4:Base64Encode(enc) end)
+	local b64 = P.artUrl(u)
 	local variants = {
-		{ 'A', 'address as sent now', { IMAGEURL = enc } },
+		{ 'A', 'plain address', { IMAGEURL = enc } },
 		{ 'B', 'http instead of https', { IMAGEURL = (string.gsub(enc, '^https:', 'http:')) } },
 		{ 'C', 'picture stored in the driver', { IMAGEURL = 'controller://driver/echo_device/icons/device/device_300.png' } },
 		{ 'D', 'room style fields', { IMAGEURL = enc, LINE1 = 'Art test D', LINE2 = 'room style fields', LINE3 = '', LINE4 = '', MEDIATYPE = 'secondary', MERGE = 'False' } },
-		{ 'E', 'address Base64 encoded', { IMAGEURL = b64 } },
+		{ 'E', 'address Base64 encoded (used for Now Playing)', { IMAGEURL = b64 } },
 		{ 'F', 'address without settings after ?', { IMAGEURL = plain } },
 	}
 	P.artTesting = true
@@ -546,6 +579,7 @@ function P.report()
 		'Cover art       : ' .. ((np and np.art and np.art ~= '') and P.safeUrl(np.art) or 'none'),
 		'Last read       : ' .. (P.readAt and os.date('%H:%M:%S', P.readAt) or 'never') .. ' (HTTP ' .. tostring(P.lastCode) .. ')',
 		'Read failures   : ' .. tostring(P.failures or 0),
+		'Agent pushes    : ' .. tostring(P.pushes or 0) .. (P.pushAt and (' (last ' .. os.date('%H:%M:%S', P.pushAt) .. ')') or ''),
 		'Last command    : ' .. tostring(P.lastCommand or 'none'),
 		'Room watched    : ' .. tostring(P.watchedRoom ~= nil) .. ' (follows: ' .. tostring(setting('Room Follows Echo')) ..
 			', off: ' .. tostring(setting('When Room Turns Off')) .. ', on: ' .. tostring(setting('When Room Turns On')) .. ')',

@@ -22,7 +22,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.31'
+DRIVER_VERSION = '2026.12.31.1'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -178,6 +178,8 @@ AlexaLink.setup({
 		if (entry) then EV.applyReading(entry, false) end
 		if (dnd ~= nil) then EV.applyDnd(dnd, false) end
 	end,
+	helloExtra = function() return { NP = EchoPlayback.playbackOn() and 'Yes' or 'No' } end,
+	onNp = function(p) EchoPlayback.pushed(p) end,
 	log = function(m) dbg('%s', m) end,
 })
 
@@ -274,6 +276,7 @@ function OnPropertyChanged(strProperty)
 		Echo.directRefused = nil
 	elseif (strProperty == 'Control Mode') then
 		EchoPlayback.modeChanged()
+		AlexaLink.hello() -- tells the agent whether to push now playing
 	elseif (strProperty == 'Room Follows Echo') then
 		EchoPlayback.schedule(1000)
 	elseif (EchoControls.onPropertyChanged(strProperty)) then -- keypad LED colours

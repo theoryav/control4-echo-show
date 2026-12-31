@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.1",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent: one shared now-playing check about every 8 s for all Echo Devices, pushed to each one set to Volume and Playback, so music started on an Echo shows sooner; backs off when Amazon asks to wait.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.1",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.1/alexa_account_agent.c4z",
+          "sha256": "af11f7a11ff05fadebc3b06c7fba9eec99a30e5c7f4779ae873d3bb7f6ab5790"
+        }
+      }
+    },
+    {
       "version": "2026.12.30.31",
       "status": "beta",
       "critical": false,

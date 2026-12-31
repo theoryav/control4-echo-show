@@ -632,6 +632,16 @@ function AlexaApi.nowPlaying(dev, callback)
 		end)
 end
 
+-- Every media session in the household with one request (asked through any
+-- Echo). callback(data or nil, code, retryMs); pick per Echo with npPick.
+function AlexaApi.sessionsAll(dev, callback)
+	AlexaApi.get('/api/np/list-media-sessions?deviceSerialNumber=' .. tostring(dev.serial) .. '&deviceType=' .. tostring(dev.deviceType),
+		function(code, body, retryMs)
+			local data = (code == 200) and jsonDecode(body or '') or nil
+			callback(type(data) == 'table' and data or nil, code, retryMs)
+		end)
+end
+
 -- Transport on one Echo. cmd = 'Play', 'Pause', 'Next' or 'Previous'. done(code, retryMs)
 local NP_COMMANDS = { Play = 'PlayCommand', Pause = 'PauseCommand', Next = 'NextCommand', Previous = 'PreviousCommand' }
 -- Sent to the speaker group when the Echo is playing as part of one (seen in

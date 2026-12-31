@@ -18,12 +18,14 @@
 	                   ALEXA_STATE   {LABEL, VOLUME, MUTED, DND, REQ}
 	                   ALEXA_NP      {REQ, LABEL, CODE, RETRY_MS, STATE, TITLE, ARTIST, ALBUM, ART,
 	                                  PROVIDER, LENGTH, POSITION, NEXT, PREVIOUS, PLAYPAUSE}
+	                                 (PUSH = Yes and no REQ: the agent's shared check, about every 8 s)
 
 	cfg for AlexaLink.setup:
 	  label()            the Echo this driver controls (agent's label), or nil
 	  helloExtra()       optional: extra fields for ALEXA_HELLO
 	  onDevices(p)       the agent sent its device list / status
 	  onState(entry, dnd) a reading pushed by the agent for this driver's Echo
+	  onNp(p)            optional: now playing pushed by the agent (ALEXA_NP with PUSH = Yes)
 	  log(msg)
 ]]
 
@@ -240,7 +242,18 @@ function L.handle(cmd, p)
 		return true
 	end
 	if (cmd == 'ALEXA_RESULT') then finish(p.REQ, p) return true end
-	if (cmd == 'ALEXA_NP') then finish(p.REQ, p) return true end
+	if (cmd == 'ALEXA_NP') then
+		if (p.PUSH == 'Yes') then
+			local label = L.cfg and L.cfg.label and L.cfg.label()
+			if (label and p.LABEL == label and L.cfg.onNp) then
+				local ok, err = pcall(L.cfg.onNp, p)
+				if (not ok) then log('now playing push error: %s', tostring(err)) end
+			end
+			return true
+		end
+		finish(p.REQ, p)
+		return true
+	end
 	if (cmd == 'ALEXA_STATE') then
 		if (finish(p.REQ, p)) then return true end
 		local label = L.cfg and L.cfg.label and L.cfg.label()

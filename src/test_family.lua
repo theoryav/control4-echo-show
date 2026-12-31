@@ -518,7 +518,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.30.31' and dot.DRIVER_VERSION == '2026.12.30.31' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent .31, Show .24, Echo Device .31)')
+check(agent.DRIVER_VERSION == '2026.12.31.1' and dot.DRIVER_VERSION == '2026.12.31.1' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.1, Show .24, Echo Device 2026.12.31.1)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1006,6 +1006,77 @@ do
 			advance(20000)
 		end
 		check(titles[1] == 'Art test A' and titles[6] == 'Art test F' and finished and cmds0 == 0 and not w.EchoPlayback.artTesting, 'art test: A to F shown, nothing sent to the Echo: ' .. table.concat(titles, ','))
+	end
+
+	-- cover art for Now Playing goes Base64 encoded (the form the Album Art Test found)
+	do
+		local realB64 = w.C4.Base64Encode
+		function w.C4:Base64Encode(x) return 'B64(' .. x .. ')' end
+		check(w.EchoPlayback.artUrl('https://i.x.com/a b.jpg') == 'B64(https://i.x.com/a%20b.jpg)' and w.EchoPlayback.artUrl('') == '', 'art: Now Playing address Base64 encoded, empty stays empty')
+		w.EchoPlayback.np = nil
+		w.AlexaLink.npRead = function(done) done({ CODE = '200', STATE = 'PLAYING', TITLE = 'Song', ARTIST = 'A', ART = 'https://c/1.jpg' }) end
+		w.EchoPlayback.read()
+		local m = lastNote(w, 'UPDATE_MEDIA_INFO', 5001)
+		check(m and m.IMAGEURL == 'B64(https://c/1.jpg)', 'art: UPDATE_MEDIA_INFO carries the Base64 form: ' .. tostring(m and m.IMAGEURL))
+		w.C4.Base64Encode = realB64
+	end
+
+	-- now playing pushed by the agent's shared check
+	do
+		local reads = 0
+		w.AlexaLink.npRead = function(done) reads = reads + 1 done({ CODE = '200', STATE = '' }) end
+		w.EchoPlayback.pushAt = nil
+		w.EchoPlayback.np = { state = '' }
+		local realLabel = w.AlexaLink.cfg.label
+		w.AlexaLink.cfg.label = function() return 'Echo One' end
+		local label = 'Echo One'
+		w.AlexaLink.handle('ALEXA_NP', { PUSH = 'Yes', LABEL = label, CODE = '200', STATE = 'PLAYING', TITLE = 'Pushed song', ARTIST = 'B', ART = '' })
+		check(w.EchoPlayback.np.title == 'Pushed song' and w.EchoPlayback.pushActive(), 'push: agent\'s now playing applied')
+		check(w.EchoPlayback.nextDelay() == 60000, 'push: own reads slow to once a minute while pushes arrive')
+		w.AlexaLink.handle('ALEXA_NP', { PUSH = 'Yes', LABEL = 'some other Echo', CODE = '200', STATE = 'PLAYING', TITLE = 'Not mine' })
+		check(w.EchoPlayback.np.title == 'Pushed song', 'push: another Echo\'s push ignored')
+		w.EchoPlayback.pushAt = os.time() - 100
+		check(not w.EchoPlayback.pushActive(), 'push: old pushes stop counting, own reads resume')
+		w.EchoPlayback.pushAt = nil
+		w.AlexaLink.cfg.label = realLabel
+	end
+
+	-- agent: one shared request, pushed to every Echo Device that asked
+	do
+		local A = agent
+		local label
+		for l in pairs(A.Agent.devs) do label = l break end
+		local dev = A.Agent.devs[label]
+		local realSess, realWith, realSend = A.AlexaApi.sessionsAll, A.AlexaWithSession, A.C4.SendToDevice
+		local asked, sent = 0, {}
+		A.AlexaWithSession = function(cb) cb(true) end
+		A.AlexaApi.sessionsAll = function(d, cb)
+			asked = asked + 1
+			cb(A.AlexaJsonDecode('{"mediaSessionList":[{"endpointList":[{"id":{"deviceSerialNumber":"' .. dev.serial .. '","deviceType":"' .. dev.deviceType .. '"}}],"nowPlayingData":{"playerState":"PLAYING","infoText":{"title":"T1","subText1":"Art1"},"mainArt":{"largeUrl":"https://l"}}}]}'), 200)
+		end
+		function A.C4:SendToDevice(target, cmd, params) if (cmd == 'ALEXA_NP') then sent[#sent + 1] = { target = target, p = params } end end
+		local saved = A.Agent.consumers
+		A.Agent.consumers = { [901] = { label = label, np = true }, [902] = { label = label, np = true }, [903] = { label = label, np = false } }
+		local realTok, realSigning = A.AlexaRefreshToken, A.AlexaSigningIn
+		A.AlexaRefreshToken = function() return 'tok' end
+		A.AlexaSigningIn = function() return false end
+		if (A.Agent.np.timer) then A.Agent.np.timer:Cancel() A.Agent.np.timer = nil end
+		A.Agent.np.fails = 0
+		A.AgentNpSchedule()
+		advance(8000)
+		check(asked == 1 and #sent == 2 and sent[1].p.PUSH == 'Yes' and sent[1].p.TITLE == 'T1' and sent[1].p.CODE == '200', 'agent: one request every 8 s, pushed to the 2 Echo Devices that asked: ' .. asked .. '/' .. #sent)
+		A.AlexaApi.sessionsAll = function(d, cb) asked = asked + 1 cb(nil, 429, 30000) end
+		advance(8000)
+		local n = asked
+		advance(29000)
+		check(asked == n, 'agent: waits when Amazon asks it to')
+		A.Agent.consumers = {}
+		advance(130000)
+		A.Agent.consumers = saved
+		A.Agent.np.fails = 0
+		if (A.Agent.np.timer) then A.Agent.np.timer:Cancel() A.Agent.np.timer = nil end
+		A.AlexaApi.sessionsAll, A.AlexaWithSession, A.C4.SendToDevice = realSess, realWith, realSend
+		A.AlexaRefreshToken, A.AlexaSigningIn = realTok, realSigning
 	end
 
 	-- room behaviour
