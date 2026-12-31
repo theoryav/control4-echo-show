@@ -388,8 +388,9 @@ function P.modeCommand(which)
 	local cmd
 	if (which == 'shuffle') then cmd = np.shuffleOn and 'ShuffleOff' or 'ShuffleOn'
 	elseif (which == 'repeat') then cmd = np.repeatOn and 'RepeatOff' or 'RepeatOn'
-	elseif (which == 'up') then cmd = 'ThumbsUp'
-	elseif (which == 'down') then cmd = 'ThumbsDown' end
+	-- a second press on a blue thumb asks Amazon to take the like (dislike) back
+	elseif (which == 'up') then cmd = np.thumbUp and 'ClearThumbsUp' or 'ThumbsUp'
+	elseif (which == 'down') then cmd = np.thumbDown and 'ClearThumbsDown' or 'ThumbsDown' end
 	if (cmd == nil) then return end
 	-- show the new state right away (Amazon reports it late); put it back
 	-- only when Amazon refuses (an HTTP error, not a missing answer)
@@ -410,6 +411,7 @@ function P.modeCommand(which)
 	local after = { shuffle = before.shuffle, ['repeat'] = before['repeat'], thumb = before.thumb }
 	if (which == 'shuffle') then after.shuffle = (cmd == 'ShuffleOn')
 	elseif (which == 'repeat') then after['repeat'] = (cmd == 'RepeatOn')
+	elseif (string.find(cmd, '^Clear')) then after.thumb = 'none'
 	else after.thumb = which end
 	-- until Amazon shows SELECTED again, trust what was pressed
 	after.shuffleSeen = (which ~= 'shuffle') and before.shuffleSeen or nil

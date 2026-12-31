@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.21",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "TEST. Alexa Account Agent 2026.12.31.5 (update it first) + Echo Device 2026.12.31.21 (same layout as 2026.12.31.11, no re-add): a second press on a blue thumb asks Amazon to take the like or dislike back.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.5",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.21/alexa_account_agent.c4z",
+          "sha256": "46e24b33465b2ca5b816464b197ebc45ed6e1cf0fca3e627a3b1237a5d45f6c0"
+        },
+        "echo_device.c4z": {
+          "version": "2026.12.31.21",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.21/echo_device.c4z",
+          "sha256": "05c79e926af5bff9f8270f63f7cecd394d38439e1eb76da005eff5b5fd66bb13"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.20",
       "status": "beta",
       "critical": false,

@@ -518,7 +518,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.4' and dot.DRIVER_VERSION == '2026.12.31.20' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.4, Show .24, Echo Device 2026.12.31.20)')
+check(agent.DRIVER_VERSION == '2026.12.31.5' and dot.DRIVER_VERSION == '2026.12.31.20' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.5, Show .24, Echo Device 2026.12.31.20)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1175,6 +1175,13 @@ do
 		later(200)
 		w.EchoPlayback.read()
 		check(P.np.thumbDown and not P.np.thumbUp, 'modes: thumbs down shown even while Amazon still reports the old thumbs up')
+		local sent
+		w.AlexaLink.npCommand = function(cmd, done) sent = cmd later = done end
+		w.ReceivedFromProxy(5001, 'ThumbDown', {})
+		check(sent == 'ClearThumbsDown' and not P.np.thumbDown and not P.np.thumbUp, 'modes: a second press on a blue thumb takes it back')
+		later(200)
+		local cp, cb = agent.AlexaApi.npBody('ClearThumbsUp', { serial = 'S', deviceType = 'T' }, {})
+		check(cp == '/api/np/command' and string.find(cb, '"ExpressPreferenceCommand"', 1, true) and string.find(cb, '"LIKE"', 1, true), 'agent: taking a like back uses the preference command')
 		P.modes.hold = nil
 		P.SWAP_REDRAW = true
 		check(P.swappedCustom('ThumbDown SkipRev Pause SkipFwd ThumbUp', 'ThumbDown SkipRev Pause SkipFwd ThumbUpOn') == 'ThumbDown SkipRev Pause SkipFwd Play'
