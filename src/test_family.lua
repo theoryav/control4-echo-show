@@ -54,6 +54,8 @@ local function newUrl()
 	function u:Get(url, headers) return add(self, 'GET', url, '', headers) end
 	function u:Post(url, body, headers) return add(self, 'POST', url, body, headers) end
 	function u:Put(url, body, headers) return add(self, 'PUT', url, body, headers) end
+	function u:Delete(url, headers) return add(self, 'DELETE', url, '', headers) end
+	function u:Custom(url, method, body, headers) return add(self, method, url, body, headers) end
 	return u
 end
 local function reply(req, code, body, headers)

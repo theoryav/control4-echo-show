@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.36",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.18: delete requests to Amazon are sent as deletes (they went out as POST), so C4 groups can be removed.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.18",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.36/alexa_account_agent.c4z",
+          "sha256": "3ee3e307db5c9abdbd0dd8333e0adfed6222549be13331f68792441090286c73"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.35",
       "status": "beta",
       "critical": false,

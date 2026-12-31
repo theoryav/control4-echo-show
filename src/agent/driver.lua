@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.17'
+DRIVER_VERSION = '2026.12.31.18'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -568,7 +568,6 @@ C4Groups.DELETE_WAYS = {
 	{ 'DELETE', '/api/lemur/tail/%s', '{"clusterType":"A3C9PE6TNYLTCH"}', 'lemur with group type' },
 	{ 'DELETE', '/api/lemur/tail/%s', '', 'lemur, no body' },
 	{ 'DELETE', '/api/wholeHomeAudio/v1/groups/%s', '', 'whole-home v1' },
-	{ 'DELETE', '/api/wholeHomeAudio/v2/groups/%s', '', 'whole-home v2' },
 }
 function C4Groups.delete(serial, done)
 	local tried = {}

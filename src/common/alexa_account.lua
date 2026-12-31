@@ -278,6 +278,9 @@ alexaProcess = function()
 		end)
 		if (item.method == 'GET') then t:Get(item.url, item.headers)
 		elseif (item.method == 'PUT') then t:Put(item.url, item.body, item.headers)
+		elseif (item.method == 'DELETE') then
+			if (item.body ~= nil and item.body ~= '') then t:Custom(item.url, 'DELETE', item.body, item.headers)
+			else t:Delete(item.url, item.headers) end
 		else t:Post(item.url, item.body, item.headers) end
 	end)
 	if (not started) then
