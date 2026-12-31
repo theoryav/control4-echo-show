@@ -346,7 +346,9 @@ function P.apply(p)
 	P.np = np
 	P.readAt = os.time()
 	P.refreshUi(false)
-	if (was ~= nil and was.state ~= 'PLAYING' and np.state == 'PLAYING') then pcall(P.follow) end
+	if (was ~= nil and was.state ~= 'PLAYING' and np.state == 'PLAYING') then pcall(P.follow)
+	elseif (np.state == 'PLAYING' and P.followPending) then pcall(P.follow) -- started during the quiet time after a stop
+	elseif (np.state ~= 'PLAYING') then P.followPending = nil end
 	-- a new track: Amazon may fill in its thumbs a moment later, read again soon
 	if (was ~= nil and np.title and was.title ~= np.title and not P.trackReread) then
 		P.trackReread = true
@@ -646,7 +648,10 @@ end
 -- when the room is off.
 function P.follow()
 	if (not P.playbackOn() or setting('Room Follows Echo') ~= 'On') then return end
-	if (P.stoppedAt and os.time() - P.stoppedAt < QUIET_AFTER_STOP_S) then return end
+	-- music seen playing always brings the room back: if it starts during the
+	-- quiet time after a stop, the room follows on the first read after it
+	if (P.stoppedAt and os.time() - P.stoppedAt < QUIET_AFTER_STOP_S) then P.followPending = true return end
+	P.followPending = nil
 	local room = P.cfg.room and P.cfg.room()
 	local src = P.cfg.source and P.cfg.source()
 	if (room == nil or src == nil) then return end

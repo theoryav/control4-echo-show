@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.65",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device 2026.12.31.31: music started within 30 s of a room off now turns the room back on after the quiet time; Alexa Account Agent 2026.12.31.46 room cleanup and documentation.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.46",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.65/alexa_account_agent.c4z",
+          "sha256": "7a0e9f06715247d8a44c3a21a5fc2cd275174a23fe2c19c4832eca2a0b56d973"
+        },
+        "echo_device.c4z": {
+          "version": "2026.12.31.31",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.65/echo_device.c4z",
+          "sha256": "36e110adac71530bab1eeaaa237c40c888ace960d7f5d40ddbe2e33baf034c22"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.64",
       "status": "beta",
       "critical": false,

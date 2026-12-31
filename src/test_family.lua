@@ -524,7 +524,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.46' and dot.DRIVER_VERSION == '2026.12.31.30' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.46, Show .24, Echo Device 2026.12.31.30)')
+check(agent.DRIVER_VERSION == '2026.12.31.46' and dot.DRIVER_VERSION == '2026.12.31.31' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.46, Show .24, Echo Device 2026.12.31.31)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1866,6 +1866,25 @@ do
 	w.AlexaLink.agentId = function() return 30 end
 	P.watchedRoom = nil
 	P.roomWatch()
+	-- all rooms off (a stop), then new music by voice within the quiet time: the
+	-- room follows on the first read after the quiet time ends
+	do
+		local readWas = w.AlexaLink.npRead
+		P.np, P.link, P.stateHold, P.followPending = { state = 'PAUSED' }, nil, nil, nil
+		P.stoppedAt = os.time()
+		roomSel = 0
+		w.AlexaLink.npRead = function(done) done({ CODE = '200', STATE = 'PLAYING', TITLE = 'New' }) end
+		sent = {}
+		P.apply({ CODE = '200', STATE = 'PLAYING', TITLE = 'New' })
+		check(#sent == 0 and P.followPending == true, 'follow: music started right after a stop waits for the quiet time')
+		P.stoppedAt = os.time() - 40
+		P.apply({ CODE = '200', STATE = 'PLAYING', TITLE = 'New' })
+		local sel
+		for _, m in ipairs(sent) do if (m.cmd == 'SELECT_AUDIO_DEVICE') then sel = m end end
+		check(sel ~= nil and sel.target == 70 and P.followPending == nil, 'follow: all rooms off, then new music by voice -> the room comes back on once the quiet time is over')
+		w.AlexaLink.npRead = readWas
+		P.stoppedAt, P.followedAt, sent = nil, nil, {}
+	end
 	P.np = { state = 'PLAYING' }
 	-- follower: room off -> put on the leader's source
 	P.setLink('follower', 77, false, 500)
