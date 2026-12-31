@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.30",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.12: includes 2026.12.31.11; Move Music to the Rooms Still On can also be run from Driver Hub.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.12",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.30/alexa_account_agent.c4z",
+          "sha256": "6c42446e87402280dae47c298f253be6d095c5f1c546c46d0e573aea54c17c3d"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.29",
       "status": "beta",
       "critical": false,

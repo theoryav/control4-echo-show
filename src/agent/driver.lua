@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.11'
+DRIVER_VERSION = '2026.12.31.12'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -927,6 +927,18 @@ function AgentGroupTest()
 	return 'started: see Group test in the agent report'
 end
 
+function AgentMoveMusic()
+	local done, n = {}, 0
+	for _, l in pairs(Agent.links) do
+		if (l.leader and not done[l.leader]) then
+			done[l.leader] = true
+			local on = Agent.linkedRoomsOn(l.leader)
+			if (on > 0) then Agent.moveToRoomsOn(l.leader, on) n = n + 1 end
+		end
+	end
+	return string.format('move sent for %d speaker group(s): see Last room off in the agent report', n)
+end
+
 function AgentReport()
 	local list = {}
 	for id, c in pairs(Agent.consumers) do list[#list + 1] = tostring(c.label or '(no Echo chosen)') end
@@ -1025,15 +1037,7 @@ function ExecuteCommand(strCommand, tParams)
 		elseif (strCommand == 'SIGN_OUT') then AgentSignOut()
 		elseif (strCommand == 'DIAGNOSTICS') then print(AgentReport())
 		elseif (strCommand == 'GROUP_TIMING_TEST') then print(AgentGroupTest())
-		elseif (strCommand == 'MOVE_MUSIC') then
-			local done = {}
-			for _, l in pairs(Agent.links) do
-				if (l.leader and not done[l.leader]) then
-					done[l.leader] = true
-					local on = Agent.linkedRoomsOn(l.leader)
-					if (on > 0) then Agent.moveToRoomsOn(l.leader, on) end
-				end
-			end
+		elseif (strCommand == 'MOVE_MUSIC') then print(AgentMoveMusic())
 		else
 			dbg('unhandled command: %s', tostring(strCommand))
 		end
@@ -1071,6 +1075,9 @@ local function addonsSetup()
 				{ id = 'np_probe', label = 'Now Playing Probe', readonly = true,
 					description = 'Reads what Amazon reports as playing on one Echo or what it offers to play (args {"label": "...", "endpoint": "player|sessions|sessions_dev|state|queue|history|recent|screen|collections|providers|section|targets", "section": "id or title words", "max": n, "offset": n}); read only, identifiers masked',
 					run = function(args, ctx) return AgentNowPlayingProbe(args, ctx) end },
+				{ id = 'move_music', label = 'Move Music to the Rooms Still On', readonly = false,
+					description = 'Moves the playing music of linked rooms to the Echo or saved group of the rooms still on (changes playback); the answer shows in agent_report',
+					run = function() return AgentMoveMusic() end },
 				{ id = 'agent_report', label = 'Alexa Agent Report', readonly = true,
 					description = 'Sign-in state, Echo device count and linked drivers (no account details)',
 					run = function() return AgentReport() end },
