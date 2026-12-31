@@ -524,7 +524,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.37' and dot.DRIVER_VERSION == '2026.12.31.28' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.37, Show .24, Echo Device 2026.12.31.28)')
+check(agent.DRIVER_VERSION == '2026.12.31.38' and dot.DRIVER_VERSION == '2026.12.31.28' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.38, Show .24, Echo Device 2026.12.31.28)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1376,6 +1376,27 @@ do
 		local saved = A.Agent.devs
 		A.Agent.devs = { ['Pair (group)'] = g }
 		check(A.Combos.groupFor({ E1 = true, E2 = true }) == nil, 'groups: a saved group with an extra member that is not an Echo is not an exact match')
+		A.Agent.devs = saved
+	end
+	do
+		-- the device list left an offline Echo (E3) out of two groups; the speaker group list has it
+		local l2 = A.AlexaApi.deviceList(A.AlexaJsonDecode('{"devices":[' ..
+			'{"deviceFamily":"ECHO","serialNumber":"E1","deviceType":"T1","accountName":"Echo One","online":true},' ..
+			'{"deviceFamily":"KNIGHT","serialNumber":"E2","deviceType":"T2","accountName":"Echo Two","online":true},' ..
+			'{"deviceFamily":"KNIGHT","serialNumber":"E3","deviceType":"T3","accountName":"Echo Three","online":false},' ..
+			'{"deviceFamily":"WHA","serialNumber":"GA","deviceType":"TG","accountName":"All","clusterMembers":["E1","E2"]},' ..
+			'{"deviceFamily":"WHA","serialNumber":"GU","deviceType":"TG","accountName":"Mine","clusterMembers":["E1","E2"]}]}'))
+		A.AlexaApi.mergeGroups(l2, A.AlexaJsonDecode('{"groups":[' ..
+			'{"id":"GA","mrmCategory":"WHACS_CREATED_MRM","members":[{"dsn":"E1","deviceType":"T1"},{"dsn":"E2","deviceType":"T2"},{"dsn":"E3","deviceType":"T3"}]},' ..
+			'{"id":"GU","mrmCategory":"USER_MODIFIED_SPACE_MRM","members":[{"dsn":"E1","deviceType":"T1"},{"dsn":"E2","deviceType":"T2"},{"dsn":"E3","deviceType":"T3"}]}]}'))
+		local byName = {}
+		for _, d in ipairs(l2) do byName[d.name] = d end
+		check(#byName.All.members == 3 and byName.All.automatic == true and #byName.Mine.members == 3 and not byName.Mine.automatic and byName['Echo Three'].online == false, 'groups: full membership from the speaker group list (offline Echo kept), Amazon-made group flagged')
+		local saved = A.Agent.devs
+		A.Agent.devs = {}
+		A.AlexaHost.onDevices(l2)
+		check(A.Combos.groupFor({ E1 = true, E2 = true }) == nil, 'groups: a group that only looked smaller because an Echo is offline is not an exact match')
+		check(A.Combos.groupFor({ E1 = true, E2 = true, E3 = true }).label == 'Mine (group)', 'groups: an Amazon-made group is never used as a match (the user group is)')
 		A.Agent.devs = saved
 	end
 

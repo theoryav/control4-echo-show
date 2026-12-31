@@ -335,7 +335,7 @@ function AlexaApi.deviceList(data)
 		local label = tostring(d.accountName or d.serialNumber):gsub(',', ' ') .. (suffix or '')
 		if (seen[label]) then label = label .. ' (' .. tostring(d.serialNumber):sub(-4) .. ')' end
 		seen[label] = true
-		local e = { label = label, deviceType = d.deviceType, serial = d.serialNumber, family = d.deviceFamily, name = d.accountName }
+		local e = { label = label, deviceType = d.deviceType, serial = d.serialNumber, family = d.deviceFamily, name = d.accountName, online = d.online }
 		list[#list + 1] = e
 		return e
 	end
@@ -376,6 +376,8 @@ function AlexaApi.deviceList(data)
 	end
 	return list
 end
+
+local withFullGroups -- set below
 
 -- Step 1-4: build a session and list the devices. callback(ok)
 local function alexaConnect(callback)
@@ -425,9 +427,17 @@ local function alexaConnect(callback)
 						callback(false)
 						return
 					end
+					local afterList
 					alexaRequest('GET', alexaBase() .. '/api/devices-v2/device?cached=false', '', webHeaders(true), function(c3, b3)
 						local data3 = jsonDecode(b3 or '')
 						local list = AlexaApi.deviceList(data3)
+						if (#list > 0) then
+							withFullGroups(list, function() afterList(list) end)
+						else
+							afterList(list)
+						end
+					end)
+					afterList = function(list)
 						Alexa.devices = list
 						if (#list == 0) then
 							alexaStatus('No Echo devices found on this Amazon account')
@@ -442,7 +452,7 @@ local function alexaConnect(callback)
 						end
 						if (ok) then Alexa.session = os.time() end
 						callback(ok)
-					end)
+					end
 				end)
 			end
 			if (Alexa.jar.csrf) then afterCsrf() return end
@@ -454,6 +464,45 @@ local function alexaConnect(callback)
 	end)
 end
 
+-- The device list leaves an offline Echo out of a group's members, so a group
+-- could look smaller than it is. The speaker group list gives the full
+-- membership: put it on each group, with the group's category.
+-- AUTOMATIC_CATEGORIES are groups Amazon makes and changes by itself.
+AlexaApi.AUTOMATIC_CATEGORIES = { WHACS_CREATED_MRM = true }
+function AlexaApi.mergeGroups(list, data)
+	if (type(list) ~= 'table' or type(data) ~= 'table' or type(data.groups) ~= 'table') then return false end
+	local bySerial, byGroup = {}, {}
+	for _, e in ipairs(list) do
+		if (e.group) then byGroup[e.serial] = e elseif (e.serial) then bySerial[e.serial] = e end
+	end
+	for _, g in ipairs(data.groups) do
+		local e = g.id and byGroup[g.id]
+		if (e and type(g.members) == 'table') then
+			local members = {}
+			for _, m in ipairs(g.members) do
+				local dsn = m.dsn or m.deviceSerialNumber
+				if (dsn) then
+					local d = bySerial[dsn]
+					if (d) then members[#members + 1] = { serial = d.serial, deviceType = d.deviceType, family = d.family }
+					else members[#members + 1] = { serial = dsn, deviceType = m.deviceType, other = true } end
+				end
+			end
+			if (#members > 0) then e.members = members end
+			e.category = g.mrmCategory
+			e.automatic = AlexaApi.AUTOMATIC_CATEGORIES[tostring(g.mrmCategory)] == true
+			e.fullMembers = true
+		end
+	end
+	return true
+end
+
+withFullGroups = function(list, done)
+	alexaRequest('GET', alexaBase() .. '/api/wholeHomeAudio/v1/groups', '', webHeaders(true), function(code, body)
+		if (code == 200) then pcall(AlexaApi.mergeGroups, list, jsonDecode(body or '')) end
+		done(list)
+	end, true)
+end
+
 -- Read the account's devices and saved groups again (groups added, changed or
 -- removed in the Alexa app). done(ok)
 function Alexa.refreshDevices(done)
@@ -461,12 +510,13 @@ function Alexa.refreshDevices(done)
 		if (not ok) then if (done) then done(false) end return end
 		alexaRequest('GET', alexaBase() .. '/api/devices-v2/device?cached=false', '', webHeaders(true), function(code, body)
 			local list = (code == 200) and AlexaApi.deviceList(jsonDecode(body or '')) or nil
-			if (list and #list > 0) then
+			if (not (list and #list > 0)) then if (done) then done(false) end return end
+			withFullGroups(list, function()
 				Alexa.devices = list
 				Alexa.devicesRead = os.time()
 				if (AlexaHost.onDevices) then pcall(AlexaHost.onDevices, list) end
-			end
-			if (done) then done(list ~= nil and #list > 0) end
+				if (done) then done(true) end
+			end)
 		end, true)
 	end)
 end

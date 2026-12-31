@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.37'
+DRIVER_VERSION = '2026.12.31.38'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -127,6 +127,7 @@ AlexaHost.onDevices = function(list)
 		local same = keep and keep.serial == d.serial
 		fresh[d.label] = { deviceType = d.deviceType, serial = d.serial, family = d.family,
 			group = d.group, members = d.members, label = d.label,
+			online = d.online, category = d.category, automatic = d.automatic, fullMembers = d.fullMembers,
 			directRefused = same and keep.directRefused or nil,
 			npTarget = same and keep.npTarget or nil, npMediaId = same and keep.npMediaId or nil,
 			npTask = same and keep.npTask or nil, npState = same and keep.npState or nil, npChecked = same and keep.npChecked or nil }
@@ -644,7 +645,8 @@ function Combos.groupsByKey()
 	local reg = C4Groups.all()
 	local byKey = {}
 	for _, d in pairs(Agent.devs or {}) do
-		if (d.group and d.serial and type(d.members) == 'table' and #d.members >= 2) then
+		-- groups Amazon makes and changes by itself (Everywhere) are never a match
+		if (d.group and d.serial and type(d.members) == 'table' and #d.members >= 2 and not d.automatic) then
 			local key = memberKey(d.members)
 			byKey[key] = byKey[key] or { user = {}, ours = {} }
 			local g = { serial = d.serial, deviceType = d.deviceType or AlexaApi.GROUP_TYPE, members = d.members, label = d.label, name = d.name or d.label }
@@ -2135,9 +2137,31 @@ function AgentReport()
 		'Group test      : ' .. ((#Agent.groupTest.lines > 0) and ('\n  ' .. table.concat(Agent.groupTest.lines, '\n  ')) or 'not run'),
 		'Saved groups    : ' .. (function()
 			local g = {}
-			for label, d in pairs(Agent.devs) do if (d.group) then g[#g + 1] = label .. ' (' .. #(d.members or {}) .. ' Echos)' end end
+			for label, d in pairs(Agent.devs) do
+				if (d.group) then
+					local others = 0
+					for _, m in ipairs(d.members or {}) do if (m.other) then others = others + 1 end end
+					local notes = { #(d.members or {}) .. ' members' }
+					if (others > 0) then notes[#notes + 1] = others .. ' not an Echo here' end
+					notes[#notes + 1] = d.fullMembers and 'full list' or 'device list only (offline Echos may be missing)'
+					if (d.automatic) then notes[#notes + 1] = 'made by Amazon, never used as a match' end
+					g[#g + 1] = label .. ' (' .. table.concat(notes, ', ') .. ')'
+				end
+			end
 			table.sort(g)
-			return (#g > 0) and table.concat(g, ', ') or 'none'
+			return (#g > 0) and ('\n  ' .. table.concat(g, '\n  ')) or 'none'
+		end)(),
+		'Echos on account: ' .. (function()
+			local driven = {}
+			for _, e in ipairs(Combos.echos()) do driven[e.serial] = true end
+			local g = {}
+			for label, d in pairs(Agent.devs) do
+				if (not d.group) then
+					g[#g + 1] = string.format('%s (%s, %s)', label, (d.online == true and 'online') or (d.online == false and 'OFFLINE') or 'online unknown', driven[d.serial] and 'Echo Device' or 'no driver')
+				end
+			end
+			table.sort(g)
+			return (#g > 0) and ('\n  ' .. table.concat(g, '\n  ')) or 'none'
 		end)(),
 	}, '\n')
 end
