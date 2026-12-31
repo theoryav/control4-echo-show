@@ -4,8 +4,8 @@
 	<model>Amazon Echo (no Fire TV)</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/30/2026 19:00</created>
-	<modified>12/31/2026 02:50</modified>
-	<version>2026123101</version>
+	<modified>12/31/2026 03:05</modified>
+	<version>2026123102</version>
 	<control>lua_gen</control>
 	<controlmethod>ip</controlmethod>
 	<driver>DriverWorks</driver>
@@ -106,6 +106,54 @@
 					<item>Do Nothing</item>
 				</items>
 				<default>Resume Music</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Set Volume When Room Turns On</name>
+				<type>LIST</type>
+				<items>
+					<item>Off</item>
+					<item>On</item>
+				</items>
+				<default>Off</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Room On Volume</name>
+				<type>RANGED_INTEGER</type>
+				<minimum>0</minimum>
+				<maximum>100</maximum>
+				<default>30</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Night Mode</name>
+				<type>LIST</type>
+				<items>
+					<item>Off</item>
+					<item>On</item>
+				</items>
+				<default>Off</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Night Volume</name>
+				<type>RANGED_INTEGER</type>
+				<minimum>0</minimum>
+				<maximum>100</maximum>
+				<default>15</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Night Mode Start</name>
+				<type>STRING</type>
+				<default>22:00</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Night Mode End</name>
+				<type>STRING</type>
+				<default>07:00</default>
 				<readonly>false</readonly>
 			</property>
 			<property>
@@ -217,6 +265,18 @@
 		</properties>
 		<actions>
 			<action>
+				<name>Night Mode Toggle</name>
+				<command>NIGHT_MODE_TOGGLE</command>
+			</action>
+			<action>
+				<name>Night Mode On</name>
+				<command>NIGHT_MODE_ON</command>
+			</action>
+			<action>
+				<name>Night Mode Off</name>
+				<command>NIGHT_MODE_OFF</command>
+			</action>
+			<action>
 				<name>Album Art Test (A to F, 20 s each)</name>
 				<command>ART_TEST</command>
 			</action>
@@ -294,6 +354,18 @@
 			<command>
 				<name>Do Not Disturb</name>
 				<description>Turn Do Not Disturb PARAM1 on NAME</description>
+				<params>
+					<param>
+						<name>State</name>
+						<type>LIST</type>
+						<items><item>On</item><item>Off</item><item>Toggle</item></items>
+						<default>On</default>
+					</param>
+				</params>
+			</command>
+			<command>
+				<name>Night Mode</name>
+				<description>Turn Night Mode PARAM1 on NAME</description>
 				<params>
 					<param>
 						<name>State</name>

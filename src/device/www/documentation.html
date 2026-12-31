@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Echo Device</h1>
-<p>Version 2026.12.31.1 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.31.2 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>An Amazon Echo without Fire TV (Echo, Echo Dot, Echo Studio, Echo Show...) as a listen source in its Control4 room, with volume, mute and Do Not Disturb. Selecting the Echo turns the room's audio on, and the room's volume slider, buttons and mute then control the Echo. Playback control is not included yet. It uses Amazon's Alexa web service through the <strong>Alexa Account Agent</strong>, which holds the Amazon sign-in.</p>
 <div class="note">This uses Amazon's Alexa web service, which Amazon does not publish. An Amazon change can stop it working.</div>
@@ -52,6 +52,11 @@ th { background: #f5f5f5; }
 <tr><td>Control Mode</td><td><em>Volume Only</em>: volume, mute and Do Not Disturb only, with no transport buttons, no now-playing information and no now-playing requests to Amazon. <em>Volume and Playback</em> (default for a new device): adds play, pause, next and previous on the Navigator's transport bar (only the buttons that do something right now) and the title, artist, album and cover art of what the Echo is playing. A device updated from a version without playback stays on Volume Only until you change it. Now playing is read every 10 seconds while playing and every 60 seconds otherwise, through the Alexa Account Agent, and less often if Amazon limits the requests.</td></tr>
 <tr><td>Room Follows Echo</td><td>Volume and Playback only. <em>On</em> (default): when the Echo starts playing by voice or from the Alexa app and this driver's room is off, the room turns on with Echo Device as its source. A room already using another source is left alone. Each Echo Device follows its own Echo, so in a speaker group every room with a following Echo Device turns on.</td></tr>
 <tr><td>When Room Turns Off</td><td>Volume and Playback only. <em>Stop Music (Whole Speaker Group)</em> (default): when the room turns off or changes to another source while the Echo plays, the music is paused (the whole group when the Echo plays in a speaker group) and the Echo goes back to its home screen. <em>Keep Playing</em>: nothing is sent.</td></tr>
+<tr><td>Set Volume When Room Turns On</td><td><em>Off</em> (default): the volume is left as it is. <em>On</em>: selecting Echo Device in the room sets the Echo to Room On Volume, before any music resumes. Not used when music started on the Echo turned the room on (the volume picked at the Echo stays).</td></tr>
+<tr><td>Room On Volume</td><td>0-100, default 30.</td></tr>
+<tr><td>Night Mode</td><td><em>Off</em> (default) or <em>On</em>. While On, between Night Mode Start and Night Mode End, turning the room on sets Night Volume instead (even if Set Volume When Room Turns On is Off).</td></tr>
+<tr><td>Night Volume</td><td>0-100, default 15.</td></tr>
+<tr><td>Night Mode Start / Night Mode End</td><td>Controller time, 24 h (22:00) or AM/PM (10:00 PM). The window may cross midnight. Defaults 22:00 to 07:00.</td></tr>
 <tr><td>When Room Turns On</td><td>Volume and Playback only. <em>Resume Music</em> (default): selecting Echo Device in the room sends play. When there is nothing to resume, the first Recently Played item starts. <em>Do Nothing</em>: nothing is sent.</td></tr>
 <tr><td>Volume Method</td><td>Auto (default), Direct or Routine.</td></tr>
 <tr><td>Volume Level</td><td>Read only. The volume Control4 shows (0-100).</td></tr>
@@ -67,6 +72,7 @@ th { background: #f5f5f5; }
 <tr><th>Action</th><th>Description</th></tr>
 <tr><td>Read Volume Now</td><td>Reads the Echo's volume and Do Not Disturb now and prints the volume.</td></tr>
 <tr><td>Toggle Do Not Disturb</td><td>Turns Do Not Disturb on or off on the Echo.</td></tr>
+<tr><td>Night Mode Toggle / On / Off</td><td>Changes the Night Mode setting.</td></tr>
 <tr><td>Read Now Playing</td><td>Reads what the Echo is playing now (Volume and Playback only) and prints it to the Lua output.</td></tr>
 <tr><td>Play, Pause, Next Track, Previous Track</td><td>Transport commands to the Echo (Volume and Playback only).</td></tr>
 <tr><td>Hide Speaker from Navigators</td><td>Hides Echo Device Speaker from the Navigators in every room. Echo Device stays visible as the source.</td></tr>
@@ -82,9 +88,10 @@ th { background: #f5f5f5; }
 <tr><td>Set Volume</td><td>Set the volume to 0-100.</td></tr>
 <tr><td>Do Not Disturb</td><td>On, Off or Toggle.</td></tr>
 <tr><td>Mute</td><td>On, Off or Toggle.</td></tr>
+<tr><td>Night Mode</td><td>On, Off or Toggle (for example from a keypad button or a schedule).</td></tr>
 <tr><td>Volume Up / Volume Down</td><td>One Volume Step up or down.</td></tr>
 </table>
-<p>Events: <strong>Do Not Disturb On</strong>, <strong>Do Not Disturb Off</strong>. Variables: <code>DO_NOT_DISTURB</code> (true/false), <code>MUTED</code> (true/false), <code>VOLUME</code> (0-100).</p>
+<p>Events: <strong>Do Not Disturb On</strong>, <strong>Do Not Disturb Off</strong>. Variables: <code>DO_NOT_DISTURB</code> (true/false), <code>MUTED</code> (true/false), <code>VOLUME</code> (0-100), <code>NIGHT_MODE</code> (true/false).</p>
 
 <h2>Connections</h2>
 <table>
@@ -108,6 +115,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.31.2 (test) - For You starts with a Now Playing row (when When Room Turns On is Resume Music) that shows the current or last music and opens the Now Playing screen without changing it. New Set Volume When Room Turns On, Room On Volume and Night Mode (own volume, start and end time; action, programming command and NIGHT_MODE variable). The volume is set before the music resumes.</li>
 <li>2026.12.31.1 (test) - Cover art now shows on the Now Playing screen (the address is sent Base64 encoded, the form the Album Art Test found). Now playing comes from one shared check in the Alexa Account Agent about every 8 s, so music started on the Echo shows sooner; the driver's own reads slow to once a minute while those arrive. Needs Alexa Account Agent 2026.12.31.1.</li>
 <li>2026.12.30.31 (test) - New action Album Art Test: shows six forms of the cover on the Now Playing screen, titled Art test A to F, to find the one the Navigator displays. Room off: "go home" is retried once when Amazon asks to wait. Needs Alexa Account Agent 2026.12.30.31.</li>
 <li>2026.12.30.30 (test) - Cover art: image addresses fully percent-encoded and the 256 px size used. Live radio shows the station name with the service as the artist, and the station logo. Picking an item in For You goes to Now Playing once it starts (or says why it could not). Each For You list shows the cover of its first item. Needs Alexa Account Agent 2026.12.30.30.</li>

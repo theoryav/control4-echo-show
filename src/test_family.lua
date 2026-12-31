@@ -518,7 +518,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.1' and dot.DRIVER_VERSION == '2026.12.31.1' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.1, Show .24, Echo Device 2026.12.31.1)')
+check(agent.DRIVER_VERSION == '2026.12.31.1' and dot.DRIVER_VERSION == '2026.12.31.2' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.1, Show .24, Echo Device 2026.12.31.2)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1077,6 +1077,68 @@ do
 		if (A.Agent.np.timer) then A.Agent.np.timer:Cancel() A.Agent.np.timer = nil end
 		A.AlexaApi.sessionsAll, A.AlexaWithSession, A.C4.SendToDevice = realSess, realWith, realSend
 		A.AlexaRefreshToken, A.AlexaSigningIn = realTok, realSigning
+	end
+
+	-- room on volume and night mode
+	do
+		local P = w.EchoPlayback
+		check(P.parseTime('22:00') == 1320 and P.parseTime('7:05') == 425 and P.parseTime('10:30 PM') == 1350 and P.parseTime('12:15 am') == 15 and P.parseTime('25:00') == nil and P.parseTime('x') == nil, 'night: times read as 24 h or AM/PM')
+		local props = w.Properties
+		props['Night Mode'], props['Night Mode Start'], props['Night Mode End'] = 'On', '22:00', '07:00'
+		props['Night Volume'], props['Room On Volume'], props['Set Volume When Room Turns On'] = '12', '35', 'Off'
+		check(P.isNight(23 * 60) and P.isNight(3 * 60) and not P.isNight(7 * 60) and not P.isNight(12 * 60), 'night: window across midnight')
+		props['Night Mode Start'], props['Night Mode End'] = '13:00', '15:00'
+		check(P.isNight(14 * 60) and not P.isNight(16 * 60), 'night: window inside one day')
+		check(P.onVolume(14 * 60) == 12 and P.onVolume(16 * 60) == nil, 'volume: night volume at night, otherwise left alone when the day volume is Off')
+		props['Set Volume When Room Turns On'] = 'On'
+		check(P.onVolume(16 * 60) == 35, 'volume: day volume when On')
+		props['Night Mode'] = 'Off'
+		check(P.onVolume(14 * 60) == 35, 'volume: Night Mode Off uses the day volume')
+		-- order: volume set before Play; not when the Echo turned the room on
+		local order = {}
+		local realSet, realRead, realCmd = P.cfg.setVolume, w.AlexaLink.npRead, w.AlexaLink.npCommand
+		P.cfg.setVolume = function(l, done) order[#order + 1] = 'vol' .. l done(true) end
+		w.AlexaLink.npRead = function(done) done({ CODE = '200', STATE = 'PAUSED', TITLE = 'Song' }) end
+		w.AlexaLink.npCommand = function(cmd, done) order[#order + 1] = cmd done(200) end
+		props['When Room Turns On'] = 'Resume Music'
+		P.followedAt = nil
+		P.roomOn(70)
+		advance(100)
+		check(order[1] == 'vol35' and order[2] == 'Play', 'volume: set before the music resumes: ' .. table.concat(order, ','))
+		order = {}
+		P.followedAt = os.time()
+		P.roomOn(70)
+		advance(100)
+		check(#order == 0, 'volume: left alone when music started on the Echo turned the room on')
+		P.followedAt = nil
+		props['Set Volume When Room Turns On'] = 'Off'
+		P.cfg.setVolume, w.AlexaLink.npRead, w.AlexaLink.npCommand = realSet, realRead, realCmd
+		if (P.rooms) then P.rooms[70] = nil end
+		-- night mode actions and variable
+		w.ExecuteCommand('NIGHT_MODE_TOGGLE', {})
+		check(props['Night Mode'] == 'On' and w.vars['NIGHT_MODE'] == '1', 'night: toggle action turns it on and sets NIGHT_MODE')
+		w.ExecuteCommand('NIGHT_MODE_OFF', {})
+		check(props['Night Mode'] == 'Off' and w.vars['NIGHT_MODE'] == '0', 'night: off action')
+		w.ExecuteCommand('Night Mode', { State = 'On' })
+		local on1 = props['Night Mode']
+		w.ExecuteCommand('Night Mode', { State = 'Toggle' })
+		check(on1 == 'On' and props['Night Mode'] == 'Off', 'night: programming command On and Toggle')
+	end
+
+	-- For You: first row is Now Playing when Resume Music is set
+	do
+		w.Properties['When Room Turns On'] = 'Resume Music'
+		w.EchoPlayback.np = { state = 'PAUSED', title = 'Last Song', artist = 'Band', art = 'https://c/2.jpg' }
+		w.ReceivedFromProxy(5001, 'Browse', { NAVID = 'n', SEQ = '30', ARGS = '<args><arg name="screenId">BrowseScreen</arg><arg name="tabId">ForYou</arg></args>' })
+		local d = dataFor('30')
+		check(d and string.find(d, '<List><item><id>nowplaying</id><itemType>nowplaying</itemType><title>Now Playing: Last Song</title>', 1, true) == 1 and string.find(d, 'https://c/2.jpg', 1, true), 'now playing row: first in For You with the last music: ' .. tostring(d))
+		local before = #played
+		w.ReceivedFromProxy(5001, 'SelectItem', { NAVID = 'n', SEQ = '31', ARGS = '<args><arg name="id">nowplaying</arg><arg name="itemType">nowplaying</arg></args>' })
+		check(dataFor('31') == '<NextScreen>#nowplaying</NextScreen>' and #played == before, 'now playing row: opens Now Playing without starting anything')
+		w.Properties['When Room Turns On'] = 'Do Nothing'
+		w.ReceivedFromProxy(5001, 'Browse', { NAVID = 'n', SEQ = '32', ARGS = '<args><arg name="screenId">BrowseScreen</arg><arg name="tabId">ForYou</arg></args>' })
+		check(not string.find(dataFor('32') or '', 'nowplaying', 1, true), 'now playing row: not shown when Resume Music is off')
+		w.Properties['When Room Turns On'] = 'Resume Music'
 	end
 
 	-- room behaviour

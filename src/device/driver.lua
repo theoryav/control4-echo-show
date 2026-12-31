@@ -22,7 +22,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.1'
+DRIVER_VERSION = '2026.12.31.2'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -191,7 +191,14 @@ EchoPlayback.setup({
 	source = function() return (RoomConnect.proxies()) end,
 	room = function() return RoomConnect.room and RoomConnect.room() end,
 	setting = function(name) return Properties[name] end,
+	setVolume = function(level, done) EV.setVolume(level, done) end,
 })
+
+-- Night Mode: property, actions and the NIGHT_MODE variable for programming.
+local function setNightMode(on)
+	C4:UpdateProperty('Night Mode', on and 'On' or 'Off')
+	pcall(function() C4:SetVariable('NIGHT_MODE', on and '1' or '0') end)
+end
 
 --------------------------------------------------------------------------------
 -- Driver entry points
@@ -250,6 +257,12 @@ function ExecuteCommand(strCommand, tParams)
 		elseif (strCommand == 'NP_PAUSE') then EchoPlayback.command('Pause')
 		elseif (strCommand == 'NP_NEXT') then EchoPlayback.command('Next')
 		elseif (strCommand == 'NP_PREVIOUS') then EchoPlayback.command('Previous')
+		elseif (strCommand == 'Night Mode') then
+			local st = tParams.State or 'Toggle'
+			if (st == 'Toggle') then setNightMode(Properties['Night Mode'] ~= 'On') else setNightMode(st == 'On') end
+		elseif (strCommand == 'NIGHT_MODE_TOGGLE') then setNightMode(Properties['Night Mode'] ~= 'On')
+		elseif (strCommand == 'NIGHT_MODE_ON') then setNightMode(true)
+		elseif (strCommand == 'NIGHT_MODE_OFF') then setNightMode(false)
 		elseif (strCommand == 'ART_TEST') then EchoPlayback.artTest(function(t) print(t) end)
 		elseif (EchoControls.execute(strCommand, tParams)) then -- Do Not Disturb, Mute, Volume Up/Down
 		else
@@ -277,6 +290,8 @@ function OnPropertyChanged(strProperty)
 	elseif (strProperty == 'Control Mode') then
 		EchoPlayback.modeChanged()
 		AlexaLink.hello() -- tells the agent whether to push now playing
+	elseif (strProperty == 'Night Mode') then
+		pcall(function() C4:SetVariable('NIGHT_MODE', Properties['Night Mode'] == 'On' and '1' or '0') end)
 	elseif (strProperty == 'Room Follows Echo') then
 		EchoPlayback.schedule(1000)
 	elseif (EchoControls.onPropertyChanged(strProperty)) then -- keypad LED colours
@@ -689,6 +704,7 @@ local function addonsSetup()
 end
 
 function OnDriverLateInit()
+	pcall(function() C4:AddVariable('NIGHT_MODE', Properties['Night Mode'] == 'On' and '1' or '0', 'BOOL') end)
 	addonsSetup()
 	EchoControls.setup({
 		state = Echo, volume = EV,

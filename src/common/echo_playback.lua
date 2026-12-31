@@ -395,12 +395,60 @@ function P.playRecent(done)
 	end)
 end
 
+-- "HH:MM" (24 h) or "H:MM AM/PM" -> minutes after midnight, or nil.
+function P.parseTime(t)
+	t = tostring(t or '')
+	local h, m = string.match(t, '^%s*(%d%d?):(%d%d)')
+	h, m = tonumber(h), tonumber(m)
+	if (h == nil or m == nil or m > 59) then return nil end
+	local ampm = string.match(string.upper(t), '([AP])%.?M')
+	if (ampm == 'P' and h < 12) then h = h + 12 elseif (ampm == 'A' and h == 12) then h = 0 end
+	if (h > 23) then return nil end
+	return h * 60 + m
+end
+
+-- Night mode is on and the time (minutes after midnight, default now) is
+-- inside Start..End; a window may cross midnight (22:00 to 07:00).
+function P.isNight(now)
+	if (setting('Night Mode') ~= 'On') then return false end
+	local a, b = P.parseTime(setting('Night Mode Start')), P.parseTime(setting('Night Mode End'))
+	if (a == nil or b == nil or a == b) then return false end
+	if (now == nil) then local d = os.date('*t') now = d.hour * 60 + d.min end
+	if (a < b) then return now >= a and now < b end
+	return now >= a or now < b
+end
+
+-- Volume to set when the room turns this Echo on, or nil to leave it.
+function P.onVolume(now)
+	local function level(name)
+		local n = tonumber(setting(name))
+		if (n == nil) then return nil end
+		return math.max(0, math.min(100, math.floor(n)))
+	end
+	if (P.isNight(now)) then return level('Night Volume'), 'night' end
+	if (setting('Set Volume When Room Turns On') == 'On') then return level('Room On Volume'), 'day' end
+	return nil
+end
+
 function P.roomOn(room)
 	P.rooms = P.rooms or {}
 	P.rooms[room] = true
 	P.refreshUi(true)
+	if (P.followedAt and os.time() - P.followedAt < 20) then P.schedule(500) return end -- the Echo turned it on: keep its volume
+	local vol, which = P.onVolume()
+	if (vol and P.cfg.setVolume) then
+		-- volume first, so resumed music never starts loud
+		P.cfg.setVolume(vol, function(ok)
+			P.note(string.format('room on; %s volume %d%s', which, vol, ok == false and ' (failed)' or ''))
+			P.roomResume()
+		end)
+		return
+	end
+	P.roomResume()
+end
+
+function P.roomResume()
 	if (not P.playbackOn()) then return end
-	if (P.followedAt and os.time() - P.followedAt < 20) then P.schedule(500) return end -- the Echo turned it on
 	if (setting('When Room Turns On') ~= 'Resume Music') then P.schedule(500) return end
 	P.read(function()
 		if (P.np and P.np.state == 'PLAYING') then P.note('room on; already playing') P.schedule() return end
@@ -464,6 +512,18 @@ function P.browseXml(items)
 	return out
 end
 
+-- First row of For You: what is playing (or was last), opens Now Playing
+-- without changing the music.
+function P.nowPlayingRow()
+	local np = P.np or {}
+	local has = np.state and np.state ~= '' and np.title and np.title ~= ''
+	local it = { id = 'nowplaying', kind = 'nowplaying',
+		title = has and ('Now Playing: ' .. np.title) or 'Now Playing',
+		subtitle = has and (np.artist or '') or 'What this Echo is playing',
+		image = has and np.art or nil }
+	return P.browseXml({ it })[1]
+end
+
 function P.browse(params, args)
 	if (not P.playbackOn()) then
 		reply(params, '<List>' .. header('Set Control Mode to Volume and Playback to browse') .. '</List>')
@@ -476,6 +536,9 @@ function P.browse(params, args)
 			return
 		end
 		local list = P.browseXml(items)
+		if (id == '' and setting('When Room Turns On') == 'Resume Music') then
+			table.insert(list, 1, P.nowPlayingRow())
+		end
 		if (#list == 0) then list = { header('Nothing here yet') } end
 		reply(params, '<List>' .. table.concat(list) .. '</List>')
 	end)
@@ -484,6 +547,11 @@ end
 function P.selectItem(params, args)
 	if (args.itemType == 'folder') then
 		reply(params, '<NextScreen>BrowseScreen</NextScreen>')
+		return
+	end
+	if (args.itemType == 'nowplaying') then
+		reply(params, '<NextScreen>#nowplaying</NextScreen>')
+		P.schedule(300) -- fresh info for the screen
 		return
 	end
 	if (args.itemType ~= 'play' or not P.playbackOn()) then reply(params, '') return end
@@ -583,6 +651,9 @@ function P.report()
 		'Last command    : ' .. tostring(P.lastCommand or 'none'),
 		'Room watched    : ' .. tostring(P.watchedRoom ~= nil) .. ' (follows: ' .. tostring(setting('Room Follows Echo')) ..
 			', off: ' .. tostring(setting('When Room Turns Off')) .. ', on: ' .. tostring(setting('When Room Turns On')) .. ')',
+		'Room on volume  : ' .. (function() local v, w = P.onVolume() return v and (tostring(v) .. ' (' .. w .. ')') or 'leave as is' end)() ..
+			' | Night Mode ' .. tostring(setting('Night Mode')) .. ' ' .. tostring(setting('Night Mode Start')) .. '-' .. tostring(setting('Night Mode End')) ..
+			(P.isNight() and ' (night now)' or ''),
 		'Room events     : ' .. ((P.roomLog and #P.roomLog > 0) and table.concat(P.roomLog, ' | ') or 'none'),
 	}
 	return table.concat(lines, '\n')
