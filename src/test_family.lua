@@ -518,7 +518,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.30.9' and dot.DRIVER_VERSION == '2026.12.30.17' and show.DRIVER_VERSION == '2026.12.30.4', 'versions (agent .9, Show .4, Echo Device .17)')
+check(agent.DRIVER_VERSION == '2026.12.30.18' and dot.DRIVER_VERSION == '2026.12.30.17' and show.DRIVER_VERSION == '2026.12.30.4', 'versions (agent .18, Show .4, Echo Device .17)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -776,6 +776,25 @@ do
 	function rv.C4:GetDevicesByC4iName() return {} end
 	rv.SpeakerHide.firstInit()
 	check(rv.PersistData.speakerHidden == nil, 'speaker: no rooms found, so it tries again next start')
+end
+
+
+-- agent: now playing probe masks identifiers
+do
+	local res
+	agent.HubReporter.ActionResult = function(ctx, text, ok) res = { text = text, ok = ok } end
+	agent.Alexa.devices = agent.Alexa.devices or {}
+	table.insert(agent.Alexa.devices, { label = 'Probe Echo', deviceType = 'TYPEX', serial = 'G0911234567890AB' })
+	agent.Agent.devs['Probe Echo'] = agent.Alexa.devices[#agent.Alexa.devices]
+	agent.Alexa.customerId = 'CUSTOMER12345'
+	local gotPath
+	local realGet = agent.AlexaApi.get
+	agent.AlexaApi.get = function(path, cb) gotPath = path cb(200, '{"deviceSerialNumber":"G0911234567890AB","customer":"CUSTOMER12345","title":"Song"}') end
+	local r = agent.AgentNowPlayingProbe({ label = 'Probe Echo', endpoint = 'player' }, {})
+	advance(10)
+	check(r == nil and res and res.ok and string.find(res.text, 'G0911234567890AB', 1, true) == nil and string.find(res.text, 'CUSTOMER12345', 1, true) == nil and string.find(res.text, 'Song', 1, true) ~= nil, 'agent: now playing probe masks identifiers: ' .. tostring(res and res.text))
+	check(gotPath and string.find(gotPath, '/api/np/player?deviceSerialNumber=', 1, true) == 1, 'agent: probe path ' .. tostring(gotPath))
+	agent.AlexaApi.get = realGet
 end
 
 io.write(string.format('%d passed, %d failed\n', passed, failed))

@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.9'
+DRIVER_VERSION = '2026.12.30.18'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -269,6 +269,49 @@ function AgentSignOut()
 	broadcastDevices(true)
 end
 
+-- Hub probe (read only): what Amazon reports as playing on one Echo.
+-- Identifiers are masked in the output.
+local NP_PATHS = {
+	sessions = function(dev) return '/api/np/list-media-sessions' end,
+	sessions_dev = function(dev) return '/api/np/list-media-sessions?deviceSerialNumber=' .. dev.serial .. '&deviceType=' .. dev.deviceType end,
+	player = function(dev) return '/api/np/player?deviceSerialNumber=' .. dev.serial .. '&deviceType=' .. dev.deviceType .. '&screenWidth=1440' end,
+	state = function(dev) return '/api/media/state?deviceSerialNumber=' .. dev.serial .. '&deviceType=' .. dev.deviceType end,
+}
+
+local function maskIds(text)
+	text = tostring(text or '')
+	local function plain(x) return (string.gsub(x, '[%^%$%(%)%%%.%[%]%*%+%-%?]', '%%%0')) end
+	for _, d in ipairs(Alexa.devices or {}) do
+		if (d.serial and #tostring(d.serial) > 4) then
+			text = string.gsub(text, plain(tostring(d.serial)), '<serial ' .. string.sub(tostring(d.serial), -2) .. '>')
+		end
+	end
+	if (Alexa.customerId and #tostring(Alexa.customerId) > 4) then
+		text = string.gsub(text, plain(tostring(Alexa.customerId)), '<customer>')
+	end
+	return text
+end
+
+function AgentNowPlayingProbe(args, ctx)
+	args = args or {}
+	local which = tostring(args.endpoint or 'player')
+	if (NP_PATHS[which] == nil) then return 'endpoint must be one of: sessions, sessions_dev, player, state' end
+	local label = args.label
+	if (label == nil or label == '') then
+		for _, c in pairs(Agent.consumers) do if (c.label) then label = c.label break end end
+	end
+	local max = math.max(500, math.min(6000, tonumber(args.max) or 4000))
+	withDevice(label, function(dev)
+		if (dev == nil) then HubReporter.ActionResult(ctx, 'Echo not found: ' .. tostring(label), false) return end
+		AlexaApi.get(NP_PATHS[which](dev), function(code, body)
+			local text = maskIds(body or '')
+			if (#text > max) then text = string.sub(text, 1, max) .. ' ...(' .. #text .. ' chars)' end
+			HubReporter.ActionResult(ctx, string.format('%s for %s: HTTP %s\n%s', which, tostring(label), tostring(code), text), code == 200)
+		end)
+	end)
+	return nil
+end
+
 function AgentReport()
 	local list = {}
 	for id, c in pairs(Agent.consumers) do list[#list + 1] = tostring(c.label or '(no Echo chosen)') end
@@ -363,6 +406,9 @@ local function addonsSetup()
 			name = 'Alexa Account Agent',
 			version = DRIVER_VERSION,
 			actions = {
+				{ id = 'np_probe', label = 'Now Playing Probe', readonly = true,
+					description = 'Reads what Amazon reports as playing on one Echo (args {"label": "...", "endpoint": "player|sessions|sessions_dev|state", "max": n}); identifiers masked',
+					run = function(args, ctx) return AgentNowPlayingProbe(args, ctx) end },
 				{ id = 'agent_report', label = 'Alexa Agent Report', readonly = true,
 					description = 'Sign-in state, Echo device count and linked drivers (no account details)',
 					run = function() return AgentReport() end },

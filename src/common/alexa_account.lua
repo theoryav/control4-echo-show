@@ -524,6 +524,21 @@ local function cachedRead(key, path, parse, callback)
 	end)
 end
 
+-- Plain GET of an Alexa path (through the queue). callback(code, body)
+function AlexaApi.get(path, callback, retried)
+	withSession(function(ok)
+		if (not ok) then callback(nil, nil) return end
+		alexaRequest('GET', alexaBase() .. path, '', webHeaders(true), function(code, body, responses)
+			if ((code == 401 or code == 403) and not retried) then
+				Alexa.session = nil
+				AlexaApi.get(path, callback, true)
+				return
+			end
+			callback(code, body, retryAfterMs(responses))
+		end)
+	end)
+end
+
 -- callback(map serial -> { volume = n, muted = bool } or nil, code)
 function AlexaApi.readVolumes(callback)
 	cachedRead('volCache', '/api/devices/deviceType/dsn/audio/v1/allDeviceVolumes', function(data)

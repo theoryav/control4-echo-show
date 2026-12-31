@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.30.18",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent: read-only Driver Hub action Now Playing Probe, which shows what Amazon reports as playing on one Echo (identifiers masked), to prepare playback control and now-playing information for Echo Device. Updater 1.2.0: Current Version shows the release status. Installs over 2026.12.30.9.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.30.18",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.18/alexa_account_agent.c4z",
+          "sha256": "151dc2cd3d69a82ad8f0bbc6db630033391ad8ac0e49bceda160999113f3f048"
+        }
+      }
+    },
+    {
       "version": "2026.12.30.17",
       "status": "beta",
       "critical": false,
