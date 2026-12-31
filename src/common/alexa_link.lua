@@ -199,9 +199,11 @@ function L.npRead(done)
 	L.request('ALEXA_NP_READ', { LABEL = L.cfg.label() }, done)
 end
 
-function L.npCommand(cmd, done)
+function L.npCommand(cmd, done, extra)
 	if (not L.linked()) then done(nil) return end
-	L.request('ALEXA_NP_COMMAND', { LABEL = L.cfg.label(), CMD = cmd }, function(p)
+	local params = { LABEL = L.cfg.label(), CMD = cmd }
+	for k, v in pairs(extra or {}) do params[k] = v end
+	L.request('ALEXA_NP_COMMAND', params, function(p)
 		if (p == nil) then done(nil) return end
 		done(tonumber(p.CODE), tonumber(p.RETRY_MS), { to = p.METHOD, wait = tonumber(p.WAIT_MS), amazon = tonumber(p.AMAZON_MS), home = tonumber(p.HOME) })
 	end)

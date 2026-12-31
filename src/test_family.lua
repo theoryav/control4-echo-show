@@ -524,7 +524,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.42' and dot.DRIVER_VERSION == '2026.12.31.28' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.42, Show .24, Echo Device 2026.12.31.28)')
+check(agent.DRIVER_VERSION == '2026.12.31.43' and dot.DRIVER_VERSION == '2026.12.31.29' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.43, Show .24, Echo Device 2026.12.31.29)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1659,6 +1659,37 @@ do
 	A.Usage.save()
 	A.Usage.data = nil
 	check(A.Usage.total(e[503].serial) == 3600, 'room usage: kept across a reload')
+	-- Keep the Group, then one room turned on with Resume Music: one move to that room's Echo
+	do
+		advance(30000)
+		local rcasts, plays, results = {}, 0, {}
+		local castNow = A.AlexaApi.cast
+		local npNow = A.AlexaApi.npCommand
+		A.AlexaApi.cast = function(task, target, done) rcasts[#rcasts + 1] = { task, target } done(200, 'single') end
+		A.AlexaApi.npCommand = function(dev, cmd, done) if (cmd == 'Play') then plays = plays + 1 end done(200) end
+		A.Agent.links = { [503] = { leader = leaderCid, role = 'follower', cluster = 'CL1' }, [leaderCid] = { leader = leaderCid, role = 'leader', cluster = 'CL1' } }
+		A.Agent.clusters = { CL1 = { state = 'PAUSED', task = 'TS7', members = { { serial = e[leaderCid].serial }, { serial = e[503].serial } } } }
+		local c503 = A.Agent.consumers[503]
+		roomSrc[711], roomSrc[712], roomSrc[713] = 0, 0, c503.src
+		local d503 = e[503]
+		d503.npTask = 'TS7'
+		check(A.Agent.resumeOnRooms(503, d503, 'R1') == true, 'room on resume: taken by the agent (music paused on a group)')
+		advance(2100)
+		check(#rcasts == 1 and rcasts[1][1] == 'TS7' and rcasts[1][2].serial == d503.serial and plays == 0, 'room on resume: one move to that room\'s Echo, no Play to the group')
+		check(string.find(A.Agent.resumeNote or '', 'moved to', 1, true) ~= nil, 'room on resume: reported')
+		-- Amazon refuses the move (music gone): falls back to Play, logged clearly
+		advance(30000)
+		A.AlexaApi.cast = function(task, target, done) done(404, 'single', 'gone') end
+		A.Agent.resumeOnRooms(503, d503, 'R2')
+		advance(2100)
+		check(plays == 1 and string.find(A.Agent.resumeNote or '', 'FALLBACK', 1, true) ~= nil, 'room on resume: move refused -> Play to the whole group, logged as FALLBACK')
+		-- music playing (not paused): not taken, ordinary Play
+		A.Agent.clusters.CL1.state = 'PLAYING'
+		check(A.Agent.resumeOnRooms(503, d503, 'R3') == false, 'room on resume: not when the music is already playing')
+		A.AlexaApi.cast, A.AlexaApi.npCommand = castNow, npNow
+		A.Agent.clusters, A.Agent.links = {}, {}
+		roomSrc[711], roomSrc[712], roomSrc[713] = 0, 612, 612
+	end
 	advance(5000)
 	check(string.find(A.Agent.parkNote or '', 'state after the move', 1, true) ~= nil, 'all rooms off: the state after the move is read back and reported')
 	parks = {}

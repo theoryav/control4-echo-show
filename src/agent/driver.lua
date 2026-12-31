@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.42'
+DRIVER_VERSION = '2026.12.31.43'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -1776,6 +1776,69 @@ function Agent.screenHome(dev, done, way)
 	f(dev, done)
 end
 
+-- Room on with Resume Music, music paused on a group: one move to the Echos
+-- whose rooms are on. Rooms turned on together (within 2 s) share one move.
+-- Falls back to Play (the whole group) when no move can be made or Amazon
+-- refuses it (for example the paused music is gone after a long pause).
+Agent.resumeWait = Agent.resumeWait or {}
+function Agent.resumeOnRooms(id, dev, req)
+	local l = Agent.links[id]
+	local leaderId = l and l.leader
+	if (leaderId == nil or l.groupDevice) then return false end
+	local cl
+	for _, c in pairs(Agent.clusters or {}) do if (c.task and c.task == dev.npTask) then cl = c end end
+	if (cl == nil or cl.state ~= 'PAUSED' or #(cl.members or {}) < 2) then return false end
+	local w = Agent.resumeWait[leaderId]
+	if (w) then w.replies[#w.replies + 1] = { id = id, req = req } return true end
+	w = { replies = { { id = id, req = req } }, task = cl.task, members = #cl.members }
+	Agent.resumeWait[leaderId] = w
+	Agent.controlAt = os.time()
+	C4:SetTimer(2000, function()
+		Agent.resumeWait[leaderId] = nil
+		local function answer(code, method)
+			for _, r in ipairs(w.replies) do
+				tell(r.id, 'ALEXA_RESULT', { REQ = r.req, CODE = code and tostring(code) or '', RETRY_MS = '', METHOD = method, WAIT_MS = '', AMAZON_MS = '' })
+			end
+		end
+		local function playGroup(why)
+			Agent.resumeNote = os.date('%H:%M:%S') .. ' room on: ' .. why .. ' -> FALLBACK: Play to the whole group (' .. w.members .. ' Echos; every room may come back on)'
+			dbg('%s', Agent.resumeNote)
+			AlexaApi.npCommand(dev, 'Play', function(code) Agent.resumeNote = Agent.resumeNote .. ' (HTTP ' .. tostring(code) .. ')' answer(code, 'group') end)
+		end
+		local target, task = Agent.moveTarget(leaderId)
+		task = task or w.task
+		if (target == nil or task == nil) then playGroup('no single Echo or group fits the rooms on') return end
+		local app = Agent.appController()
+		if (app == nil) then playGroup('this agent\'s own sign-in not found') return end
+		local leader = Agent.consumers[leaderId]
+		local ldev = leader and leader.label and Agent.devs[leader.label] or dev
+		local function cast(t, extra)
+			Agent.movingSince, Agent.controlAt = os.time(), os.time()
+			AlexaApi.cast(task, t, function(code, how, body)
+				local ok = code and code >= 200 and code < 300
+				if (not ok) then playGroup('move to ' .. tostring(t.label) .. ' refused (HTTP ' .. tostring(code) .. ')') return end
+				C4Groups.used(t.serial)
+				Agent.resumeNote = string.format('%s room on: music moved to %s, which starts it there (HTTP %s, target %s%s)', os.date('%H:%M:%S'), tostring(t.label), tostring(code), tostring(how), extra and (', ' .. extra) or '')
+				dbg('%s', Agent.resumeNote)
+				answer(code, 'move')
+				C4:SetTimer(3000, function() if (Agent.npCheck) then pcall(Agent.npCheck) end end)
+			end, ldev, { controllerId = app, asId = app })
+		end
+		if (target.create) then
+			if (Properties['Make C4 Groups'] == 'Off') then playGroup('no group fits and Make C4 Groups is Off') return end
+			local t0 = AlexaNowMs()
+			C4Groups.create(target.label, target.members, ldev, task, function(serial, why)
+				if (serial == nil) then playGroup('could not make ' .. tostring(target.label) .. ' (' .. tostring(why) .. ')') return end
+				cast({ serial = serial, deviceType = AlexaApi.GROUP_TYPE, members = target.members, label = target.label }, string.format('made in %.1f s', (AlexaNowMs() - t0) / 1000))
+			end)
+			return
+		end
+		if (target.members and #target.members == w.members) then playGroup('every Echo of the group has its room on') return end
+		cast(target)
+	end)
+	return true
+end
+
 local function handleNpCommand(p)
 	Agent.controlAt = os.time()
 	local id = tonumber(p.DEVICE_ID)
@@ -1840,6 +1903,10 @@ local function handleNpCommand(p)
 			end)
 			return
 		end
+		-- a room turned on with Resume Music while its Echo's music is paused on
+		-- a bigger group: move the music to the rooms that are on (the move starts
+		-- it there), so the rooms that are off stay quiet
+		if (p.CMD == 'Play' and p.RESUME == 'Yes' and Agent.resumeOnRooms(id, dev, req)) then return end
 		local function go()
 			AlexaApi.npCommand(dev, tostring(p.CMD or ''), function(code, retryMs, toGroup, timing)
 				tell(id, 'ALEXA_RESULT', { REQ = req, CODE = code and tostring(code) or '', RETRY_MS = retryMs and tostring(retryMs) or '',
@@ -2343,6 +2410,7 @@ function AgentReport()
 		'All rooms off   : ' .. tostring(Properties['When All Rooms Are Off'] or 'Keep the Group'),
 		'Parked music    : ' .. tostring(Agent.parkNote or 'none'),
 		'Room usage      : ' .. (function() local l = Usage.reportLines() return (#l > 0) and (table.concat(l, ', ') .. ' (music playing with the room on, last ' .. Usage.days .. ' days)') or 'none' end)(),
+		'Room on resume  : ' .. tostring(Agent.resumeNote or 'nothing yet'),
 		'Dropout resume  : ' .. (Agent.resumeMinutes() > 0 and ('within ' .. Agent.resumeMinutes() .. ' min') or 'off') .. ' | ' .. tostring(Agent.resume.note or 'nothing yet'),
 		'Screen test     : ' .. tostring(Agent.screenTest or 'not run') .. ' (stop uses: ' .. Agent.HOME_WAY .. ')',
 		'Room put back   : ' .. tostring(Agent.lastRelink or 'none'),

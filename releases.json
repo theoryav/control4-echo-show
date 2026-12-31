@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.61",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.43 + Echo Device 2026.12.31.29: a room turned on moves paused group music to the rooms that are on (FALLBACK Play logged); Keep the Group is the default.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.43",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.61/alexa_account_agent.c4z",
+          "sha256": "42012289945b76d4eb01d806c9eb020dfa52766cc69d7a51b74386f935a07f01"
+        },
+        "echo_device.c4z": {
+          "version": "2026.12.31.29",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.61/echo_device.c4z",
+          "sha256": "da3b4f4240f52ca8550f31698ce009f9f6450ad497dc2c838cae3e05d2677cd0"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.60",
       "status": "beta",
       "critical": false,

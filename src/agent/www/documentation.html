@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Alexa Account Agent</h1>
-<p>Version 2026.12.31.42 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.31.43 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>Holds the Amazon sign-in for every Echo driver in the project: <strong>Echo Show with FireTV</strong> and <strong>Echo Device</strong>. Add one agent, sign in once, and each Echo driver picks its Echo from a list.</p>
 <ul>
@@ -69,6 +69,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.31.43 - When All Rooms Are Off defaults to Keep the Group. A room turned on with Resume Music while its music is paused on a bigger group moves the music to the rooms that are on (one move, which starts it there; rooms turned on together share it), so rooms that are off stay quiet. If no move fits or Amazon refuses it, Play goes to the whole group as before, shown as FALLBACK in the report. Needs Echo Device 2026.12.31.29.</li>
 <li>2026.12.31.42 - After that move the state is read back; if the Echo is still playing it gets one more pause.</li>
 <li>2026.12.31.41 - After every room goes off, the music moved to one Echo is paused there (Amazon starts it playing after a move), and no room is put back while that move runs.</li>
 <li>2026.12.31.40 - When every room goes off and the music goes back to one Echo, it goes to the most used room's Echo in that music (time with music playing and the room on, last 30 days, kept across restarts); with no history or a tie, the group's lead Echo. The report shows room usage.</li>

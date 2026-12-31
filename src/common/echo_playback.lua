@@ -558,7 +558,7 @@ end
 local COMMANDS = { PLAY = 'Play', PAUSE = 'Pause', STOP = 'Pause', SKIP_FWD = 'Next', SKIP_REV = 'Previous' }
 
 -- A transport command: Play, Pause, Next or Previous. done(code) optional.
-function P.command(cmd, done)
+function P.command(cmd, done, extra)
 	if (not P.playbackOn()) then
 		log('playback command ignored (Control Mode is Volume Only)')
 		if (done) then done(nil) end
@@ -578,7 +578,7 @@ function P.command(cmd, done)
 		end
 		P.schedule(AFTER_COMMAND_MS)
 		if (done) then pcall(done, code) end
-	end)
+	end, extra)
 end
 
 --------------------------------------------------------------------------------
@@ -737,13 +737,15 @@ function P.roomResume()
 	if (setting('When Room Turns On') ~= 'Resume Music') then P.schedule(500) return end
 	P.read(function()
 		if (P.np and P.np.state == 'PLAYING') then P.note('room on; already playing') P.schedule() return end
+		-- marked as a room-on resume: the agent can move the music to the rooms
+		-- that are on instead of starting the whole speaker group
 		P.command('Play', function(code)
 			if (ok2xx(code)) then P.note('room on; resumed (HTTP ' .. tostring(code) .. ')') return end
 			P.playRecent(function(c, what)
 				P.note(string.format('room on; nothing to resume (HTTP %s), Recently Played: %s (HTTP %s)', tostring(code), tostring(what), tostring(c)))
 				P.schedule(2000)
 			end)
-		end)
+		end, { RESUME = 'Yes' })
 	end)
 end
 
