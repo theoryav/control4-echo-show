@@ -346,7 +346,8 @@ function P.apply(p)
 	P.np = np
 	P.readAt = os.time()
 	P.refreshUi(false)
-	if (was ~= nil and was.state ~= 'PLAYING' and np.state == 'PLAYING') then pcall(P.follow)
+	-- also the first read after an init: a zone is off until seen playing, and on once it is
+	if ((was == nil or was.state ~= 'PLAYING') and np.state == 'PLAYING') then pcall(P.follow)
 	elseif (np.state == 'PLAYING' and P.followPending) then pcall(P.follow) -- started during the quiet time after a stop
 	elseif (np.state ~= 'PLAYING') then P.followPending = nil end
 	-- a new track: Amazon may fill in its thumbs a moment later, read again soon

@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.66",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device 2026.12.31.32: room follows music started during the quiet time and an Echo already playing after an init; Alexa Account Agent 2026.12.31.46.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.46",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.66/alexa_account_agent.c4z",
+          "sha256": "7a0e9f06715247d8a44c3a21a5fc2cd275174a23fe2c19c4832eca2a0b56d973"
+        },
+        "echo_device.c4z": {
+          "version": "2026.12.31.32",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.66/echo_device.c4z",
+          "sha256": "fba664b1e84b7817829f2a09b3bf6078376d3c79c56af72b43c768a017cedf85"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.65",
       "status": "beta",
       "critical": false,
