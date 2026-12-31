@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.32",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.14: Speaker Group Timing Test files its group under an Alexa group named C4 (made once, with no Echos in it).",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.14",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.32/alexa_account_agent.c4z",
+          "sha256": "6fb856da08babca83288f7e89e54dbcf417aef730197e6b51ab0c654abce4fb1"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.31",
       "status": "beta",
       "critical": false,

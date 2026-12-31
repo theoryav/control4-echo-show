@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.13'
+DRIVER_VERSION = '2026.12.31.14'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -771,6 +771,8 @@ local NP_PATHS = {
 	screen = function(dev) return '/api/entertainment/v1/screen' end,
 	collections = function(dev) return '/api/entertainment/v1/mediaCollections' end,
 	providers = function(dev) return '/api/music/allowedProviders' end,
+	home_groups = function(dev) return '/api/phoenix/group/' end,
+	speaker_groups = function(dev) return '/api/wholeHomeAudio/v1/groups' end,
 }
 
 maskIds = function(text)
@@ -824,7 +826,7 @@ end
 function AgentNowPlayingProbe(args, ctx)
 	args = args or {}
 	local which = tostring(args.endpoint or 'player')
-	if (NP_PATHS[which] == nil and which ~= 'section' and which ~= 'targets') then return 'endpoint must be one of: sessions, sessions_dev, player, state, queue, history, recent, screen, collections, providers, section, targets' end
+	if (NP_PATHS[which] == nil and which ~= 'section' and which ~= 'targets') then return 'endpoint must be one of: sessions, sessions_dev, player, state, queue, history, recent, screen, collections, providers, section, targets, home_groups, speaker_groups' end
 	local label = args.label
 	if (label == nil or label == '') then
 		for _, c in pairs(Agent.consumers) do if (c.label) then label = c.label break end end
@@ -895,7 +897,37 @@ function AgentGroupTest()
 			end)
 		end)
 	end
-	AlexaApi.raw('POST', '/api/wholeHomeAudio/v2/groups/', AlexaApi.groupBody(name, picks), function(code, body)
+	local function findSpace(body)
+		local t = AlexaJsonDecode(body or '')
+		local list = type(t) == 'table' and (t.applianceGroups or t.groups or t) or {}
+		for _, g in ipairs(type(list) == 'table' and list or {}) do
+			if (type(g) == 'table' and g.name == AlexaApi.SPACE_NAME) then return g.entityId or g.groupId or g.id end
+		end
+		return nil
+	end
+	local function withSpace(go)
+		AlexaApi.raw('GET', '/api/phoenix/group/', '', function(code, body)
+			local sid = (code == 200) and findSpace(body) or nil
+			if (sid) then gtNote('Alexa group %s found', AlexaApi.SPACE_NAME) return go(sid) end
+			if (code ~= 200) then gtNote('reading Alexa groups: HTTP %s %s', tostring(code), gtShort(body)) return finish() end
+			gtNote('creating Alexa group %s (no Echos in it)', AlexaApi.SPACE_NAME)
+			AlexaApi.raw('POST', '/api/phoenix/group/', AlexaApi.spaceBody(), function(c2, b2)
+				gtNote('create Alexa group: HTTP %s %s', tostring(c2), gtShort(b2))
+				if (not (c2 and c2 >= 200 and c2 < 300)) then return finish() end
+				local t = AlexaJsonDecode(b2 or '')
+				local sid2 = type(t) == 'table' and (t.entityId or t.groupId or t.id) or nil
+				if (sid2) then return go(sid2) end
+				AlexaApi.raw('GET', '/api/phoenix/group/', '', function(c3, b3)
+					local sid3 = (c3 == 200) and findSpace(b3) or nil
+					if (sid3 == nil) then gtNote('Alexa group %s not found after creating it', AlexaApi.SPACE_NAME) return finish() end
+					go(sid3)
+				end)
+			end)
+		end)
+	end
+	withSpace(function(spaceId)
+	g.t0 = AlexaNowMs()
+	AlexaApi.raw('POST', '/api/wholeHomeAudio/v2/groups/', AlexaApi.groupBody(name, picks, spaceId), function(code, body)
 		gtNote('create: HTTP %s %s', tostring(code), gtShort(body))
 		if (not (code and code >= 200 and code < 300)) then return finish() end
 		local data = AlexaJsonDecode(body or '') or {}
@@ -924,6 +956,7 @@ function AgentGroupTest()
 			end)
 		end
 		poll()
+	end)
 	end)
 	return 'started: see Group test in the agent report'
 end

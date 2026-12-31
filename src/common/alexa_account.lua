@@ -749,12 +749,17 @@ function AlexaApi.castBody(task, target)
 end
 -- Speaker groups (Alexa "multi-room music" groups).
 AlexaApi.GROUP_TYPE = 'A3C9PE6TNYLTCH'
-function AlexaApi.groupBody(name, members)
+AlexaApi.SPACE_NAME = 'C4'
+function AlexaApi.spaceBody()
+	return string.format('{"groupType":"APPLIANCE","name":"%s","applianceIds":[],"alexaEnabledDeviceIdentifiers":[],"childIds":[]}', AlexaApi.SPACE_NAME)
+end
+function AlexaApi.groupBody(name, members, spaceId)
 	local list = {}
 	for _, m in ipairs(members) do
 		list[#list + 1] = string.format('{"dsn":"%s","deviceType":"%s","speakerChannel":"all"}', jsonEscape(tostring(m.serial)), jsonEscape(tostring(m.deviceType)))
 	end
-	return string.format('{"groupType":"%s","name":"%s","members":[%s]}', AlexaApi.GROUP_TYPE, jsonEscape(tostring(name)), table.concat(list, ','))
+	local space = spaceId and string.format(',"spaceId":"%s"', jsonEscape(tostring(spaceId))) or ''
+	return string.format('{"groupType":"%s","name":"%s"%s,"members":[%s]}', AlexaApi.GROUP_TYPE, jsonEscape(tostring(name)), space, table.concat(list, ','))
 end
 function AlexaApi.raw(method, path, body, done)
 	withSession(function(ok)
