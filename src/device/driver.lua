@@ -1,5 +1,5 @@
 --[[
-	Echo Device - Volume Only - THEORY
+	Echo Device - THEORY
 
 	Control4 volume, mute and Do Not Disturb for an Amazon Echo without Fire TV
 	(Echo, Echo Dot, Echo Studio, Echo Show without Fire TV...). Everything goes
@@ -17,7 +17,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.8'
+DRIVER_VERSION = '2026.12.30.9'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -416,7 +416,7 @@ end
 
 function EchoDeviceReport()
 	return table.concat({
-		'Echo Device - Volume Only ' .. DRIVER_VERSION,
+		'Echo Device ' .. DRIVER_VERSION,
 		'Status          : ' .. tostring(Properties['Status']),
 		'Account agent   : ' .. tostring(Properties['Alexa Account Agent']),
 		'Room            : ' .. tostring(Properties['Room Connections']),
@@ -440,7 +440,7 @@ end
 local function addonsSetup()
 	pcall(function()
 		HubReporter.Setup({
-			name = 'Echo Device - Volume Only',
+			name = 'Echo Device',
 			version = DRIVER_VERSION,
 			actions = {
 				{ id = 'echo_report', label = 'Echo Device Report', readonly = true,

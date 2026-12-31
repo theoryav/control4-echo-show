@@ -15,7 +15,7 @@ PACKAGES = {
                                           'hub_reporter.lua', 'theory_updater.lua']),
     'alexa_account_agent.c4z': ('agent',  ['alexa_account.lua', 'hub_reporter.lua', 'theory_updater.lua',
                                           'www/alexa/signin.html']),
-    'echo_device_volume.c4z': ('volume', ['alexa_link.lua', 'echo_volume.lua', 'echo_controls.lua',
+    'echo_device.c4z':        ('device', ['alexa_link.lua', 'echo_volume.lua', 'echo_controls.lua',
                                           'hub_reporter.lua', 'theory_updater.lua']),
 }
 

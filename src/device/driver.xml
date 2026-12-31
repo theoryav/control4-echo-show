@@ -1,11 +1,11 @@
 <devicedata>
 	<manufacturer>THEORY</manufacturer>
-	<name>Echo Device - Volume Only</name>
+	<name>Echo Device</name>
 	<model>Amazon Echo (no Fire TV)</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/30/2026 19:00</created>
-	<modified>12/30/2026 19:50</modified>
-	<version>2026123008</version>
+	<modified>12/30/2026 19:55</modified>
+	<version>2026123009</version>
 	<control>lua_gen</control>
 	<controlmethod>ip</controlmethod>
 	<driver>DriverWorks</driver>

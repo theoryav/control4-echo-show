@@ -1,6 +1,6 @@
 --[[
 	Echo volume, mute and Do Not Disturb model for THEORY Echo drivers.
-	Shared by the Echo Show with FireTV driver and the Echo Device - Volume Only
+	Shared by the Echo Show with FireTV driver and the Echo Device
 	driver. It knows nothing about how requests reach Amazon: the host passes
 	functions that do that.
 

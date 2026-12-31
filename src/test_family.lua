@@ -1,5 +1,5 @@
 -- Simulated Control4 project with several THEORY Echo drivers at once:
--- Alexa Account Agent, two Echo Device - Volume Only drivers and an Echo Show
+-- Alexa Account Agent, two Echo Device drivers and an Echo Show
 -- with FireTV. Each driver runs in its own sandbox with its own C4 object,
 -- Properties and PersistData; C4:SendToDevice is delivered between them.
 -- Run from the repo root:  lua src/test_family.lua
@@ -289,14 +289,14 @@ fresh.ExecuteCommand('ALEXA_SHARE_REQUEST', { AGENT_ID = 30 })
 settle()
 check(#pending == 0, 'show (new): nothing to share without a sign-in')
 
--- Volume Only drivers added before the agent: they say what is missing.
-local dot = newDriver(20, 'volume', 'echo_device_volume.c4z')
+-- Echo Device drivers added before the agent: they say what is missing.
+local dot = newDriver(20, 'device', 'echo_device.c4z')
 local ok1 = pcall(start, dot)
 check(ok1, 'volume: first start with empty PersistData does not error')
 check(dot.Properties['Status'] == 'Add the Alexa Account Agent to the project', 'volume: asks for the agent')
 check(dot.Properties['Alexa Account Agent'] == 'None - add the Alexa Account Agent to the project', 'volume: agent line says none found')
 check(dot.vars.DO_NOT_DISTURB == '0' and dot.vars.MUTED == '0', 'volume: variables created')
-local studio = newDriver(21, 'volume', 'echo_device_volume.c4z', nil)
+local studio = newDriver(21, 'device', 'echo_device.c4z', nil)
 studio.PersistData = nil -- even no PersistData table at all
 local ok2, err2 = pcall(start, studio)
 check(ok2, 'volume: first start with no PersistData table does not error ' .. tostring(err2))
@@ -320,11 +320,11 @@ check(string.find(show.Properties['Alexa Account Agent'] or '', '(connected)', 1
 check(string.find(dot.Properties['Alexa Account Agent'] or '', '(connected)', 1, true) ~= nil, 'volume: read-only agent line says connected')
 check(show.Properties['Alexa Device'] == 'Test Show', 'upgrade: Show keeps its chosen Echo')
 
--- The agent's hello reaches the Volume Only drivers (they loaded first)
+-- The agent's hello reaches the Echo Device drivers (they loaded first)
 advance(50) run(500)
 check(dot.Properties['Status'] == 'Choose the Echo in Alexa Device', 'volume: asks for an Echo once linked')
 check((dot.lists or {})['Alexa Device'] == 'Test Show,Test Dot,Test Studio', 'volume: device list from the agent')
-check(agent.Properties['Linked Echo Drivers'] == '4', 'agent: four linked drivers (two Volume Only, two Echo Shows)')
+check(agent.Properties['Linked Echo Drivers'] == '4', 'agent: four linked drivers (two Echo Device, two Echo Shows)')
 
 -- A share offer nobody asked for is ignored
 agent.ExecuteCommand('ALEXA_SHARE_TOKEN', { TOKEN = 'Atnr|other', REGION = 'amazon.com' })
@@ -518,7 +518,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.30.3' and dot.DRIVER_VERSION == '2026.12.30.8' and show.DRIVER_VERSION == '2026.12.30.4', 'versions (agent .3, Show .4, Volume Only .8)')
+check(agent.DRIVER_VERSION == '2026.12.30.9' and dot.DRIVER_VERSION == '2026.12.30.9' and show.DRIVER_VERSION == '2026.12.30.4', 'versions (agent .9, Show .4, Echo Device .9)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -529,13 +529,13 @@ check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes
 local U = dot.TheoryUpdater
 local manifest = { releases = {
 	{ version = '2026.12.31.1', status = 'beta', files = {
-		['echo_device_volume.c4z'] = { version = '2026.12.31.1', url = 'u', sha256 = 'x' } } },
+		['echo_device.c4z'] = { version = '2026.12.31.1', url = 'u', sha256 = 'x' } } },
 	{ version = '2026.12.30.3', status = 'beta', files = {
 		['echo_show_firetv.c4z'] = { version = '2026.12.30.3', url = 'u', sha256 = 'x' },
-		['echo_device_volume.c4z'] = { version = '2026.12.30.3', url = 'u', sha256 = 'x' },
+		['echo_device.c4z'] = { version = '2026.12.30.3', url = 'u', sha256 = 'x' },
 		['alexa_account_agent.c4z'] = { version = '2026.12.30.3', url = 'u', sha256 = 'x' } } },
 } }
-check(#U.NewerThan(U.EntriesFor(manifest, 'echo_device_volume.c4z'), '2026.12.30.3') == 1, 'updates: volume driver offered its own new release')
+check(#U.NewerThan(U.EntriesFor(manifest, 'echo_device.c4z'), '2026.12.30.3') == 1, 'updates: volume driver offered its own new release')
 check(#U.NewerThan(U.EntriesFor(manifest, 'echo_show_firetv.c4z'), '2026.12.30.3') == 0, 'updates: Echo Show not offered a volume-only release')
 check(#U.NewerThan(U.EntriesFor(manifest, 'alexa_account_agent.c4z'), '2026.12.30.3') == 0, 'updates: agent not offered it either')
 check(#U.NewerThan(U.EntriesFor(manifest, 'echo_show_firetv.c4z'), '2026.12.30.1') == 1, 'updates: Echo Show 2026.12.30.1 is offered 2026.12.30.3')
@@ -653,11 +653,11 @@ start(sh) advance(50) amazon() advance(50)
 check(sh.Properties['Alexa Refresh Token'] == 'Atnr|show-token', 'other account: Show keeps its own sign-in')
 check(sh.AccountMode() == 'own', 'other account: Show stays on its own sign-in')
 
--- 11. Room connections (Echo Device - Volume Only: one media player proxy).
+-- 11. Room connections (Echo Device: one media player proxy).
 resetWorld()
 local function roomWorld(opts)
 	opts = opts or {}
-	local v = newDriver(40, 'volume', 'echo_device_volume.c4z')
+	local v = newDriver(40, 'device', 'echo_device.c4z')
 	local binds, providers = {}, {}
 	v.binds = binds
 	if (opts.endpointTaken) then providers[4011] = 99 end

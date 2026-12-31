@@ -1,7 +1,7 @@
 --[[
 	Link from an Echo driver to the Alexa Account Agent, which holds the Amazon
 	sign-in for the project. Shared by Echo Show with FireTV and Echo Device -
-	Volume Only.
+	Echo Device.
 
 	Messages (C4:SendToDevice):
 	  driver -> agent  ALEXA_HELLO   {DEVICE_ID, LABEL, HAS_SIGNIN}

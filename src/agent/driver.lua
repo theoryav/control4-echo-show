@@ -2,7 +2,7 @@
 	Alexa Account Agent - THEORY
 
 	One Amazon sign-in for every Echo driver in the project (Echo Show with
-	FireTV and Echo Device - Volume Only).
+	FireTV and Echo Device).
 	The agent holds the sign-in, lists the account's Echo devices, sends every
 	request to Amazon through one queue (so they are paced in one place), and
 	reads volume, mute and Do Not Disturb for all linked Echos with one request
@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.3'
+DRIVER_VERSION = '2026.12.30.9'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -36,7 +36,7 @@ require('alexa_account')
 
 local DEBUG_TIMEOUT_MS = 10 * 60 * 1000
 local SHOW_FILE = 'echo_show_firetv.c4z'
-local VOLUME_FILE = 'echo_device_volume.c4z'
+local VOLUME_FILE = 'echo_device.c4z'
 
 Agent = Agent or {}
 Agent.consumers = Agent.consumers or {}   -- device id -> { label = , seen = os.time() }

@@ -15,9 +15,9 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Alexa Account Agent</h1>
-<p>Version 2026.12.30.3 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.30.9 &middot; THEORY &middot; Steven Stogrin</p>
 
-<p>Holds the Amazon sign-in for every Echo driver in the project: <strong>Echo Show with FireTV</strong> and <strong>Echo Device - Volume Only</strong>. Add one agent, sign in once, and each Echo driver picks its Echo from a list.</p>
+<p>Holds the Amazon sign-in for every Echo driver in the project: <strong>Echo Show with FireTV</strong> and <strong>Echo Device</strong>. Add one agent, sign in once, and each Echo driver picks its Echo from a list.</p>
 <ul>
 <li>Every request to Amazon from the Echo drivers goes through the agent one at a time, so they are paced in one place.</li>
 <li>The agent reads the volume, mute and Do Not Disturb state of every linked Echo with one request each, every <em>Feedback Refresh</em> seconds, and passes each driver its own Echo's state.</li>
@@ -29,7 +29,7 @@ th { background: #f5f5f5; }
 <ol>
 <li>Add <strong>Alexa Account Agent</strong> to the project (Agents).</li>
 <li>If an <strong>Echo Show with FireTV</strong> driver signed in by itself in an earlier version, the agent takes that sign-in by itself. Otherwise open the agent's <strong>Alexa Sign-in</strong> tab, choose the <em>Alexa Region</em> first, sign in to Amazon in your browser and paste back the address of the page you land on. Your password never goes into Control4.</li>
-<li><em>Echo Devices</em> then lists the speakers on the account. Add an Echo Device - Volume Only driver for each Echo and pick it in that driver's <em>Alexa Device</em>.</li>
+<li><em>Echo Devices</em> then lists the speakers on the account. Add an Echo Device driver for each Echo and pick it in that driver's <em>Alexa Device</em>.</li>
 </ol>
 
 <h2>Properties</h2>
@@ -40,7 +40,7 @@ th { background: #f5f5f5; }
 <tr><td>Alexa Sign-in Link / Alexa Sign-in Address</td><td>For signing in without the tab: run <em>Alexa: Create Sign-in Link</em>, open the link, then paste the final page address here.</td></tr>
 <tr><td>Alexa Refresh Token</td><td>Password field. Filled in by sign-in.</td></tr>
 <tr><td>Echo Devices</td><td>Read only. The Echo devices on the account.</td></tr>
-<tr><td>Linked Echo Drivers</td><td>Read only. How many Echo Device - Volume Only drivers use this agent.</td></tr>
+<tr><td>Linked Echo Drivers</td><td>Read only. How many Echo drivers (Echo Show with FireTV and Echo Device) use this agent.</td></tr>
 <tr><td>Feedback Refresh</td><td>How often volume, mute and Do Not Disturb are read for the linked Echos: Off, 15, 30 (default) or 60 seconds.</td></tr>
 <tr><td>Updates</td><td>Current Version, Server Version, Available Versions, Automatic Updates, Stable Days and Update Status, as in every THEORY driver.</td></tr>
 <tr><td>Debug Mode</td><td>Off (default) / On. Turns itself Off after 10 minutes.</td></tr>
@@ -66,6 +66,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.30.9 - Finds Echo Device drivers by their new file name, echo_device.c4z.</li>
 <li>2026.12.30.3 - First release.</li>
 </ul>
 </body>
