@@ -524,7 +524,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.44' and dot.DRIVER_VERSION == '2026.12.31.29' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.44, Show .24, Echo Device 2026.12.31.29)')
+check(agent.DRIVER_VERSION == '2026.12.31.45' and dot.DRIVER_VERSION == '2026.12.31.30' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.45, Show .24, Echo Device 2026.12.31.30)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1973,6 +1973,32 @@ do
 	check(w.AlexaLink.cfg.groupVolume() == true, 'Volume Controls: All Echos Playing Together')
 end
 
+-------------------------------------------------------------------------------
+-- Documentation: every property, action, programming command and event in
+-- driver.xml is described in the Documentation tab (outside Version history)
+-------------------------------------------------------------------------------
+do
+	local function read(path) local f = io.open(path, 'r') if (not f) then return nil end local t = f:read('*a') f:close() return t end
+	local function unescape(t) return (t:gsub('&amp;', '&'):gsub('&lt;', '<'):gsub('&gt;', '>'):gsub('&#39;', "'"):gsub('&quot;', '"')) end
+	for _, drv in ipairs({ 'agent', 'device', 'driver' }) do
+		local xml, doc = read(drv .. '/driver.xml'), read(drv .. '/www/documentation.html')
+		if (xml and doc) then
+			doc = unescape(doc)
+			local cut = doc:find('Version history', 1, true)
+			if (cut) then doc = doc:sub(1, cut) end
+			doc = doc:gsub('<[^>]*>', ' ')
+			local missing = {}
+			local function need(name)
+				if (name and not name:find('^Header') and not doc:find(unescape(name), 1, true)) then missing[#missing + 1] = name end
+			end
+			for b in xml:gmatch('<property>(.-)</property>') do need(b:match('<name>(.-)</name>')) end
+			for b in xml:gmatch('<action>(.-)</action>') do need(b:match('<name>(.-)</name>')) end
+			for b in xml:gmatch('<command>(.-)</command>') do if (b:find('<name>', 1, true)) then need(b:match('<name>(.-)</name>')) end end
+			for b in xml:gmatch('<event>(.-)</event>') do need(b:match('<name>(.-)</name>')) end
+			check(#missing == 0, 'documentation (' .. drv .. '): every property, action, command and event described' .. ((#missing > 0) and (' - missing: ' .. table.concat(missing, ', ')) or ''))
+		end
+	end
+end
 -------------------------------------------------------------------------------
 -- Resume after a dropout
 -------------------------------------------------------------------------------

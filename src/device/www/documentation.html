@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Echo Device</h1>
-<p>Version 2026.12.31.29 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.31.30 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>An Amazon Echo without Fire TV (Echo, Echo Dot, Echo Studio, Echo Show...) as a listen source in its Control4 room, with volume, mute and Do Not Disturb. Selecting the Echo turns the room's audio on, and the room's volume slider, buttons and mute then control the Echo. With Control Mode set to Volume and Playback it also shows and controls what the Echo plays. It uses Amazon's Alexa web service through the <strong>Alexa Account Agent</strong>, which holds the Amazon sign-in.</p>
 <div class="note">This uses Amazon's Alexa web service, which Amazon does not publish. An Amazon change can stop it working.</div>
@@ -65,7 +65,7 @@ th { background: #f5f5f5; }
 <tr><td>Volume Method</td><td>Auto (default), Direct or Routine.</td></tr>
 <tr><td>Volume Level</td><td>Read only. The volume Control4 shows (0-100).</td></tr>
 <tr><td>Do Not Disturb</td><td>Read only. On, Off, or Unknown before the first reading.</td></tr>
-<tr><td>Keypad LED On Color / Off Color</td><td>LED colours for the keypad button links.</td></tr>
+<tr><td>Keypad LED On Color / Keypad LED Off Color</td><td>LED colours for the keypad button links.</td></tr>
 <tr><td>Last Commands Received</td><td>Read only. The last 10 commands from Control4.</td></tr>
 <tr><td>Updates</td><td>Current Version, Server Version, Available Versions, Automatic Updates, Stable Days and Update Status.</td></tr>
 <tr><td>Debug Mode</td><td>Off (default) / On. Turns itself Off after 10 minutes.</td></tr>
@@ -76,7 +76,7 @@ th { background: #f5f5f5; }
 <tr><th>Action</th><th>Description</th></tr>
 <tr><td>Read Volume Now</td><td>Reads the Echo's volume and Do Not Disturb now and prints the volume.</td></tr>
 <tr><td>Toggle Do Not Disturb</td><td>Turns Do Not Disturb on or off on the Echo.</td></tr>
-<tr><td>Night Mode Toggle / On / Off</td><td>Changes the Night Mode setting.</td></tr>
+<tr><td>Night Mode Toggle / Night Mode On / Night Mode Off</td><td>Changes the Night Mode setting.</td></tr>
 <tr><td>Read Now Playing</td><td>Reads what the Echo is playing now (Volume and Playback only) and prints it to the Lua output.</td></tr>
 <tr><td>Play, Pause, Next Track, Previous Track</td><td>Transport commands to the Echo (Volume and Playback only).</td></tr>
 <tr><td>Hide Speaker from Navigators</td><td>Hides Echo Device Speaker from the Navigators in every room. Echo Device stays visible as the source.</td></tr>
@@ -124,6 +124,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.31.30 - Documentation: every property and action named in full.</li>
 <li>2026.12.31.29 - The Play sent when a room turns on with Resume Music is marked as a room-on resume, so the agent can move the music to the rooms that are on instead of starting the whole speaker group. Needs Alexa Account Agent 2026.12.31.43.</li>
 <li>2026.12.31.28 - A room that was dropped from a speaker group and is put back on that group's source asks the agent to add its Echo back to the music (nothing is resumed on this Echo). Needs Alexa Account Agent 2026.12.31.32.</li>
 <li>2026.12.31.27 - When this room picks another Echo Device's source while that Echo plays, the agent adds this room's Echo to the music (to a saved group with those Echos, or a C4 group it makes). Needs Alexa Account Agent 2026.12.31.19.</li>

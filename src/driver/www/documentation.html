@@ -123,7 +123,7 @@ The driver appears in your Amazon account as a registered device named "Control4
 <tr><td>On Power Off</td><td><strong>Sleep (Alexa home screen)</strong> (default), Fire TV Home, or Do Nothing.</td></tr>
 <tr><th colspan="2">Controls</th></tr>
 <tr><td>Volume Control</td><td><strong>Off</strong> (default): volume buttons are ignored. <strong>Alexa Cloud</strong>: volume through the Alexa web service (see Volume). <strong>Fire TV Key</strong>: sends Fire TV volume keys. The Echo Show ignores these (tested), but other Fire TV devices may not.</td></tr>
-<tr><td>MENU / GUIDE / INFO / Red / Green / Yellow / Blue / STAR / POUND Button</td><td>What each button does: Home, Back, Menu, Guide (Fire TV <code>epg</code>), Backspace, Play/Pause, Fire TV Settings, Open Fire TV, Sleep or Do Nothing. Defaults: MENU Menu, GUIDE Home, INFO Menu, STAR Backspace, the others Do Nothing.</td></tr>
+<tr><td>MENU Button / GUIDE Button / INFO Button / Red Button / Green Button / Yellow Button / Blue Button / STAR Button / POUND Button</td><td>What each button does: Home, Back, Menu, Guide (Fire TV <code>epg</code>), Backspace, Play/Pause, Fire TV Settings, Open Fire TV, Sleep or Do Nothing. Defaults: MENU Menu, GUIDE Home, INFO Menu, STAR Backspace, the others Do Nothing.</td></tr>
 <tr><td>Number Buttons</td><td><strong>Type Digits</strong> (default): 0-9 type into the text field on screen (search, PIN). Do Nothing: ignored.</td></tr>
 <tr><td>Remote Tile Selects Echo Show</td><td><strong>On</strong> (default): opening the remote tile in a room makes the Echo Show that room's source if it isn't already. Off: the tile only opens the remote.</td></tr>
 <tr><td>Reselect Room Source</td><td>Off (default). Turn On only if the remote stops working inside an app launched from a minidriver. The Echo Show is then reselected as the room source so keys reach this driver directly.</td></tr>
@@ -139,7 +139,7 @@ The driver appears in your Amazon account as a registered device named "Control4
 <tr><td>Alexa Status</td><td>Read only. Sign-in and volume status.</td></tr>
 <tr><th colspan="2">Do Not Disturb and Keypads</th></tr>
 <tr><td>Do Not Disturb</td><td>Read only. On, Off, or Unknown before the first reading.</td></tr>
-<tr><td>Keypad LED On Color / Off Color</td><td>LED colours for the Do Not Disturb and Mute button links (default red / off).</td></tr>
+<tr><td>Keypad LED On Color / Keypad LED Off Color</td><td>LED colours for the Do Not Disturb and Mute button links (default red / off).</td></tr>
 <tr><th colspan="2">Diagnostics</th></tr>
 <tr><td>Mini Apps</td><td>Read only. The apps bound to App 1-25 and the package each launches.</td></tr>
 <tr><td>Last Commands Received</td><td>Read only. The last 10 commands from Control4, newest first.</td></tr>
@@ -154,6 +154,7 @@ The driver appears in your Amazon account as a registered device named "Control4
 <h2>Actions</h2>
 <table>
 <tr><th>Action</th><th>Description</th></tr>
+<tr><td>Toggle Do Not Disturb</td><td>Turns the Echo's Do Not Disturb on or off.</td></tr>
 <tr><td>Show Pairing PIN on Echo</td><td>Starts pairing. Wakes the remote service and asks the Echo to show a PIN.</td></tr>
 <tr><td>Unpair</td><td>Forgets the stored token.</td></tr>
 <tr><td>Open Fire TV</td><td>Opens the Fire TV home screen.</td></tr>
