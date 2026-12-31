@@ -518,7 +518,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.30.9' and dot.DRIVER_VERSION == '2026.12.30.14' and show.DRIVER_VERSION == '2026.12.30.4', 'versions (agent .9, Show .4, Echo Device .14)')
+check(agent.DRIVER_VERSION == '2026.12.30.9' and dot.DRIVER_VERSION == '2026.12.30.15' and show.DRIVER_VERSION == '2026.12.30.4', 'versions (agent .9, Show .4, Echo Device .15)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -754,6 +754,28 @@ do
 	advance(9000)
 	check(sent == '30' and results[1] and results[1].ok == true, 'hub test: room that forwards the level is reported OK')
 	check(rv.VolumeTest.driver({}, {}) ~= nil, 'hub test: driver test needs a level')
+
+	-- speaker hidden from the Navigators once
+	local hides = {}
+	function rv.C4:SendToDevice(target, cmd, params)
+		if (cmd == 'SET_DEVICE_HIDDEN_STATE') then hides[#hides + 1] = { room = target, p = params } end
+	end
+	function rv.C4:GetDevicesByC4iName(name) if (name == 'roomdevice.c4i') then return { [70] = 'A', [71] = 'B' } end return {} end
+	local spkId = select(2, rv.RoomConnect.proxies())
+	rv.PersistData.speakerHidden = nil
+	rv.SpeakerHide.firstInit()
+	check(#hides == 2 and hides[1].p.PROXY_GROUP == 'ALL' and hides[1].p.IS_HIDDEN == true and hides[1].p.DEVICE_ID == spkId and spkId ~= nil, 'speaker: hidden in every room, all menus (speaker ' .. tostring(spkId) .. ')')
+	check(rv.PersistData.speakerHidden == true, 'speaker: remembered as hidden once')
+	hides = {}
+	rv.SpeakerHide.firstInit()
+	check(#hides == 0, 'speaker: not hidden again after a reboot or update (stays as set in Composer)')
+	rv.ExecuteCommand('LUA_ACTION', { ACTION = 'HIDE_SPEAKER' })
+	check(#hides == 2, 'speaker: Hide Speaker from Navigators action hides it again')
+	check(string.find(rv.EchoDeviceReport(), 'Speaker hidden', 1, true) ~= nil, 'speaker: report shows hide status')
+	rv.PersistData.speakerHidden = nil
+	function rv.C4:GetDevicesByC4iName() return {} end
+	rv.SpeakerHide.firstInit()
+	check(rv.PersistData.speakerHidden == nil, 'speaker: no rooms found, so it tries again next start')
 end
 
 io.write(string.format('%d passed, %d failed\n', passed, failed))

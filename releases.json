@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.30.15",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device: hides Echo Device Speaker from the Navigators once (every room, all menus), so only Echo Device shows as the source. If you show it again in Composer it stays shown; new action Hide Speaker from Navigators hides it again. Also runs once on an update from 2026.12.30.14. No connection or proxy changes: installs over 2026.12.30.14 with no re-add.",
+      "files": {
+        "echo_device.c4z": {
+          "version": "2026.12.30.15",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.15/echo_device.c4z",
+          "sha256": "a5c0e1e510be2bc67234b4d56748e605e71bee01d850130d63d807bf30ab660f"
+        }
+      }
+    },
+    {
       "version": "2026.12.30.14",
       "status": "beta",
       "critical": false,

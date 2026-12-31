@@ -19,7 +19,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.14'
+DRIVER_VERSION = '2026.12.30.15'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -227,6 +227,7 @@ function ExecuteCommand(strCommand, tParams)
 			SayHello()
 		elseif (strCommand == 'DIAGNOSTICS') then print(EchoDeviceReport())
 		elseif (strCommand == 'ROOM_CONNECT') then RoomConnect.run()
+		elseif (strCommand == 'HIDE_SPEAKER') then SpeakerHide.run(true)
 		elseif (EchoControls.execute(strCommand, tParams)) then -- Do Not Disturb, Mute, Volume Up/Down
 		else
 			dbg('unhandled command: %s', tostring(strCommand))
@@ -449,6 +450,45 @@ function RoomConnect.firstInit()
 end
 
 --------------------------------------------------------------------------------
+-- Echo Device Speaker is only the room's volume target: hide it from the
+-- Navigators once (every room, every menu). Echo Device stays visible as the
+-- source. PersistData.speakerHidden keeps a speaker someone unhid in Composer
+-- from being hidden again after a reboot or update.
+--------------------------------------------------------------------------------
+SpeakerHide = { status = 'Not run' }
+
+function SpeakerHide.run(manual)
+	local _, spk = RoomConnect.proxies()
+	if (not spk) then
+		SpeakerHide.status = 'Speaker device not found'
+		return false
+	end
+	local rooms = 0
+	pcall(function()
+		for roomId in pairs(C4:GetDevicesByC4iName('roomdevice.c4i') or {}) do
+			C4:SendToDevice(roomId, 'SET_DEVICE_HIDDEN_STATE', { PROXY_GROUP = 'ALL', DEVICE_ID = spk, IS_HIDDEN = true })
+			rooms = rooms + 1
+		end
+	end)
+	if (rooms == 0) then
+		SpeakerHide.status = 'No rooms found'
+		return false
+	end
+	SpeakerHide.status = string.format('Hidden in %d room(s)%s', rooms, manual and ' (by action)' or '')
+	dbg('speaker %s %s', tostring(spk), SpeakerHide.status)
+	return true
+end
+
+function SpeakerHide.firstInit()
+	PersistData = PersistData or {}
+	if (PersistData.speakerHidden) then
+		SpeakerHide.status = 'Hidden once already (left as set in Composer)'
+		return
+	end
+	if (SpeakerHide.run(false)) then PersistData.speakerHidden = true end
+end
+
+--------------------------------------------------------------------------------
 -- Volume tests for the Driver Hub (not read-only: need "All actions").
 -- Level capped at 50; the Echo's level is put back afterwards.
 --------------------------------------------------------------------------------
@@ -560,6 +600,7 @@ function EchoDeviceReport()
 		'Volume method   : ' .. tostring(EV and (Properties['Volume Method'] == 'Routine' or Echo.directRefused) and 'routine' or 'direct'),
 		'Do Not Disturb  : ' .. tostring(Properties['Do Not Disturb']),
 		'Waiting to send : ' .. tostring(Echo.target) .. (Echo.setting and ' (sending)' or '') .. (Echo.cooling and ' (pausing)' or ''),
+		'Speaker hidden  : ' .. tostring(SpeakerHide and SpeakerHide.status),
 		'Last commands   : ' .. tostring(Properties['Last Commands Received']),
 	}, '\n')
 end
@@ -614,6 +655,9 @@ function OnDriverLateInit()
 	-- room connections: once, now that init has finished (first add only)
 	local okRoom, errRoom = pcall(RoomConnect.firstInit)
 	if (not okRoom) then dbg('room connections: %s', tostring(errRoom)) end
+	-- speaker device: hide from the Navigators once (also on an update from an earlier version)
+	local okHide, errHide = pcall(SpeakerHide.firstInit)
+	if (not okHide) then dbg('speaker hide: %s', tostring(errHide)) end
 	-- the agent may load after this driver: try again shortly
 	Link.retry = C4:SetTimer(15000, function()
 		Link.retry = nil

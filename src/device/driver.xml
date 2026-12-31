@@ -4,8 +4,8 @@
 	<model>Amazon Echo (no Fire TV)</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/30/2026 19:00</created>
-	<modified>12/30/2026 19:50</modified>
-	<version>2026123014</version>
+	<modified>12/30/2026 20:00</modified>
+	<version>2026123015</version>
 	<control>lua_gen</control>
 	<controlmethod>ip</controlmethod>
 	<driver>DriverWorks</driver>
@@ -187,6 +187,10 @@
 			<action>
 				<name>Connect to Room</name>
 				<command>ROOM_CONNECT</command>
+			</action>
+			<action>
+				<name>Hide Speaker from Navigators</name>
+				<command>HIDE_SPEAKER</command>
 			</action>
 			<action>
 				<name>Print Diagnostics</name>
