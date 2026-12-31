@@ -59,7 +59,7 @@ Now playing and transport depend on what the music service reports to Amazon. On
 
 | Service | Now playing read from Amazon | Shown in the Navigator | Play / pause / next / previous | Driver version |
 |---|---|---|---|---|
-| Amazon Music | Title, artist, album, cover art, playing state, track length and position | Transport buttons shown; song information not shown yet | Play and pause confirmed from Composer actions, including while the Echo plays in a speaker group (Amazon accepts the command in about 0.4 s; the group takes 2-3 s to react); next and previous not confirmed yet | Echo Device 2026.12.30.19, Alexa Account Agent 2026.12.30.21 |
+| Amazon Music | Title, artist, album, cover art, playing state, track length and position | Transport buttons shown, only those Amazon allows at the moment; song information not shown yet | Play, pause, next and previous confirmed from the Navigator's transport bar and the Composer actions, including while the Echo plays in a speaker group (Amazon accepts a command in under a second; the group takes 2-3 s to react) | Echo Device 2026.12.30.22, Alexa Account Agent 2026.12.30.22 |
 
 ## Untested or partly tested
 
