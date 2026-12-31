@@ -524,7 +524,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.36' and dot.DRIVER_VERSION == '2026.12.31.28' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.36, Show .24, Echo Device 2026.12.31.28)')
+check(agent.DRIVER_VERSION == '2026.12.31.37' and dot.DRIVER_VERSION == '2026.12.31.28' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.37, Show .24, Echo Device 2026.12.31.28)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1428,6 +1428,8 @@ do
 	check(m.LINK_ROLE == 'follower' and m.LINK_SRC == '612' and m.LINK_LEADER == '502' and m.LINK_GROUP_DEVICE == 'No', 'links: push carries the link')
 	local clusters = A.Agent.readClusters(A.AlexaJsonDecode('{"mediaSessionList":[{"endpointList":[{"id":{"deviceSerialNumber":"G9","deviceType":"TG"},"memberList":[{"deviceSerialNumber":"E1","deviceType":"T1"},{"deviceSerialNumber":"E2","deviceType":"T2"}]}],"nowPlayingData":{"playerState":"PLAYING"}},{"endpointList":[{"id":{"deviceSerialNumber":"E3","deviceType":"T3"}}],"nowPlayingData":{"playerState":"PLAYING"}}]}'))
 	check(clusters.G9 and #clusters.G9.members == 2 and clusters.G9.state == 'PLAYING' and clusters.E3 == nil, 'links: groups read from the sessions')
+	local lk = A.Agent.computeLinks({ P = { members = { { serial = 'E1' }, { serial = 'E2' } }, state = 'PAUSED' }, K = { members = { { serial = 'E2' }, { serial = 'E9' } }, state = 'PLAYING' } })
+	check(lk[501] == nil, 'links: a paused session no longer holds an Echo whose partner is playing something else')
 
 	-- room off: one linked room off keeps the group playing, all off stops it
 	local told = {}
@@ -1452,8 +1454,18 @@ do
 	for _, d in pairs(A.Agent.devs) do d.npTask = 'TS1' end
 	told = {}
 	roomSrc[711], roomSrc[712] = 0, 612
+	-- an Echo playing with no Echo Device room (E3 here) stays in the music
+	A.Agent.devs['Two and Three'] = { label = 'Two and Three', name = 'Two and Three', serial = 'G23', deviceType = 'TG', group = true, members = { { serial = 'E2', deviceType = 'T2' }, { serial = 'E3', deviceType = 'T3' } } }
 	A.Agent.roomOff(501)
 	advance(2100)
+	check(#casts == 1 and casts[1][2].serial == 'G23', 'room off: an Echo playing with no Echo Device room stays in the music (target Two + Three)')
+	A.Agent.devs['Two and Three'] = nil
+	casts = {}
+	local fullMembers = A.Agent.clusters.G1.members
+	A.Agent.clusters.G1.members = { { serial = 'E1', deviceType = 'T1' }, { serial = 'E2', deviceType = 'T2' } }
+	A.Agent.roomOff(501)
+	advance(2100)
+	A.Agent.clusters.G1.members = fullMembers
 	check(#casts == 1 and casts[1][1] == 'TS1' and casts[1][2].serial == 'E2' and casts[1][2].members == nil and #told == 0, 'room off: one Echo left -> the music moves to that Echo')
 	A.Agent.devs['Duo (group)'] = { label = 'Duo (group)', serial = 'G2', deviceType = 'TG', group = true, members = { { serial = 'E1', deviceType = 'T1' }, { serial = 'E2', deviceType = 'T2' } } }
 	A.Agent.consumers[503] = { label = 'Echo Three', np = true, src = 613, room = 713 }
@@ -1533,6 +1545,19 @@ do
 	A.Agent.roomJoin(503, 612)
 	advance(2100)
 	check(#made == 0 and #casts == 1 and casts[1][2].serial == 'G3', 'room added: a room still showing the music counts although its Echo left -> one move to the 3-Echo group')
+	-- the jazz case: the leader plays with an Echo that has no Echo Device room; adding a room keeps it
+	A.Agent.devs['Trio (group)'] = nil
+	local savedClusters = A.Agent.clusters
+	A.Agent.clusters = { K = { members = { { serial = e[leaderCid].serial }, { serial = 'E9', deviceType = 'T9' } }, state = 'PLAYING' } }
+	A.Agent.devs['Echo Nine'] = { label = 'Echo Nine', serial = 'E9', deviceType = 'T9' }
+	A.Agent.devs['Kitchen Plus'] = { label = 'Kitchen Plus', name = 'Kitchen Plus', serial = 'GK3', deviceType = 'TG', group = true, members = { { serial = e[leaderCid].serial }, { serial = 'E9' }, { serial = e[503].serial } } }
+	roomSrc[711], roomSrc[712], roomSrc[713] = 0, 612, 612
+	casts, made = {}, {}
+	A.Agent.roomJoin(503, 612)
+	advance(2100)
+	check(#casts == 1 and casts[1][2].serial == 'GK3', 'room added: an Echo playing with no Echo Device room stays in the music (user group with all three used)')
+	A.Agent.devs['Echo Nine'], A.Agent.devs['Kitchen Plus'] = nil, nil
+	A.Agent.clusters = savedClusters
 	A.Agent.devs['Trio (group)'] = nil
 	roomSrc[711], roomSrc[712], roomSrc[713] = 0, 612, 612
 	-- a follower room off while its Echo still plays is put back on the group's source, with nothing sent to Amazon

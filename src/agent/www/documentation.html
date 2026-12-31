@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Alexa Account Agent</h1>
-<p>Version 2026.12.31.36 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.31.37 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>Holds the Amazon sign-in for every Echo driver in the project: <strong>Echo Show with FireTV</strong> and <strong>Echo Device</strong>. Add one agent, sign in once, and each Echo driver picks its Echo from a list.</p>
 <ul>
@@ -69,6 +69,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.31.37 - A paused session no longer links Echos whose partner is playing something else. Echos playing with no Echo Device room in Control4 (for example an Echo Show used only for Fire TV) stay in the music when rooms are added or turned off.</li>
 <li>2026.12.31.36 - New setting When All Rooms Are Off: Go Back to One Echo (default) moves the paused music to one Echo after the group stops (the one whose room went off last), so the next Play or room-on plays there only; if another room turns on first, the music moves to that room's Echo before it plays. Keep the Group leaves it on the group. After a stop, every Echo that was playing is sent to its home screen, a few seconds apart. Hub action screen_home_test sends one home-screen request to one Echo, to find the one that works.</li>
 <li>2026.12.31.35 - Speaker group table: every combination of Echos with an Echo Device and the groups that hold exactly those Echos. The user's groups always come first; one of ours made redundant by a user group is removed once idle; ours renamed or edited in the Alexa app become the user's and are never purged; groups deleted in the app leave the table. The record of our groups is kept in the driver's own store. Report section "Combinations".</li>
 <li>2026.12.31.34 - Adding or turning off a room: the Echos the music should play on are the rooms Control4 shows on that music (linked, or on the group's source), plus or minus the room just changed, even if Amazon has stopped listing one of their Echos.</li>

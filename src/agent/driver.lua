@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.36'
+DRIVER_VERSION = '2026.12.31.37'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -413,8 +413,17 @@ Agent.roomSource = roomSource
 function Agent.computeLinks(clusters)
 	local links = {}
 	local function devOf(c) return c.label and Agent.devs[c.label] end
+	-- an Echo playing something else is not held by a paused session it was in
+	local playingNow = {}
+	for _, cl in pairs(clusters) do
+		if (cl.state == 'PLAYING') then for _, m in ipairs(cl.members or {}) do playingNow[m.serial] = true end end
+	end
 	for serial, cl in pairs(clusters) do
-		if (LINK_STATES[cl.state]) then
+		local heldElsewhere = false
+		if (cl.state ~= 'PLAYING') then
+			for _, m in ipairs(cl.members or {}) do if (playingNow[m.serial]) then heldElsewhere = true end end
+		end
+		if (LINK_STATES[cl.state] and not heldElsewhere) then
 			local inCluster = {}
 			for _, m in ipairs(cl.members) do inCluster[m.serial] = true end
 			local groupLeader, members = nil, {}
@@ -553,6 +562,37 @@ function C4Groups.isPlaying(serial)
 	end
 	return false
 end
+-- Echos playing in the leader's music that have no Echo Device with a music
+-- source in Control4 (for example an Echo Show used only for Fire TV, or an
+-- Echo with no driver): they stay in the music when rooms are added or turned
+-- off, because no Control4 room speaks for them.
+function Agent.unroomedPlaying(leaderId)
+	local leader = Agent.consumers[leaderId]
+	local ldev = leader and leader.label and Agent.devs[leader.label]
+	if (ldev == nil or ldev.serial == nil) then return {} end
+	local roomed = {}
+	for _, c in pairs(Agent.consumers or {}) do
+		local d = c.label and Agent.devs[c.label]
+		if (d and d.serial and c.src) then roomed[d.serial] = true end
+	end
+	local out = {}
+	for _, cl in pairs(Agent.clusters or {}) do
+		if (cl.state == 'PLAYING') then
+			local hasLeader = false
+			for _, m in ipairs(cl.members or {}) do if (m.serial == ldev.serial) then hasLeader = true end end
+			if (hasLeader) then
+				for _, m in ipairs(cl.members or {}) do
+					if (not roomed[m.serial]) then
+						local d = Agent.memberDev(m)
+						out[#out + 1] = { serial = m.serial, deviceType = m.deviceType or d.deviceType, label = d.label or m.serial }
+					end
+				end
+			end
+		end
+	end
+	return out
+end
+
 --[[
 	The combination table: one row per set of two or more Echos that have an
 	Echo Device, with the groups Amazon lists for exactly that set.
@@ -957,6 +997,10 @@ function Agent.moveTarget(leaderId)
 		end
 	end
 	if (n == 0 or task == nil) then return nil, task end
+	local keepOn = {}
+	for _, u in ipairs(Agent.unroomedPlaying(leaderId)) do
+		if (not want[u.serial]) then want[u.serial] = u n = n + 1 keepOn[#keepOn + 1] = u end
+	end
 	if (n == 1) then
 		for _, d in pairs(want) do return { serial = d.serial, deviceType = d.deviceType, label = d.label }, task end
 	end
@@ -979,6 +1023,13 @@ function Agent.moveTarget(leaderId)
 			local rn
 			pcall(function() rn = C4:GetDeviceDisplayName(c.room) end)
 			rooms[#rooms + 1] = tostring(rn or ('Room ' .. tostring(c.room)))
+		end
+	end
+	for _, u in ipairs(keepOn) do
+		if (not members[u.serial]) then
+			members[u.serial] = true
+			members[#members + 1] = { serial = u.serial, deviceType = u.deviceType }
+			rooms[#rooms + 1] = tostring(u.label)
 		end
 	end
 	table.sort(rooms)
@@ -1274,6 +1325,14 @@ function Agent.addRooms(leaderId, adding)
 		if (cid ~= leaderId and c.room and leader.src and roomSource(c.room) == leader.src) then addConsumer(cid) end
 	end
 	for cid in pairs(adding) do addConsumer(cid) end
+	-- Echos playing with no Echo Device room stay in the music
+	for _, u in ipairs(Agent.unroomedPlaying(leaderId)) do
+		if (not want[u.serial]) then
+			want[u.serial] = u n = n + 1
+			members[#members + 1] = { serial = u.serial, deviceType = u.deviceType }
+			rooms[#rooms + 1] = tostring(u.label)
+		end
+	end
 	if (n < 2 or n > 10) then return end
 	local link = Agent.links[leaderId]
 	-- the combination table: the user's group for exactly these Echos first, else ours
