@@ -4,8 +4,8 @@
 	<model>Amazon Echo (no Fire TV)</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/30/2026 19:00</created>
-	<modified>12/30/2026 21:45</modified>
-	<version>2026123019</version>
+	<modified>12/30/2026 22:00</modified>
+	<version>2026123020</version>
 	<control>lua_gen</control>
 	<controlmethod>ip</controlmethod>
 	<driver>DriverWorks</driver>
@@ -322,6 +322,39 @@
 		<has_pause>True</has_pause>
 		<has_skip_fwd>True</has_skip_fwd>
 		<has_skip_rev>True</has_skip_rev>
+		<transports>
+			<supported>PLAY, PAUSE, SKIP_FWD, SKIP_REV</supported>
+			<dashboard>
+				<buttons>
+					<button>
+						<id>SKIP_REV</id>
+						<name>SKIP_REV</name>
+						<command>SKIP_REV</command>
+						<type>PROXY</type>
+					</button>
+					<button>
+						<id>PLAY</id>
+						<name>PLAY</name>
+						<command>PLAY</command>
+						<type>PROXY</type>
+					</button>
+					<button>
+						<id>PAUSE</id>
+						<name>PAUSE</name>
+						<command>PAUSE</command>
+						<type>PROXY</type>
+					</button>
+					<button>
+						<id>SKIP_FWD</id>
+						<name>SKIP_FWD</name>
+						<command>SKIP_FWD</command>
+						<type>PROXY</type>
+					</button>
+				</buttons>
+				<default_large>SKIP_REV, PLAY, PAUSE, SKIP_FWD</default_large>
+				<default_small>SKIP_REV, PLAY, PAUSE, SKIP_FWD</default_small>
+			</dashboard>
+		</transports>
 		<UI proxybindingid="5001">
 			<Dashboard>
 				<Transport>

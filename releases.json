@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.30.20",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device: the transport buttons are also declared in the media player's own form, and now playing (title, artist, album, cover art) is also sent to the room where the Echo is the selected source, so the Navigator can show them. Installs over 2026.12.30.19; Control Mode is kept.",
+      "files": {
+        "echo_device.c4z": {
+          "version": "2026.12.30.20",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.20/echo_device.c4z",
+          "sha256": "a89e31eb266cbc1d0ffdec75631fa2b3bfdc911024135d1a9630b5fd6845b156"
+        }
+      }
+    },
+    {
       "version": "2026.12.30.19",
       "status": "beta",
       "critical": false,

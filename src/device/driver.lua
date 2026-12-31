@@ -20,7 +20,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.19'
+DRIVER_VERSION = '2026.12.30.20'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -184,6 +184,8 @@ EchoPlayback.setup({
 	mode = function() return Properties['Control Mode'] or 'Volume Only' end,
 	linked = linked,
 	log = function(m) dbg('%s', m) end,
+	source = function() return (RoomConnect.proxies()) end,
+	room = function() return RoomConnect.room and RoomConnect.room() end,
 })
 
 --------------------------------------------------------------------------------

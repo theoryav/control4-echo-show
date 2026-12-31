@@ -518,7 +518,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.30.19' and dot.DRIVER_VERSION == '2026.12.30.19' and show.DRIVER_VERSION == '2026.12.30.19', 'versions (agent .19, Show .19, Echo Device .19)')
+check(agent.DRIVER_VERSION == '2026.12.30.19' and dot.DRIVER_VERSION == '2026.12.30.20' and show.DRIVER_VERSION == '2026.12.30.19', 'versions (agent .19, Show .19, Echo Device .20)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -892,6 +892,22 @@ do
 	r0 = reads
 	advance(300000)
 	check(reads == r0, 'playback: no reads after switching to Volume Only')
+end
+
+-- 13b. Room media bar (Echo selected in a room)
+do
+	local w = roomWorld()
+	start(w) advance(100)
+	local sent = {}
+	function w.C4:SendToDevice(target, cmd, params) if (cmd == 'UPDATE_MEDIA_INFO') then sent[#sent + 1] = { room = target, p = params } end end
+	w.AlexaLink.linked = function() return true end
+	w.AlexaLink.npRead = function(done) done({ CODE = '200', STATE = 'PLAYING', TITLE = 'Song', ARTIST = 'Artist', ALBUM = 'Album', ART = 'https://img/a.jpg', NEXT = 'True', PREVIOUS = 'True', PLAYPAUSE = 'True' }) end
+	w.ReceivedFromProxy(5001, 'DEVICE_SELECTED', { ROOM_ID = '95' })
+	advance(1000)
+	local last = sent[#sent]
+	check(last and last.room == 95 and last.p.TITLE == 'Song' and last.p.LINE2 == 'Artist' and last.p.IMAGEURL == 'https://img/a.jpg', 'playback: now playing sent to the room where the Echo is selected')
+	w.ReceivedFromProxy(5001, 'DEVICE_DESELECTED', { ROOM_ID = '95' })
+	check(w.EchoPlayback.selectedRooms()[95] == nil, 'playback: deselected room gets no more updates')
 end
 
 -- agent: now playing probe masks identifiers

@@ -11,7 +11,8 @@
 	Navigator side (media player proxy):
 	  GetDashboard            -> SEND_EVENT DashboardChanged {Items}
 	  PLAY, PAUSE, PLAYPAUSE, SKIP_FWD, SKIP_REV, STOP -> Alexa transport command
-	  now playing             -> UPDATE_MEDIA_INFO {TITLE, ARTIST, ALBUM, IMAGEURL}
+	  now playing             -> UPDATE_MEDIA_INFO {TITLE, ARTIST, ALBUM, IMAGEURL} to the proxy,
+	                             and to each room where the Echo is the selected source
 	                             and SEND_EVENT ProgressChanged {length, offset, label}
 	  every request with NAVID and SEQ gets a DATA_RECEIVED answer.
 
@@ -20,7 +21,8 @@
 	Reads every 10 s while playing, every 60 s otherwise, once right after a
 	command, and back off (up to 5 minutes) when Amazon limits or fails them.
 
-	EchoPlayback.setup{ binding, mode(), linked(), log(msg) }
+	EchoPlayback.setup{ binding, mode(), linked(), log(msg), room(), source() }
+	room() = the driver's room, source() = the media player proxy's device id.
 ]]
 
 EchoPlayback = EchoPlayback or { np = nil, items = nil, media = nil }
@@ -102,6 +104,28 @@ function P.updateMedia(force)
 	if (not force and key == P.media) then return end
 	P.media = key
 	pcall(function() C4:SendToProxy(P.cfg.binding, 'UPDATE_MEDIA_INFO', m, 'COMMAND', true) end)
+	-- the room's media bar, in each room where the Echo is the selected source
+	local r = {
+		LINE1 = m.TITLE, LINE2 = m.ARTIST, LINE3 = m.ALBUM, LINE4 = '',
+		TITLE = m.TITLE, ARTIST = m.ARTIST, ALBUM = m.ALBUM, IMAGEURL = m.IMAGEURL,
+		MEDIATYPE = 'song', MERGE = 'False',
+	}
+	for roomId in pairs(P.selectedRooms()) do
+		pcall(function() C4:SendToDevice(roomId, 'UPDATE_MEDIA_INFO', r) end)
+	end
+end
+
+-- Rooms where this Echo is the selected source: from DEVICE_SELECTED, and the
+-- driver's own room when its current selection is the Echo (after a restart).
+function P.selectedRooms()
+	local out = {}
+	for id in pairs(P.rooms or {}) do out[id] = true end
+	pcall(function()
+		local room = P.cfg.room and P.cfg.room()
+		local src = P.cfg.source and P.cfg.source()
+		if (room and src and tonumber(C4:GetDeviceVariable(room, 1000)) == src) then out[room] = true end
+	end)
+	return out
 end
 
 function P.updateProgress()
@@ -217,10 +241,14 @@ function P.received(cmd, params)
 		P.updateDashboard(true)
 		P.updateProgress()
 	elseif (cmd == 'DEVICE_SELECTED') then
+		local room = tonumber(params.ROOM_ID or params.ROOMID)
+		if (room) then P.rooms = P.rooms or {} P.rooms[room] = true end
 		P.refreshUi(true)
 		if (P.playbackOn()) then P.schedule(500) end
 	elseif (cmd == 'DEVICE_DESELECTED') then
 		-- nothing to stop: the Echo keeps its own playback
+		local room = tonumber(params.ROOM_ID or params.ROOMID)
+		if (room and P.rooms) then P.rooms[room] = nil end
 	elseif (COMMANDS[cmd]) then
 		P.command(COMMANDS[cmd])
 	elseif (cmd == 'PLAYPAUSE') then
