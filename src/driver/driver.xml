@@ -4,8 +4,8 @@
 	<model>Echo Show 15 / 21 with Fire TV</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/10/2026 19:00</created>
-	<modified>12/30/2026 21:45</modified>
-	<version>2026123019</version>
+	<modified>12/30/2026 22:30</modified>
+	<version>2026123024</version>
 	<control>lua_gen</control>
 	<controlmethod>ip</controlmethod>
 	<driver>DriverWorks</driver>
@@ -656,6 +656,56 @@
 		<has_up_down_balance_control>False</has_up_down_balance_control>
 		<has_up_down_bass_control>False</has_up_down_bass_control>
 		<has_up_down_treble_control>False</has_up_down_treble_control>
+		<transports>
+			<supported>PLAY, PAUSE, SCAN_FWD, SCAN_REV, DPAD</supported>
+			<dashboard>
+				<buttons>
+					<button>
+						<id>SCAN_REV</id>
+						<name>Rewind</name>
+						<command>SCAN_REV</command>
+						<type>PROXY</type>
+					</button>
+					<button>
+						<id>PLAY</id>
+						<name>Play/Pause</name>
+						<command>PLAY</command>
+						<type>PROXY</type>
+					</button>
+					<button>
+						<id>SCAN_FWD</id>
+						<name>Fast Forward</name>
+						<command>SCAN_FWD</command>
+						<type>PROXY</type>
+					</button>
+				</buttons>
+				<default_large>SCAN_REV, PLAY, SCAN_FWD</default_large>
+				<default_small>SCAN_REV, PLAY, SCAN_FWD</default_small>
+			</dashboard>
+			<button_bar>
+				<buttons>
+					<button>
+						<id>HOME</id>
+						<name>Home</name>
+						<command>EXIT</command>
+						<type>PROXY</type>
+					</button>
+					<button>
+						<id>BACK</id>
+						<name>Back</name>
+						<command>CANCEL</command>
+						<type>PROXY</type>
+					</button>
+					<button>
+						<id>MENU</id>
+						<name>Menu</name>
+						<command>MENU</command>
+						<type>PROXY</type>
+					</button>
+				</buttons>
+				<default_buttons>HOME, BACK, MENU</default_buttons>
+			</button_bar>
+		</transports>
 	</capabilities>
 	<events>
 		<event>

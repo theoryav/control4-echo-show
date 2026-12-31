@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.30.24",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Show with FireTV: the Navigator remote shows only the buttons that work on an Echo Show (arrows and OK, Home, Back, Menu, Play/Pause, Rewind, Fast Forward). Refresh Composer, or re-add the driver, if the Navigator still shows the old remote.",
+      "files": {
+        "echo_show_firetv.c4z": {
+          "version": "2026.12.30.24",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.24/echo_show_firetv.c4z",
+          "sha256": "630a84041ce1c82554966f600c84495d425bd1cf0e8fbfc7e2b9170e3c94a8b8"
+        }
+      }
+    },
+    {
       "version": "2026.12.30.23",
       "status": "beta",
       "critical": false,

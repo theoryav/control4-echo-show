@@ -12,7 +12,7 @@ Control4 drivers for Amazon Echo devices.
 
 | Driver | File | Type | Version | What it does |
 |---|---|---|---|---|
-| Echo Show with FireTV | `echo_show_firetv.c4z` | TV proxy, plus a UI Button tile | 2026.12.30.19 | One per Echo Show with Fire TV. Power, Fire TV remote keys, app inputs for minidrivers, an on-screen remote with search, and optional cloud volume and Do Not Disturb through the agent |
+| Echo Show with FireTV | `echo_show_firetv.c4z` | TV proxy, plus a UI Button tile | 2026.12.30.24 | One per Echo Show with Fire TV. Power, Fire TV remote keys, app inputs for minidrivers, an on-screen remote with search, and optional cloud volume and Do Not Disturb through the agent |
 | Echo Device | `echo_device.c4z` | Media player (source) and amplifier (speaker) proxies | 2026.12.30.23 | One per Echo without Fire TV. Volume, mute and Do Not Disturb, with keypad buttons and LEDs; optional play, pause, next, previous and now playing |
 | Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2026.12.30.22 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
 
@@ -22,7 +22,7 @@ Each driver updates itself from this repo on its own. A release can change one d
 
 - **Always-on TV:** room on (or selecting the Echo Show) opens the Fire TV home screen. Room off sends the Echo back to its Alexa home screen.
 - **Apps:** bind Universal Minidrivers to App 1 to App 25 and selecting one launches that app directly. **Launch App** programming command by package name.
-- **Remote keys:** arrows, OK, Back, Home, Menu, play/pause and scan, with press-and-hold. MENU, GUIDE, INFO, the colour buttons, STAR and POUND can each be assigned. Number buttons type digits into text fields.
+- **Remote keys:** arrows, OK, Back, Home, Menu, play/pause and scan, with press-and-hold. The Navigator remote offers only these (from 2026.12.30.24). MENU, GUIDE, INFO, the colour buttons, STAR and POUND can still be assigned for keypads and programming. Number buttons type digits into text fields.
 - **Echo Show Remote tile:** a Navigator page with Remote, Search and Apps tabs. Type into Fire TV search boxes without leaving the remote.
 - **Local pairing:** the Echo shows a 4-digit PIN. No ADB, no extra hardware.
 - **Cloud volume (optional):** through the Alexa Account Agent, which signs in to Amazon from a tab in Composer (your password never goes into Control4). Pick the Echo from a list.
