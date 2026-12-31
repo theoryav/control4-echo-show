@@ -137,7 +137,7 @@ end
 -- holds a standard button (Play or Pause, whichever the bar doesn't show), then
 -- the new thumb: the place changes type twice and every other button stays put.
 P.REDRAW_MS = 250
-P.SWAP_REDRAW = true
+P.SWAP_REDRAW = false
 local function swappedCustom(old, new)
 	if (not P.SWAP_REDRAW) then return nil end
 	local a, b = {}, {}

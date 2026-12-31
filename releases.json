@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.20",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device (DELETE AND RE-ADD, new connections) + Alexa Account Agent 2026.12.31.4 (update the agent first): rooms of Echos playing together in an Alexa speaker group are linked in Control4 (music stops only when every linked room is off); Echo Devices connect to each other by themselves; saved Alexa groups can be picked as one Echo Device; Volume Controls setting (This Echo Only / All Echos Playing Together); keypad buttons for Play/Pause, Next, Previous, Thumbs Up, Thumbs Down, Shuffle and Repeat with LEDs; includes 2026.12.31.19.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.4",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.20/alexa_account_agent.c4z",
+          "sha256": "e4ad1e8c79c1ec3e307c170a63b8bd7d8afc310b5c483abb6eda749988d2e9b5"
+        },
+        "echo_device.c4z": {
+          "version": "2026.12.31.20",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.20/echo_device.c4z",
+          "sha256": "45a763e81bff3fd04db2fd79c7d46db501e435f697abe4e3703c3ff3c98a38fc"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.19",
       "status": "beta",
       "critical": false,
@@ -48,7 +68,7 @@
     },
     {
       "version": "2026.12.31.16",
-      "status": "beta",
+      "status": "withdrawn",
       "critical": false,
       "published": "2026-12-31",
       "stable_since": null,
