@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Alexa Account Agent</h1>
-<p>Version 2026.12.31.25 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.31.26 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>Holds the Amazon sign-in for every Echo driver in the project: <strong>Echo Show with FireTV</strong> and <strong>Echo Device</strong>. Add one agent, sign in once, and each Echo driver picks its Echo from a list.</p>
 <ul>
@@ -69,6 +69,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.31.26 - C4 groups are made with the same request the Alexa app uses for a multi-room music group (custom name and the app's request context added). The App identity line shows each sign-in's name.</li>
 <li>2026.12.31.25 - A move names this agent's own Amazon sign-in as the controller, as the Alexa app names itself (found in Amazon's device list: the one saved at sign-in, else the only Alexa app sign-in named Control4). If none is found, no move is sent. The move's targets are read as that sign-in too. A C4 group whose music grows back to a bigger group is removed (Amazon keeps listing it with that music, and the Alexa app then names the music after it).</li>
 <li>2026.12.31.24 - When Amazon Traffic is set back On, the Echo list and saved groups are read again before anything else, since groups may have changed in the Alexa app meanwhile.</li>
 <li>2026.12.31.23 - A move to a group now lists the group and each of its Echos as targets, as the Alexa app does (the group alone moved Amazon's record of the session but not the Echos). After Amazon refuses a move, no further move is sent for that music until a new session starts. Report lines Move refused and App identity (sign-ins of this kind Amazon lists; the serial is now saved at sign-in, for a later build).</li>

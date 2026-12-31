@@ -797,8 +797,13 @@ function AlexaApi.groupBody(name, members, spaceId)
 	for _, m in ipairs(members) do
 		list[#list + 1] = string.format('{"dsn":"%s","deviceType":"%s","speakerChannel":"all"}', jsonEscape(tostring(m.serial)), jsonEscape(tostring(m.deviceType)))
 	end
-	local space = spaceId and string.format(',"spaceId":"%s"', jsonEscape(tostring(spaceId))) or ''
-	return string.format('{"groupType":"%s","name":"%s"%s,"members":[%s]}', AlexaApi.GROUP_TYPE, jsonEscape(tostring(name)), space, table.concat(list, ','))
+	if (spaceId) then
+		return string.format('{"groupType":"%s","name":"%s","spaceId":"%s","members":[%s]}', AlexaApi.GROUP_TYPE, jsonEscape(tostring(name)), jsonEscape(tostring(spaceId)), table.concat(list, ','))
+	end
+	-- the Alexa app's multi-room music group: name, type, custom name, members, and
+	-- the request context it adds (made by hand in the app)
+	return string.format('{"name":"%s","groupType":"%s","isCustomName":true,"members":[%s],"createOrUpdateClusterRequestContext":{"ingressMetadata":{"platform":"APP","category":"MANUAL"}}}',
+		jsonEscape(tostring(name)), AlexaApi.GROUP_TYPE, table.concat(list, ','))
 end
 function AlexaApi.raw(method, path, body, done)
 	withSession(function(ok)

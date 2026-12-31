@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.44",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.26: C4 groups made with the Alexa app's multi-room music group request; App identity line shows sign-in names.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.26",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.44/alexa_account_agent.c4z",
+          "sha256": "ddf1d04d9467fed76cfd3f511632c8af3b858b61dc8c643bd54b4e5954191a67"
+        },
+        "echo_device.c4z": {
+          "version": "2026.12.31.27",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.44/echo_device.c4z",
+          "sha256": "10f61b490a4ef6b2f4451e11fae755cae9ff668002eddc48eca22fb0c4b1d445"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.43",
       "status": "beta",
       "critical": false,

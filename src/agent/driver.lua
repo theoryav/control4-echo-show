@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.25'
+DRIVER_VERSION = '2026.12.31.26'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -863,10 +863,10 @@ function Agent.appIdentityLine()
 	local parts = {}
 	for _, a in ipairs(list or {}) do
 		local tag = (saved and a.serial == saved) and 'saved at sign-in' or (a.mine and 'named Control4' or 'other')
-		parts[#parts + 1] = string.format('...%s (%s)', string.sub(tostring(a.serial), -2), tag)
+		parts[#parts + 1] = string.format('...%s "%s" (%s)', string.sub(tostring(a.serial), -2), tostring(a.name or ''), tag)
 	end
 	local ctl = Agent.appController()
-	return string.format('%d listed%s; move controller: %s; saved at sign-in: %s',  #parts, #parts > 0 and (': ' .. table.concat(parts, ', ')) or '', ctl and ('this sign-in ...' .. string.sub(tostring(ctl.serial), -2)) or 'the playing group (no sign-in found)', saved and ('...' .. string.sub(saved, -2)) or 'none (signed in before this build)')
+	return string.format('%d listed%s; move controller: %s; saved at sign-in: %s',  #parts, #parts > 0 and (': ' .. table.concat(parts, ', ')) or '', ctl and ('this sign-in ...' .. string.sub(tostring(ctl.serial), -2)) or 'none found, so no moves are sent', saved and ('...' .. string.sub(saved, -2)) or 'none (signed in before this build)')
 end
 
 function Agent.moveCast(task, target, dev, extra, second)
