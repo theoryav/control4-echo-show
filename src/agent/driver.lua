@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.29'
+DRIVER_VERSION = '2026.12.31.30'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -762,16 +762,61 @@ function Agent.moveTarget(leaderId)
 end
 
 local maskIds
+-- A room follows whether its Echo really plays. A follower room that is off
+-- while its Echo is still in the music (the drop wasn't possible, was refused
+-- or failed) is put back on the leader's source: only Control4's room
+-- selection, nothing is sent to Amazon and the music isn't touched.
+-- Right after a failed drop, and on every shared check once the room has been
+-- off RELINK_AFTER_S with no move under way.
+local RELINK_AFTER_S, RELINK_AGAIN_S = 12, 60
+Agent.offSince = Agent.offSince or {}
+Agent.relinkedAt = Agent.relinkedAt or {}
+function Agent.relinkRooms(leaderId, why, now)
+	now = now or os.time()
+	local moving = Agent.movingSince and (now - Agent.movingSince) < 20
+	local n = 0
+	for cid, l in pairs(Agent.links or {}) do
+		local c, leader = Agent.consumers[cid], Agent.consumers[l.leader]
+		local cl = Agent.clusters and Agent.clusters[l.cluster]
+		local playing = cl and cl.state == 'PLAYING' and Agent.linkedRoomsOn(l.leader) > 0
+		if (playing and l.role == 'follower' and (leaderId == nil or l.leader == leaderId) and c and c.room and leader and leader.src) then
+			local sel = roomSource(c.room)
+			if (sel == nil or sel == 0) then
+				Agent.offSince[cid] = Agent.offSince[cid] or now
+				local due = (why ~= nil) or (not moving and not Agent.roomOffTimers[l.leader] and now - Agent.offSince[cid] >= RELINK_AFTER_S)
+				if (due and (Agent.relinkedAt[cid] == nil or now - Agent.relinkedAt[cid] >= RELINK_AGAIN_S)) then
+					Agent.relinkedAt[cid] = now
+					pcall(function() C4:SendToDevice(c.room, 'SELECT_AUDIO_DEVICE', { deviceid = tostring(leader.src) }) end)
+					Agent.lastRelink = string.format('%s %s back on the group\'s source (%s; its Echo still plays)', os.date('%H:%M:%S'), tostring(c.label), why or 'room off but Echo still in the music')
+					n = n + 1
+				end
+			else
+				Agent.offSince[cid] = nil
+			end
+		else
+			Agent.offSince[cid] = nil
+		end
+	end
+	return n
+end
+local function relinkAfterFail(leaderId, why)
+	Agent.movingSince = nil
+	C4:SetTimer(1500, function() pcall(Agent.relinkRooms, leaderId, why) end)
+end
+Agent.relinkAfterFail = relinkAfterFail
+
 function Agent.moveToRoomsOn(leaderId, on)
 	local target, task = Agent.moveTarget(leaderId)
 	if (target == nil) then
 		Agent.lastLinkNote = os.date('%H:%M:%S') .. ' one room off, ' .. on .. ' linked room(s) still on, no single Echo or saved group matches: every Echo keeps playing'
 		dbg('%s', Agent.lastLinkNote)
+		relinkAfterFail(leaderId, 'no move possible')
 		return
 	end
 	if (task and Agent.refusedTask == task) then
 		Agent.lastLinkNote = os.date('%H:%M:%S') .. ' one room off: Amazon refused a move of this music before, so no new move is sent until it starts again: every Echo keeps playing'
 		dbg('%s', Agent.lastLinkNote)
+		relinkAfterFail(leaderId, 'move refused earlier')
 		return
 	end
 	local leader = Agent.consumers[leaderId]
@@ -779,21 +824,25 @@ function Agent.moveToRoomsOn(leaderId, on)
 	if (target.create) then
 		if (Properties['Make C4 Groups'] == 'Off') then
 			Agent.lastLinkNote = os.date('%H:%M:%S') .. ' one room off, ' .. on .. ' linked room(s) still on, no single Echo or saved group matches and Make C4 Groups is Off: every Echo keeps playing'
+			relinkAfterFail(leaderId, 'Make C4 Groups is Off')
 			return
 		end
 		local t0 = AlexaNowMs()
+		Agent.movingSince = os.time()
 		C4Groups.create(target.label, target.members, dev, task, function(serial, why)
 			if (serial == nil) then
 				Agent.lastLinkNote = string.format('%s one room off: could not make %s (%s): every Echo keeps playing', os.date('%H:%M:%S'), target.label, tostring(why))
 				dbg('%s', Agent.lastLinkNote)
+				relinkAfterFail(leaderId, 'group not made')
 				return
 			end
 			local made = string.format('made in %.1f s', (AlexaNowMs() - t0) / 1000)
-			Agent.moveCast(task, { serial = serial, deviceType = AlexaApi.GROUP_TYPE, members = target.members, label = target.label }, dev, made)
+			Agent.moveCast(task, { serial = serial, deviceType = AlexaApi.GROUP_TYPE, members = target.members, label = target.label }, dev, made, nil, leaderId)
 		end)
 		return
 	end
-	Agent.moveCast(task, target, dev)
+	Agent.movingSince = os.time()
+	Agent.moveCast(task, target, dev, nil, nil, leaderId)
 end
 
 -- After a move (answered or not), read the session back and report which groups
@@ -874,9 +923,10 @@ function Agent.appIdentityLine()
 	return string.format('%d listed%s; move controller: %s; saved at sign-in: %s',  #parts, #parts > 0 and (': ' .. table.concat(parts, ', ')) or '', ctl and ('this sign-in ...' .. string.sub(tostring(ctl.serial), -2)) or 'none found, so no moves are sent', saved and ('...' .. string.sub(saved, -2)) or 'none (signed in before this build)')
 end
 
-function Agent.moveCast(task, target, dev, extra, second)
+function Agent.moveCast(task, target, dev, extra, second, leaderId)
 	local app = Agent.appController()
 	if (app == nil) then
+		relinkAfterFail(leaderId, 'no move sent')
 		-- naming the playing group as controller is suspected of leaving Amazon's
 		-- record of the session half moved: no move without this agent's own sign-in
 		Agent.lastLinkNote = string.format('%s one room off: no move sent to %s: this agent\'s own Amazon sign-in was not found in the device list (see App identity)', os.date('%H:%M:%S'), tostring(target.label))
@@ -891,6 +941,7 @@ function Agent.moveCast(task, target, dev, extra, second)
 			okMove and 'music moved to' or 'could not move music to', tostring(target.label), tostring(code), tostring(how), extra and (', ' .. extra) or '', why)
 		dbg('%s', Agent.lastLinkNote)
 		if (okMove) then C4Groups.used(target.serial) elseif (task) then Agent.refusedTask = task end
+		if (not okMove) then relinkAfterFail(leaderId, 'move refused') end
 		C4:SetTimer(3000, function()
 			if (Agent.npCheck) then pcall(Agent.npCheck) end
 			Agent.moveReadBack(task, target, dev, extra, second)
@@ -1093,6 +1144,7 @@ local function npCheck()
 					end
 				end
 				Agent.links = Agent.computeLinks(Agent.clusters)
+				pcall(Agent.relinkRooms, nil, nil)
 				for _, w in ipairs(watchers) do
 					local d = Agent.devs[w.label]
 					if (d) then
@@ -1650,6 +1702,7 @@ function AgentReport()
 		'Move refused    : ' .. (Agent.refusedTask and 'yes: no more moves on this music until a new session starts' or 'no'),
 		'App identity    : ' .. Agent.appIdentityLine(),
 		'Signed in since : ' .. AgentSinceLine(),
+		'Room put back   : ' .. tostring(Agent.lastRelink or 'none'),
 		'Last room added : ' .. tostring(Agent.lastJoinNote or 'none'),
 		'C4 groups       : ' .. ((#C4Groups.reportLines() > 0) and ('\n  ' .. table.concat(C4Groups.reportLines(), '\n  ')) or 'none') .. ' (' .. ((C4Groups.days() < 0) and 'removed when their music ends' or (C4Groups.days() == 0 and 'kept' or ('purged after ' .. C4Groups.days() .. ' unused days'))) .. ')',
 		'Group test      : ' .. ((#Agent.groupTest.lines > 0) and ('\n  ' .. table.concat(Agent.groupTest.lines, '\n  ')) or 'not run'),

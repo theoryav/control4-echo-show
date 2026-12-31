@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.48",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.30: a speaker-group room turned off whose Echo can't be dropped is put back on the group's source (Control4 only, nothing sent to Amazon).",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.30",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.48/alexa_account_agent.c4z",
+          "sha256": "8e96ed40ae1c5b223e4a1fb1242fadbdefdbbcea43c8bae71c8e4b2a18d81444"
+        },
+        "echo_device.c4z": {
+          "version": "2026.12.31.27",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.48/echo_device.c4z",
+          "sha256": "10f61b490a4ef6b2f4451e11fae755cae9ff668002eddc48eca22fb0c4b1d445"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.47",
       "status": "beta",
       "critical": false,

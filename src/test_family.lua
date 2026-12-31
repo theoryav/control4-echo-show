@@ -524,7 +524,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.29' and dot.DRIVER_VERSION == '2026.12.31.27' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.29, Show .24, Echo Device 2026.12.31.27)')
+check(agent.DRIVER_VERSION == '2026.12.31.30' and dot.DRIVER_VERSION == '2026.12.31.27' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.30, Show .24, Echo Device 2026.12.31.27)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1515,6 +1515,32 @@ do
 	A.Agent.roomJoin(503, 999)
 	advance(2100)
 	check(#casts == 0, 'room added: a source that is not an Echo Device -> nothing sent')
+	-- a follower room off while its Echo still plays is put back on the group's source, with nothing sent to Amazon
+	local sel, toAmazon = {}, 0
+	local tellWas, castWas = A.C4.SendToDevice, A.AlexaApi.cast
+	A.C4.SendToDevice = function(self, id, cmd, p) if (cmd == 'SELECT_AUDIO_DEVICE') then sel[#sel + 1] = { id, p.deviceid } else return tellWas(self, id, cmd, p) end end
+	A.AlexaApi.cast = function() toAmazon = toAmazon + 1 end
+	A.Agent.links = { [503] = { leader = leaderCid, role = 'follower', cluster = 'CL1' }, [leaderCid] = { leader = leaderCid, role = 'leader', cluster = 'CL1' } }
+	A.Agent.clusters = { CL1 = { state = 'PLAYING' } }
+	A.Agent.relinkedAt, A.Agent.offSince = {}, {}
+	roomSrc[713] = 0
+	A.Agent.relinkAfterFail(leaderCid, 'move refused')
+	advance(1600)
+	check(#sel == 1 and sel[1][1] == 713 and sel[1][2] == '612' and toAmazon == 0, 'room put back: a refused drop puts the room back on the group source, nothing to Amazon')
+	sel = {}
+	A.Agent.clusters = { CL1 = { state = 'PAUSED' } }
+	A.Agent.relinkedAt = {}
+	A.Agent.relinkRooms(nil, 'test')
+	check(#sel == 0, 'room put back: not when the music is paused (the group was stopped)')
+	A.Agent.clusters = { CL1 = { state = 'PLAYING' } }
+	A.Agent.relinkedAt, A.Agent.offSince = {}, {}
+	A.Agent.relinkRooms(nil, nil, 1000)
+	A.Agent.relinkRooms(nil, nil, 1005)
+	check(#sel == 0, 'room put back: a room just turned off waits (a move may still be under way)')
+	A.Agent.relinkRooms(nil, nil, 1013)
+	check(#sel == 1, 'room put back: still off 12 s later with its Echo playing -> put back')
+	A.C4.SendToDevice, A.AlexaApi.cast = tellWas, castWas
+	A.Agent.links, A.Agent.clusters = {}, {}
 	A.C4Groups.create = realCreate
 	check(A.C4Groups.nameFor({ 'Bedroom 2', 'Dining' }) == 'C4 - Bedroom 2 + Dining', 'C4 group name: prefix plus room names')
 	A.PersistData.C4Groups = {}
