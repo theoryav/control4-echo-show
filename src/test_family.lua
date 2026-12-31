@@ -128,7 +128,10 @@ local function newDriver(id, dir, file, persist)
 	function C4:FireEvent(name) env.events[#env.events + 1] = name end
 	function C4:Base64Encode(s) return s end
 	function C4:Hash() return 'aGFzaA==' end
-	function C4:PersistGetValue() end   -- nothing stored yet: returns no value at all
+	env.persist = {}
+	function C4:PersistSetValue(k, v) env.persist[k] = v end
+	-- a key never stored returns no value at all (as on the controller)
+	function C4:PersistGetValue(k) if (env.persist[k] ~= nil) then return env.persist[k] end end
 	function C4:GetBoundConsumerDevices() return {} end
 	function C4:GetProxyDevicesById() return {} end
 	function C4:GetDeviceVariable() return nil end
@@ -521,7 +524,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.27' and dot.DRIVER_VERSION == '2026.12.31.27' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.27, Show .24, Echo Device 2026.12.31.27)')
+check(agent.DRIVER_VERSION == '2026.12.31.28' and dot.DRIVER_VERSION == '2026.12.31.27' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.28, Show .24, Echo Device 2026.12.31.27)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1548,12 +1551,30 @@ do
 	check(ac and ac.serial == 'APP1' and ac.deviceType == 'A2IVLV5VM2W81', 'identity: the only Control4 sign-in is the move controller')
 	A.AlexaApi.deviceList({ devices = { { deviceType = 'A2IVLV5VM2W81', serialNumber = 'PH1', accountName = "Sam's Alexa app" } } })
 	check(A.Agent.appController() == nil, 'identity: another app sign-in is never used as controller')
+	-- sign-in date, pause and token kept across a reload
+	check(A.AgentSinceLine():match('^unknown') ~= nil or A.AgentSinceLine() == 'Not signed in', 'since: a sign-in from before the date was kept shows unknown')
+	A.AlexaHost.onSignIn()
+	check(A.AgentSinceLine():match('^%d%d%d%d%-%d%d%-%d%d %d%d:%d%d') ~= nil or A.AgentSinceLine() == 'Not signed in', 'since: a new sign-in records its date')
+	A.AlexaHost.onTokenUsed()
+	check(A.AgentSinceLine() == 'Not signed in' or A.AgentSinceLine():find('last used to connect', 1, true) ~= nil, 'since: last connect is shown')
+	A.AgentSetPaused(true)
+	check(A.AgentKept('AgentTrafficPaused') == 'Paused', 'pause: kept in the store')
+	A.AgentSetPaused(false)
+	check(A.AgentKept('AgentTrafficPaused') == 'On', 'pause: resume kept in the store')
 	A.AlexaApi.cast = realCast
 	A.Alexa.refreshDevices = realRefresh
 	A.Agent.consumers[503] = nil
 	A.C4.SendToDevice = realTell
 	A.Agent.devs, A.Agent.consumers, A.Agent.lastVols, A.Agent.links, A.Agent.clusters = savedDevs, savedCons, savedVols, {}, {}
 	A.C4.GetDeviceVariable = function() return nil end
+	-- sign-out clears the token, the saved identity and the date everywhere
+	A.PersistData.alexaAppSerial = 'X'
+	A.AgentKeep('AgentSignedInAt', '2026-12-31 15:00')
+	local okSo = pcall(A.AgentSignOut)
+	check(okSo and A.AgentKept('AgentRefreshToken') == '' and A.AgentKept('AgentSignedInAt') == '' and A.PersistData.alexaAppSerial == nil and A.Properties['Signed In Since'] == 'Not signed in', 'sign-out: token, identity and date cleared')
+	check(A.AgentKept('AgentSignedOut') == 'Yes' and A.Agent.shareUntil == nil, 'sign-out: Echo Show sign-in not taken back automatically')
+	A.AgentRequestShare(false)
+	check(A.Agent.shareUntil == nil, 'sign-out: automatic share request skipped')
 end
 
 -- Echo Device side: following a group, room off rules, group connections

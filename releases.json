@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.46",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.28: Signed In Since (sign-in date and last connect); after Sign Out an Echo Show's sign-in is only taken over by hand; includes .27.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.28",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.46/alexa_account_agent.c4z",
+          "sha256": "f7bad4565214cbb26800f4079d110393ea0a5c3674db1b05ef5926f935096342"
+        },
+        "echo_device.c4z": {
+          "version": "2026.12.31.27",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.46/echo_device.c4z",
+          "sha256": "10f61b490a4ef6b2f4451e11fae755cae9ff668002eddc48eca22fb0c4b1d445"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.45",
       "status": "beta",
       "critical": false,

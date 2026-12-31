@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.27'
+DRIVER_VERSION = '2026.12.31.28'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -137,6 +137,10 @@ AlexaHost.onDevices = function(list)
 end
 AlexaHost.onSignIn = function()
 	AgentSaveToken()
+	AgentKeep('AgentSignedOut', '')
+	AgentKeep('AgentSignedInAt', os.date('%Y-%m-%d %H:%M'))
+	AgentKeep('AgentTokenUsedAt', '')
+	AgentShowSince()
 	AgentReset()
 end
 
@@ -1247,6 +1251,9 @@ end
 
 -- Ask the Echo Show with FireTV drivers for their sign-in.
 function AgentRequestShare(manual)
+	-- after Sign Out, an Echo Show's old sign-in is only taken when asked for by hand
+	if (not manual and AgentKept('AgentSignedOut') == 'Yes') then return end
+	if (manual) then AgentKeep('AgentSignedOut', '') end
 	local shows = C4:GetDevicesByC4iName(SHOW_FILE) or {}
 	local any = false
 	Agent.shareUntil = os.time() + 60
@@ -1268,6 +1275,8 @@ local function acceptShare(p)
 	if (p.REGION and p.REGION ~= '') then C4:UpdateProperty('Alexa Region', p.REGION) end
 	C4:UpdateProperty('Alexa Refresh Token', token)
 	AgentKeep('AgentRefreshToken', token)
+	AgentKeep('AgentSignedInAt', '')
+	AgentKeep('AgentTokenUsedAt', '')
 	AlexaStatus('Signed in with the Echo Show with FireTV sign-in - connecting')
 	AgentReset()
 end
@@ -1303,6 +1312,27 @@ function AgentKept(key)
 	if (ok) then return v end
 	return nil
 end
+-- When this sign-in was made, as "YYYY-MM-DD HH:MM" local time. A token pasted
+-- by hand, handed over by an Echo Show, or saved before this was recorded shows
+-- as unknown.
+function AgentSinceLine()
+	local tok = AlexaRefreshToken()
+	if (not tok) then return 'Not signed in' end
+	local at = AgentKept('AgentSignedInAt')
+	local line = (type(at) == 'string' and at ~= '') and at or 'unknown (signed in before this was recorded, or token entered by hand)'
+	local used = AgentKept('AgentTokenUsedAt')
+	if (type(used) == 'string' and used ~= '') then line = line .. ' - last used to connect ' .. used end
+	return line
+end
+function AgentShowSince()
+	C4:UpdateProperty('Signed In Since', AgentSinceLine())
+end
+AlexaHost.signedInSince = function() return AgentSinceLine() end
+AlexaHost.onTokenUsed = function()
+	AgentKeep('AgentTokenUsedAt', os.date('%Y-%m-%d %H:%M'))
+	AgentShowSince()
+end
+
 function AgentSaveToken()
 	AgentKeep('AgentRefreshToken', AlexaRefreshToken() or '')
 end
@@ -1310,6 +1340,11 @@ end
 function AgentSignOut()
 	C4:UpdateProperty('Alexa Refresh Token', '')
 	AgentKeep('AgentRefreshToken', '')
+	AgentKeep('AgentSignedInAt', '')
+	AgentKeep('AgentTokenUsedAt', '')
+	C4:UpdateProperty('Signed In Since', 'Not signed in')
+	AgentKeep('AgentSignedOut', 'Yes')
+	Agent.shareUntil = nil
 	PersistData = PersistData or {}
 	PersistData.alexaAppSerial, PersistData.alexaSignIn = nil, nil
 	C4:UpdateProperty('Alexa Sign-in Link', '')
@@ -1614,6 +1649,7 @@ function AgentReport()
 		'Amazon traffic  : ' .. (AlexaHost.paused and ('PAUSED since ' .. tostring(Alexa.pausedSince) .. ', ' .. tostring(Alexa.pausedSkipped or 0) .. ' request(s) not sent') or 'on'),
 		'Move refused    : ' .. (Agent.refusedTask and 'yes: no more moves on this music until a new session starts' or 'no'),
 		'App identity    : ' .. Agent.appIdentityLine(),
+		'Signed in since : ' .. AgentSinceLine(),
 		'Last room added : ' .. tostring(Agent.lastJoinNote or 'none'),
 		'C4 groups       : ' .. ((#C4Groups.reportLines() > 0) and ('\n  ' .. table.concat(C4Groups.reportLines(), '\n  ')) or 'none') .. ' (' .. ((C4Groups.days() < 0) and 'removed when their music ends' or (C4Groups.days() == 0 and 'kept' or ('purged after ' .. C4Groups.days() .. ' unused days'))) .. ')',
 		'Group test      : ' .. ((#Agent.groupTest.lines > 0) and ('\n  ' .. table.concat(Agent.groupTest.lines, '\n  ')) or 'not run'),
@@ -1662,7 +1698,7 @@ function ExecuteCommand(strCommand, tParams)
 			tell(id, 'ALEXA_DEVICES', devicesMessage())
 			if (AlexaRefreshToken()) then
 				if (not Alexa.devices) then AlexaWithSession(function() end) end
-			elseif (tParams.HAS_SIGNIN == 'Yes' and (C4:GetDevicesByC4iName(SHOW_FILE) or {})[id]) then
+			elseif (tParams.HAS_SIGNIN == 'Yes' and AgentKept('AgentSignedOut') ~= 'Yes' and (C4:GetDevicesByC4iName(SHOW_FILE) or {})[id]) then
 				-- an Echo Show with FireTV still holding its own sign-in: take it over
 				Agent.shareUntil = os.time() + 60
 				tell(id, 'ALEXA_SHARE_REQUEST', { AGENT_ID = myId() })
@@ -1713,7 +1749,13 @@ function OnPropertyChanged(strProperty)
 			AlexaCompleteSignIn(value)
 		end
 	elseif (strProperty == 'Alexa Refresh Token' or strProperty == 'Alexa Region') then
-		if (strProperty == 'Alexa Refresh Token') then AgentSaveToken() end
+		if (strProperty == 'Alexa Refresh Token') then
+			AgentSaveToken()
+			if (AlexaRefreshToken()) then AgentKeep('AgentSignedOut', '') end
+			AgentKeep('AgentSignedInAt', '')
+			AgentKeep('AgentTokenUsedAt', '')
+			AgentShowSince()
+		end
 		AgentReset()
 	elseif (strProperty == 'Feedback Refresh') then
 		AgentStartPoll()
@@ -1796,6 +1838,7 @@ function OnDriverLateInit()
 	elseif (keptToken == nil and AlexaRefreshToken()) then
 		AgentSaveToken()
 	end
+	AgentShowSince()
 	if (Agent.purgeTimer) then Agent.purgeTimer:Cancel() end
 	Agent.purgeTimer = C4:SetTimer(6 * 3600 * 1000, function() pcall(C4Groups.purge, false) end, true)
 	-- saved Alexa groups change in the app: read them again every 10 minutes

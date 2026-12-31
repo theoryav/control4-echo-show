@@ -48,6 +48,7 @@
 </div>
 
 <div id="status">Status: waiting for the driver...</div>
+<div id="since" style="margin-top:4px;font-size:90%;opacity:.8"></div>
 
 <script>
 (function () {
@@ -228,6 +229,7 @@
         p[x.name] = (x.value && typeof x.value === 'object') ? x.value.static : x.value;
       });
       if (p.LINK) useDriverLink(p.LINK);
+      if (p.SINCE !== undefined) { var si = document.getElementById('since'); if (si) si.textContent = p.SINCE ? 'Signed in since: ' + p.SINCE : ''; }
       if (p.STATUS) {
         var bad = /fail|refused|rejected|no sign-in|not signed|expired/i.test(p.STATUS);
         setStatus(p.STATUS, p.STATUS === 'Connected' ? 'ok' : (bad ? 'bad' : ''));
