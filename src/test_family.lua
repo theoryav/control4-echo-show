@@ -524,7 +524,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.32' and dot.DRIVER_VERSION == '2026.12.31.28' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.32, Show .24, Echo Device 2026.12.31.28)')
+check(agent.DRIVER_VERSION == '2026.12.31.33' and dot.DRIVER_VERSION == '2026.12.31.28' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.33, Show .24, Echo Device 2026.12.31.28)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1540,6 +1540,28 @@ do
 	check(#sel == 0, 'room put back: a room just turned off waits (a move may still be under way)')
 	A.Agent.relinkRooms(nil, nil, 1013)
 	check(#sel == 1, 'room put back: still off 12 s later with its Echo playing -> put back')
+	-- an Echo that leaves the music by itself: its room (still on the group source) is turned off after 2 checks
+	local offs = {}
+	A.C4.SendToDevice = function(self, id, cmd, p) if (cmd == 'ROOM_OFF') then offs[#offs + 1] = id end end
+	roomSrc[713] = 612
+	local prev = { [503] = { leader = leaderCid, role = 'follower', cluster = 'CL1' }, [leaderCid] = { leader = leaderCid, role = 'leader', cluster = 'CL1' } }
+	A.Agent.links = { [leaderCid] = { leader = leaderCid, role = 'leader', cluster = 'CL1' } }
+	A.Agent.clusters = { CL1 = { state = 'PLAYING' } }
+	A.Agent.leftFrom, A.Agent.movingSince = {}, nil
+	A.Agent.roomsLeft(prev, 2000)
+	check(#offs == 0, 'Echo left: one check is not enough (short dropout)')
+	A.Agent.roomsLeft(A.Agent.links, 2008)
+	check(#offs == 1 and offs[1] == 713 and toAmazon == 0, 'Echo left: room turned off after 2 checks, nothing to Amazon')
+	offs = {}
+	A.Agent.leftFrom = {}
+	A.Agent.clusters = { CL1 = { state = 'PAUSED' } }
+	A.Agent.roomsLeft(prev, 3000) A.Agent.roomsLeft(A.Agent.links, 3008) A.Agent.roomsLeft(A.Agent.links, 3016)
+	check(#offs == 0, 'Echo left: not when the music itself is paused')
+	A.Agent.clusters = { CL1 = { state = 'PLAYING' } }
+	A.Agent.leftFrom, A.Agent.movingSince = {}, 4000
+	A.Agent.roomsLeft(prev, 4001) A.Agent.roomsLeft(A.Agent.links, 4009)
+	check(#offs == 0, 'Echo left: not while a move is under way')
+	A.Agent.movingSince, A.Agent.leftFrom = nil, {}
 	local m = A.Agent.maskIds('{"id":{"deviceSerialNumber":"858572aabbccdd00e6","deviceType":"A2IVLV5VM2W81"}}')
 	check(not string.find(m, '858572', 1, true) and string.find(m, 'e6', 1, true), 'report: an app sign-in serial is masked to its last 2 characters')
 	A.C4.SendToDevice, A.AlexaApi.cast = tellWas, castWas

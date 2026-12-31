@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.51",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.33: an Echo that leaves group music by itself has its Control4 room turned off after two checks (nothing sent to Amazon).",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.33",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.51/alexa_account_agent.c4z",
+          "sha256": "590637791c18aaa6cb1263c7b6ef730ffd7a45e1378f4053f3a0cb9554cbaa80"
+        },
+        "echo_device.c4z": {
+          "version": "2026.12.31.28",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.51/echo_device.c4z",
+          "sha256": "e68cb08fb77b23485be622f80e087fa4b9989ba9d64e9d0727bead5eb70d3790"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.50",
       "status": "beta",
       "critical": false,

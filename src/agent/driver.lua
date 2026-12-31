@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.32'
+DRIVER_VERSION = '2026.12.31.33'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -799,6 +799,46 @@ function Agent.relinkRooms(leaderId, why, now)
 	end
 	return n
 end
+-- The other way round: an Echo that leaves the music by itself while the rest
+-- play on (stopped by voice, dropped by Amazon) has its Control4 room turned off
+-- when that room is still on the group's source. Only after LEFT_CHECKS shared
+-- checks in a row and with no move under way, so a short dropout or a move
+-- doesn't turn a room off. Nothing is sent to Amazon.
+local LEFT_CHECKS = 2
+Agent.leftFrom = Agent.leftFrom or {}
+function Agent.roomsLeft(prevLinks, now)
+	now = now or os.time()
+	-- Echos that were followers and are no longer in any group
+	for cid, l in pairs(prevLinks or {}) do
+		if (l.role == 'follower' and Agent.links[cid] == nil and Agent.leftFrom[cid] == nil) then
+			local leader = Agent.consumers[l.leader]
+			if (leader and leader.src) then Agent.leftFrom[cid] = { src = leader.src, leader = l.leader, checks = 0 } end
+		end
+	end
+	local moving = Agent.movingSince and (now - Agent.movingSince) < 20
+	for cid, e in pairs(Agent.leftFrom) do
+		local c, ll = Agent.consumers[cid], Agent.links[e.leader]
+		local cl = ll and Agent.clusters and Agent.clusters[ll.cluster]
+		-- the music still plays on the rest (its leader still leads a playing group,
+		-- or still plays alone with its room on that source)
+		local leaderDev = Agent.consumers[e.leader]
+		local ldev = leaderDev and leaderDev.label and Agent.devs[leaderDev.label]
+		local stillPlays = (cl and cl.state == 'PLAYING') or (ldev and ldev.npState == 'PLAYING')
+		local sel = c and c.room and roomSource(c.room)
+		if (Agent.links[cid] ~= nil or c == nil or sel ~= e.src or not stillPlays) then
+			Agent.leftFrom[cid] = nil
+		elseif (not moving) then
+			e.checks = e.checks + 1
+			if (e.checks >= LEFT_CHECKS) then
+				Agent.leftFrom[cid] = nil
+				pcall(function() C4:SendToDevice(c.room, 'ROOM_OFF', {}) end)
+				Agent.lastLeft = string.format('%s %s turned off: its Echo left the music by itself (the rest play on)', os.date('%H:%M:%S'), tostring(c.label))
+				dbg('%s', Agent.lastLeft)
+			end
+		end
+	end
+end
+
 local function relinkAfterFail(leaderId, why)
 	Agent.movingSince = nil
 	C4:SetTimer(1500, function() pcall(Agent.relinkRooms, leaderId, why) end)
@@ -1150,6 +1190,7 @@ local function npCheck()
 						end
 					end
 				end
+				local prevLinks = Agent.links
 				Agent.links = Agent.computeLinks(Agent.clusters)
 				pcall(Agent.relinkRooms, nil, nil)
 				for _, w in ipairs(watchers) do
@@ -1157,9 +1198,11 @@ local function npCheck()
 					if (d) then
 						local np = AlexaApi.npPick(data, d)
 						if (np) then d.npTarget, d.npMediaId, d.npTask = np.target, np.mediaId, np.task end -- where transport commands go
+						d.npState = np and np.state or nil
 						tell(w.id, 'ALEXA_NP', Agent.linkFields(npMessage({ PUSH = 'Yes', LABEL = w.label, CODE = np and '200' or '500' }, np), w.id))
 					end
 				end
+				pcall(Agent.roomsLeft, prevLinks)
 			else
 				Agent.np.fails = Agent.np.fails + 1
 				Agent.np.retryMs = retryMs
@@ -1721,6 +1764,7 @@ function AgentReport()
 		'App identity    : ' .. Agent.appIdentityLine(),
 		'Signed in since : ' .. AgentSinceLine(),
 		'Room put back   : ' .. tostring(Agent.lastRelink or 'none'),
+		'Room turned off : ' .. tostring(Agent.lastLeft or 'none'),
 		'Last room added : ' .. tostring(Agent.lastJoinNote or 'none'),
 		'C4 groups       : ' .. ((#C4Groups.reportLines() > 0) and ('\n  ' .. table.concat(C4Groups.reportLines(), '\n  ')) or 'none') .. ' (' .. ((C4Groups.days() < 0) and 'removed when their music ends' or (C4Groups.days() == 0 and 'kept' or ('purged after ' .. C4Groups.days() .. ' unused days'))) .. ')',
 		'Group test      : ' .. ((#Agent.groupTest.lines > 0) and ('\n  ' .. table.concat(Agent.groupTest.lines, '\n  ')) or 'not run'),
