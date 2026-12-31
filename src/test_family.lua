@@ -524,7 +524,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.38' and dot.DRIVER_VERSION == '2026.12.31.28' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.38, Show .24, Echo Device 2026.12.31.28)')
+check(agent.DRIVER_VERSION == '2026.12.31.39' and dot.DRIVER_VERSION == '2026.12.31.28' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.39, Show .24, Echo Device 2026.12.31.28)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1897,5 +1897,72 @@ do
 	check(w.AlexaLink.cfg.groupVolume() == true, 'Volume Controls: All Echos Playing Together')
 end
 
+-------------------------------------------------------------------------------
+-- Resume after a dropout
+-------------------------------------------------------------------------------
+do
+	local A = agent
+	local sent = {}
+	local realCmd = A.AlexaApi.npCommand
+	A.AlexaApi.npCommand = function(dev, cmd, done) sent[#sent + 1] = { dev = dev, cmd = cmd } done(200) end
+	local realRooms = A.Agent.roomsOnFor
+	local roomsOn = 1
+	A.Agent.roomsOnFor = function() return roomsOn end
+	local function cl(state, serials) local m = {} for _, x in ipairs(serials) do m[#m + 1] = { serial = x } end return { G = { members = m, state = state, task = 'T1', deviceType = 'TG' } } end
+	local t = 100000
+	local function reset() A.Agent.resume = { seen = {}, pending = nil } A.Agent.controlAt = nil sent = {} end
+	A.Properties['Resume Music After Dropout (minutes)'] = '10'
+	-- an Echo joins (comes back online) and Amazon pauses: resumed once its Echos are steady
+	reset()
+	A.Agent.resumeCheck(cl('PLAYING', { 'E1', 'E2' }), false, t)
+	A.Agent.resumeCheck(cl('PAUSED', { 'E1', 'E2', 'E3' }), false, t + 8)
+	A.Agent.resumeCheck(cl('PAUSED', { 'E1', 'E2', 'E3' }), false, t + 16)
+	check(#sent == 0, 'dropout: waits for the Echos to be steady')
+	A.Agent.resumeCheck(cl('PAUSED', { 'E1', 'E2', 'E3' }), false, t + 24)
+	check(#sent == 1 and sent[1].cmd == 'Play' and sent[1].dev.serial == 'G', 'dropout: Echo came back, music paused -> Play sent once to the group')
+	A.Agent.resumeCheck(cl('PAUSED', { 'E1', 'E2', 'E3' }), false, t + 32)
+	check(#sent == 1, 'dropout: Play is not repeated')
+	-- a pause by voice or in the app (same Echos): left paused
+	reset()
+	A.Agent.resumeCheck(cl('PLAYING', { 'E1', 'E2' }), false, t)
+	for i = 1, 4 do A.Agent.resumeCheck(cl('PAUSED', { 'E1', 'E2' }), false, t + 8 * i) end
+	check(#sent == 0, 'dropout: a pause with the same Echos (voice, app) is never resumed')
+	-- internet out: our reads failed, then the first good read shows it paused
+	reset()
+	A.Agent.resumeCheck(cl('PLAYING', { 'E1', 'E2' }), false, t)
+	A.Agent.resumeCheck(cl('PAUSED', { 'E1', 'E2' }), true, t + 120)
+	check(#sent == 1, 'dropout: internet back, music paused -> Play sent on the first good read')
+	-- Control4 paused it (room off, transport): left paused
+	reset()
+	A.Agent.resumeCheck(cl('PLAYING', { 'E1', 'E2' }), false, t)
+	A.Agent.controlAt = t + 5
+	A.Agent.resumeCheck(cl('PAUSED', { 'E1' }), false, t + 8)
+	for i = 2, 4 do A.Agent.resumeCheck(cl('PAUSED', { 'E1' }), false, t + 8 * i) end
+	check(#sent == 0, 'dropout: a pause right after a Control4 command is never resumed')
+	-- no room on: left paused
+	reset()
+	roomsOn = 0
+	A.Agent.resumeCheck(cl('PLAYING', { 'E1', 'E2' }), false, t)
+	A.Agent.resumeCheck(cl('PAUSED', { 'E1', 'E2' }), true, t + 60)
+	check(#sent == 0, 'dropout: no room on for that music -> not resumed')
+	roomsOn = 1
+	-- over the time limit
+	reset()
+	A.Agent.resumeCheck(cl('PLAYING', { 'E1', 'E2' }), false, t)
+	A.Agent.resumeCheck(cl('PAUSED', { 'E1', 'E2', 'E3' }), false, t + 8)
+	A.Agent.resumeCheck(cl('PAUSED', { 'E1', 'E2' }), false, t + 700)
+	A.Agent.resumeCheck(cl('PAUSED', { 'E1', 'E2' }), false, t + 708)
+	A.Agent.resumeCheck(cl('PAUSED', { 'E1', 'E2' }), false, t + 716)
+	check(#sent == 0, 'dropout: not resumed after the minutes set')
+	-- setting 0 = off
+	reset()
+	A.Properties['Resume Music After Dropout (minutes)'] = '0'
+	A.Agent.resumeCheck(cl('PLAYING', { 'E1', 'E2' }), false, t)
+	A.Agent.resumeCheck(cl('PAUSED', { 'E1', 'E2' }), true, t + 60)
+	check(#sent == 0, 'dropout: setting 0 turns it off')
+	A.Properties['Resume Music After Dropout (minutes)'] = '10'
+	A.AlexaApi.npCommand, A.Agent.roomsOnFor = realCmd, realRooms
+	reset()
+end
 io.write(string.format('%d passed, %d failed\n', passed, failed))
 os.exit(failed == 0 and 0 or 1)

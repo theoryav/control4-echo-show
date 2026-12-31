@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Alexa Account Agent</h1>
-<p>Version 2026.12.31.38 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.31.39 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>Holds the Amazon sign-in for every Echo driver in the project: <strong>Echo Show with FireTV</strong> and <strong>Echo Device</strong>. Add one agent, sign in once, and each Echo driver picks its Echo from a list.</p>
 <ul>
@@ -69,6 +69,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.31.39 - Resume Music After Dropout (minutes, 0 = off, default 10): when a group's music pauses because one of its Echos dropped off or came back, or the internet went out, Play is sent once when things are steady again, if a room playing it is still on. A pause by voice, in the app or from Control4 is never resumed.</li>
 <li>2026.12.31.38 - Speaker groups use their full member list from Amazon's group list, so an offline Echo still counts and a group that only looks smaller is never taken as an exact match. Members that are not Echos count too. Groups Amazon makes and changes by itself (such as Everywhere) are never used as a match. The report lists every Echo on the account with online status and whether it has an Echo Device driver.</li>
 <li>2026.12.31.37 - A paused session no longer links Echos whose partner is playing something else. Echos playing with no Echo Device room in Control4 (for example an Echo Show used only for Fire TV) stay in the music when rooms are added or turned off.</li>
 <li>2026.12.31.36 - New setting When All Rooms Are Off: Go Back to One Echo (default) moves the paused music to one Echo after the group stops (the one whose room went off last), so the next Play or room-on plays there only; if another room turns on first, the music moves to that room's Echo before it plays. Keep the Group leaves it on the group. After a stop, every Echo that was playing is sent to its home screen, a few seconds apart. Hub action screen_home_test sends one home-screen request to one Echo, to find the one that works.</li>

@@ -4,8 +4,8 @@
 	<model>Amazon Alexa account</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/30/2026 19:00</created>
-	<modified>12/31/2026 16:05</modified>
-	<version>2026123138</version>
+	<modified>12/31/2026 16:20</modified>
+	<version>2026123139</version>
 	<control>lua_gen</control>
 	<controlmethod>IP</controlmethod>
 	<driver>DriverWorks</driver>
@@ -103,6 +103,14 @@
 					<item>Keep the Group</item>
 				</items>
 				<default>Go Back to One Echo</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Resume Music After Dropout (minutes)</name>
+				<type>RANGED_INTEGER</type>
+				<minimum>0</minimum>
+				<maximum>120</maximum>
+				<default>10</default>
 				<readonly>false</readonly>
 			</property>
 			<property>

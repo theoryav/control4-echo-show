@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.38'
+DRIVER_VERSION = '2026.12.31.39'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -1241,6 +1241,7 @@ function Agent.appIdentityLine()
 end
 
 function Agent.moveCast(task, target, dev, extra, second, leaderId)
+	Agent.controlAt = os.time()
 	local app = Agent.appController()
 	if (app == nil) then
 		relinkAfterFail(leaderId, 'no move sent')
@@ -1273,6 +1274,7 @@ end
 Agent.joinTimers = Agent.joinTimers or {}
 Agent.joinWait = Agent.joinWait or {}
 function Agent.roomJoin(id, src)
+	Agent.controlAt = os.time()
 	local joiner = Agent.consumers[id]
 	if (joiner == nil or src == nil or joiner.src == src) then return end
 	local leaderId
@@ -1371,6 +1373,7 @@ end
 
 Agent.roomOffTimers = Agent.roomOffTimers or {}
 function Agent.roomOff(id)
+	Agent.controlAt = os.time()
 	local l = Agent.links[id]
 	local leaderId = l and l.leader or id
 	Agent.lastOffCid = id
@@ -1479,6 +1482,7 @@ local function npCheck()
 		AlexaApi.sessionsAll(dev, function(data, code, retryMs)
 			Agent.np.code, Agent.np.at = code, os.time()
 			if (data) then
+				local outage = (Agent.np.fails or 0) > 0
 				Agent.np.fails, Agent.np.retryMs = 0, nil
 				local wasPlaying = false
 				for _, cl in pairs(Agent.clusters or {}) do if (LINK_STATES[cl.state]) then wasPlaying = true end end
@@ -1528,6 +1532,7 @@ local function npCheck()
 					end
 				end
 				pcall(Agent.roomsLeft, prevLinks)
+				pcall(Agent.resumeCheck, Agent.clusters, outage)
 			else
 				Agent.np.fails = Agent.np.fails + 1
 				Agent.np.retryMs = retryMs
@@ -1537,6 +1542,98 @@ local function npCheck()
 	end)
 end
 Agent.npCheck = npCheck
+
+-- Resume after a dropout. Amazon pauses a group's music when one of its Echos
+-- drops off or comes back, and the music stops when the internet goes out.
+-- A pause counts as a dropout only when, at the same check, the session's
+-- Echos changed or our own reads had been failing, and Control4 sent nothing
+-- in the 30 s before. A pause by voice, in the app or on the Echo changes
+-- neither, so it is never resumed. Play is sent once, when the session's Echos
+-- have been steady for two checks (or on the first good read after an outage),
+-- if a room playing it is still on, within the minutes set (0 = off).
+Agent.resume = Agent.resume or { seen = {}, pending = nil, note = nil }
+function Agent.resumeMinutes()
+	return math.max(0, math.floor(tonumber(Properties['Resume Music After Dropout (minutes)'] or 10) or 10))
+end
+local function membersKey(cl)
+	local t = {}
+	for _, m in ipairs(cl.members or {}) do t[#t + 1] = tostring(m.serial) end
+	table.sort(t)
+	return table.concat(t, ',')
+end
+function Agent.roomsOnFor(cl)
+	local inIt = {}
+	for _, m in ipairs(cl.members or {}) do inIt[tostring(m.serial)] = true end
+	local srcs, n = {}, 0
+	for _, c in pairs(Agent.consumers or {}) do
+		local d = c.label and Agent.devs[c.label]
+		if (d and inIt[tostring(d.serial)] and c.src) then srcs[c.src] = true end
+	end
+	for _, c in pairs(Agent.consumers or {}) do
+		local d = c.label and Agent.devs[c.label]
+		if (d and inIt[tostring(d.serial)] and c.room) then
+			local sel = roomSource(c.room)
+			if (sel and sel ~= 0 and srcs[sel]) then n = n + 1 end
+		end
+	end
+	return n
+end
+-- outage = our reads failed between the last good check and this one
+function Agent.resumeCheck(clusters, outage, now)
+	now = now or os.time()
+	local R = Agent.resume
+	local mins = Agent.resumeMinutes()
+	local byTask = {}
+	for serial, cl in pairs(clusters or {}) do if (cl.task) then byTask[cl.task] = { serial = serial, cl = cl } end end
+	local quiet = (Agent.controlAt == nil) or (now - Agent.controlAt > 30)
+	-- new dropouts
+	for task, prev in pairs(R.seen) do
+		local cur = byTask[task]
+		if (prev.state == 'PLAYING' and cur and cur.cl.state == 'PAUSED' and mins > 0) then
+			local changed = membersKey(cur.cl) ~= prev.key
+			if ((changed or outage) and quiet) then
+				R.pending = { task = task, serial = cur.serial, since = now, key = membersKey(cur.cl), steady = 0,
+					why = outage and 'reads failed (internet?)' or 'its Echos changed' }
+				R.note = os.date('%H:%M:%S', now) .. ' music paused when ' .. R.pending.why .. ': waiting to resume'
+			elseif (not R.pending or R.pending.task ~= task) then
+				R.note = os.date('%H:%M:%S', now) .. ' music paused, not a dropout (' .. (quiet and 'Echos unchanged' or 'Control4 sent a command just before') .. '): left paused'
+			end
+		end
+	end
+	-- the waiting one
+	local P = R.pending
+	if (P) then
+		local cur = byTask[P.task]
+		if (cur == nil or cur.cl.state ~= 'PAUSED') then
+			if (cur and cur.cl.state == 'PLAYING') then R.note = os.date('%H:%M:%S', now) .. ' music playing again by itself or by a person: nothing sent' end
+			R.pending = nil
+		elseif (mins == 0 or now - P.since > mins * 60) then
+			R.note = os.date('%H:%M:%S', now) .. ' dropout not resumed: over ' .. mins .. ' min'
+			R.pending = nil
+		elseif (not quiet) then
+			R.note = os.date('%H:%M:%S', now) .. ' dropout not resumed: Control4 sent a command since'
+			R.pending = nil
+		else
+			local key = membersKey(cur.cl)
+			if (P.since == now and not outage) then -- counted from the next check
+			elseif (key == P.key) then P.steady = P.steady + 1 else P.key, P.steady = key, 0 end
+			if (outage or P.steady >= 2) then
+				if (Agent.roomsOnFor(cur.cl) == 0) then
+					R.note = os.date('%H:%M:%S', now) .. ' dropout not resumed: no room on for that music'
+				else
+					local target = { serial = cur.serial, deviceType = cur.cl.deviceType or AlexaApi.GROUP_TYPE, group = true, npTarget = nil }
+					R.note = os.date('%H:%M:%S', now) .. ' dropout (' .. P.why .. '): Play sent'
+					AlexaApi.npCommand(target, 'Play', function(code)
+						R.note = R.note .. ' (HTTP ' .. tostring(code) .. ')'
+					end)
+				end
+				R.pending = nil
+			end
+		end
+	end
+	R.seen = {}
+	for task, b in pairs(byTask) do R.seen[task] = { state = b.cl.state, key = membersKey(b.cl) } end
+end
 
 npSchedule = function()
 	if (Agent.np.timer) then Agent.np.timer:Cancel() Agent.np.timer = nil end
@@ -1564,6 +1661,7 @@ function Agent.screenHome(dev, done, way)
 end
 
 local function handleNpCommand(p)
+	Agent.controlAt = os.time()
 	local id = tonumber(p.DEVICE_ID)
 	if (id == nil) then return end
 	local req = p.REQ
@@ -2128,6 +2226,7 @@ function AgentReport()
 		'Signed in since : ' .. AgentSinceLine(),
 		'All rooms off   : ' .. tostring(Properties['When All Rooms Are Off'] or 'Go Back to One Echo'),
 		'Parked music    : ' .. tostring(Agent.parkNote or 'none'),
+		'Dropout resume  : ' .. (Agent.resumeMinutes() > 0 and ('within ' .. Agent.resumeMinutes() .. ' min') or 'off') .. ' | ' .. tostring(Agent.resume.note or 'nothing yet'),
 		'Screen test     : ' .. tostring(Agent.screenTest or 'not run') .. ' (stop uses: ' .. Agent.HOME_WAY .. ')',
 		'Room put back   : ' .. tostring(Agent.lastRelink or 'none'),
 		'Room turned off : ' .. tostring(Agent.lastLeft or 'none'),
