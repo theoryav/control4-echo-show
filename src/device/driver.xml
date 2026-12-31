@@ -177,6 +177,10 @@
 		</properties>
 		<actions>
 			<action>
+				<name>Toggle Do Not Disturb</name>
+				<command>DND_TOGGLE</command>
+			</action>
+			<action>
 				<name>Read Volume Now</name>
 				<command>READ_NOW</command>
 			</action>

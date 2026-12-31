@@ -475,6 +475,10 @@
 		</properties>
 		<actions>
 			<action>
+				<name>Toggle Do Not Disturb</name>
+				<command>DND_TOGGLE</command>
+			</action>
+			<action>
 				<name>Show Pairing PIN on Echo</name>
 				<command>PAIR_START</command>
 			</action>

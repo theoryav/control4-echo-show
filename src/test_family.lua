@@ -779,6 +779,23 @@ do
 end
 
 
+-- Toggle Do Not Disturb action (both Echo drivers)
+do
+	for _, d in ipairs({ show, dot }) do
+		local calls = 0
+		local V = d.EchoControls.cfg and d.EchoControls.cfg.volume
+		if (V) then
+			local real = V.dndToggle
+			V.dndToggle = function() calls = calls + 1 end
+			local realCan = d.EchoControls.cfg.canDnd
+			d.EchoControls.cfg.canDnd = function() return true end
+			d.ExecuteCommand('LUA_ACTION', { ACTION = 'DND_TOGGLE' })
+			V.dndToggle, d.EchoControls.cfg.canDnd = real, realCan
+		end
+		check(calls == 1, 'Toggle Do Not Disturb action reaches the toggle (' .. tostring(d.DRIVER_VERSION) .. ')')
+	end
+end
+
 -- agent: now playing probe masks identifiers
 do
 	local res
