@@ -807,7 +807,7 @@ function AlexaApi.castRaw(task, endpointJson, controllerJson)
 end
 
 -- From a list-media-sessions answer: the endpoint that controls the session
--- (its speaker group when it plays on one, else the Echo), as Amazon wrote it.
+-- (a single Echo: Amazon refuses a group there), as Amazon wrote it.
 function AlexaApi.controllerEndpoint(body, task, serial)
 	body = tostring(body or '')
 	local from = 1
@@ -829,9 +829,12 @@ function AlexaApi.controllerEndpoint(body, task, serial)
 		local near = string.sub(body, math.max(1, s - 3000), math.min(#body, i + 6000))
 		local mine = (task == nil) or string.find(near, tostring(task), 1, true)
 		if (mine) then
-			for _, ep in ipairs(eps) do if (string.find(ep, 'NPClusterEndpoint', 1, true)) then return ep end end
+			-- Amazon wants a single Echo here: the one asked about, else the first listed
 			for _, ep in ipairs(eps) do
-				if (serial and string.find(ep, '"' .. tostring(serial) .. '"', 1, true)) then single = single or ep end
+				if (string.find(ep, 'NPSingletonEndpoint', 1, true)) then
+					if (serial and string.find(ep, '"' .. tostring(serial) .. '"', 1, true)) then return ep end
+					single = single or ep
+				end
 			end
 		end
 		from = i
@@ -859,7 +862,7 @@ function AlexaApi.cast(task, target, done, dev)
 		if (class == 'DISALLOWED') then done(nil, 'Amazon does not allow moving there now') return end
 		AlexaApi.get('/api/np/list-media-sessions?deviceSerialNumber=' .. dev.serial .. '&deviceType=' .. dev.deviceType, function(c2, b2)
 			local ctl = (c2 == 200) and AlexaApi.controllerEndpoint(b2, task, dev.serial) or nil
-			send(AlexaApi.castRaw(task, ep, ctl), 'listed' .. (class and (' ' .. class) or '') .. (ctl and ', from the playing group' or ', no controller found'))
+			send(AlexaApi.castRaw(task, ep, ctl), 'listed' .. (class and (' ' .. class) or '') .. (ctl and ', controller Echo named' or ', no controller found'))
 		end)
 	end)
 end

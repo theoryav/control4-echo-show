@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.29",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.11: the music move names a single Echo of the playing music as its controller (Amazon refused a group there).",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.11",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.29/alexa_account_agent.c4z",
+          "sha256": "cd934dcd8ba74fa8ebb4e648d031edd730c8edb2d25450fc4a9ff8abfca111a4"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.28",
       "status": "beta",
       "critical": false,

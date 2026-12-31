@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Alexa Account Agent</h1>
-<p>Version 2026.12.31.10 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.31.11 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>Holds the Amazon sign-in for every Echo driver in the project: <strong>Echo Show with FireTV</strong> and <strong>Echo Device</strong>. Add one agent, sign in once, and each Echo driver picks its Echo from a list.</p>
 <ul>
@@ -69,6 +69,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.31.11 - The move names a single Echo of the playing music as its controller (Amazon refused the group there).</li>
 <li>2026.12.31.10 - Moving the music also names the speaker group now playing it, which Amazon requires. New actions: Move Music to the Rooms Still On (tries the move again) and Speaker Group Timing Test (creates a group named "C4 - Test" from two linked Echos, times how soon Amazon offers it for the playing music, then deletes it; the result shows in the agent report).</li>
 <li>2026.12.31.9 - Moving the music when a room turns off now sends the Echo or group exactly as Amazon lists it for the playing music (the shorter form was refused). The agent report shows Amazon's answer when a move fails.</li>
 <li>2026.12.31.8 - When one linked room turns off and the Echos of the rooms still on are exactly one Echo or one saved Alexa group, the music moves there, so the Echo of the room turned off stops. Otherwise every Echo keeps playing until the last linked room is off.</li>
