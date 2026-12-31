@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Echo Device - Volume Only</h1>
-<p>Version 2026.12.30.7 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.30.8 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>An Amazon Echo without Fire TV (Echo, Echo Dot, Echo Studio, Echo Show...) as a listen source in its Control4 room, with volume, mute and Do Not Disturb. Selecting the Echo turns the room's audio on, and the room's volume slider, buttons and mute then control the Echo. Playback control is not included yet. It uses Amazon's Alexa web service through the <strong>Alexa Account Agent</strong>, which holds the Amazon sign-in.</p>
 <div class="note">This uses Amazon's Alexa web service, which Amazon does not publish. An Amazon change can stop it working.</div>
@@ -80,6 +80,7 @@ th { background: #f5f5f5; }
 <table>
 <tr><th>Id</th><th>Name</th><th>Class</th></tr>
 <tr><td>5001</td><td>Echo Device</td><td>Media player proxy (listen source, volume and mute)</td></tr>
+<tr><td>4000</td><td>Audio Out</td><td>STEREO. Marks the Echo as an audio source; nothing needs to be connected to it.</td></tr>
 <tr><td>7000</td><td>Room Selection - Output</td><td>AUDIO_SELECTION, AUDIO_VOLUME</td></tr>
 <tr><td>300 / 301 / 302 / 303</td><td>Do Not Disturb / Mute / Volume Up / Volume Down</td><td>BUTTON_LINK for keypad buttons.</td></tr>
 </table>
@@ -94,6 +95,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.30.8 - Adds a stereo Audio Out, so Control4 sees the Echo as an audio source. Delete and re-add the driver to move to this version.</li>
 <li>2026.12.30.7 - One media player proxy that is its own room audio end point and volume device (the separate speaker device is gone). Delete and re-add the driver to move to this version.</li>
 <li>2026.12.30.6 - The Echo is now a listen source (media player proxy) with its own speaker (amplifier proxy), so selecting it turns the room's audio on. Capability counts match the connections. Makes its connections once, after start-up, without replacing any. <em>Room Volume</em> is now <em>Room Connections</em>, and the action is <em>Connect to Room</em>. Delete and re-add the driver to move to this version.</li>
 <li>2026.12.30.5 - Uses the amplifier proxy (was AV switch), with no inputs. Connects to its room's Audio Volume when first added. New <em>Room Volume</em> status and <em>Connect to Room Volume</em> action. Delete and re-add the driver to move to this version.</li>

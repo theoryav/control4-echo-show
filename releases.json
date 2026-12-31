@@ -2,8 +2,23 @@
   "family": "echo-show",
   "releases": [
     {
-      "version": "2026.12.30.7",
+      "version": "2026.12.30.8",
       "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device - Volume Only: one media player proxy that is a listen source and the room's audio end point and volume device, with a stereo Audio Out so Control4 sees it as an audio source. Only volume and mute capabilities declared. Once its first start-up has finished, the driver connects to the room's Audio End-Point and Audio Volume where empty; it never replaces a connection. Proxies changed: delete and re-add the driver.",
+      "files": {
+        "echo_device_volume.c4z": {
+          "version": "2026.12.30.8",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.8/echo_device_volume.c4z",
+          "sha256": "9a7f3b569d42d7b0db8ed280e1b7129e348df1c1ba7e2d55fb4930b5b240e308"
+        }
+      }
+    },
+    {
+      "version": "2026.12.30.7",
+      "status": "withdrawn",
       "critical": false,
       "published": "2026-12-31",
       "stable_since": null,
