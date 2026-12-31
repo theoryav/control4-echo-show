@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.19'
+DRIVER_VERSION = '2026.12.31.20'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -739,9 +739,46 @@ function Agent.moveToRoomsOn(leaderId, on)
 	Agent.moveCast(task, target, dev)
 end
 
-function Agent.moveCast(task, target, dev, extra)
+-- Amazon may refuse to move music from one group straight to a smaller group
+-- of the same Echos (seen as HTTP 500 with the target listed DISCOURAGED). Then
+-- the music goes to one Echo of the target first, and from there to the group.
+function Agent.moveViaOne(task, target, dev, extra, first)
+	local one
+	for _, m in ipairs(target.members or {}) do
+		if (dev and m.serial == dev.serial) then one = dev end
+	end
+	if (one == nil) then
+		for _, d in pairs(Agent.devs) do
+			if (not d.group and target.members and target.members[1] and d.serial == target.members[1].serial) then one = d end
+		end
+	end
+	if (one == nil) then return false end
+	local t0 = AlexaNowMs()
+	AlexaApi.cast(task, { serial = one.serial, deviceType = one.deviceType, label = one.label }, function(code, how)
+		if (not (code and code >= 200 and code < 300)) then
+			Agent.lastLinkNote = string.format('%s one room off: could not move music to %s (%s), nor to %s first (HTTP %s): every Echo keeps playing',
+				os.date('%H:%M:%S'), tostring(target.label), first, tostring(one.label), tostring(code))
+			dbg('%s', Agent.lastLinkNote)
+			return
+		end
+		-- let Amazon settle, read the session again, then move it on to the group
+		C4:SetTimer(3000, function()
+			if (Agent.npCheck) then pcall(Agent.npCheck) end
+			C4:SetTimer(2500, function()
+				local note = string.format('via %s in %.1f s after: %s', tostring(one.label), (AlexaNowMs() - t0) / 1000, first)
+				Agent.moveCast(one.npTask or task, target, one, (extra and (extra .. ', ') or '') .. note, true)
+			end)
+		end)
+	end, dev)
+	return true
+end
+
+function Agent.moveCast(task, target, dev, extra, second)
 	AlexaApi.cast(task, target, function(code, how, body)
 		local okMove = code and code >= 200 and code < 300
+		if (not okMove and not second and target.members and #target.members > 1) then
+			if (Agent.moveViaOne(task, target, dev, extra, string.format('HTTP %s, target %s', tostring(code), tostring(how)))) then return end
+		end
 		local why = ''
 		if (not okMove and body and body ~= '') then why = ', Amazon said: ' .. string.sub(maskIds(tostring(body)), 1, 160) end
 		Agent.lastLinkNote = string.format('%s one room off: %s %s (HTTP %s, target %s%s%s)', os.date('%H:%M:%S'),

@@ -521,7 +521,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.19' and dot.DRIVER_VERSION == '2026.12.31.27' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.19, Show .24, Echo Device 2026.12.31.27)')
+check(agent.DRIVER_VERSION == '2026.12.31.20' and dot.DRIVER_VERSION == '2026.12.31.27' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.20, Show .24, Echo Device 2026.12.31.27)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1474,6 +1474,20 @@ do
 	A.Agent.roomOff(503)
 	advance(2100)
 	check(#made == 0 and #casts == 1 and casts[1][2].serial == 'C9', 'room off: the same rooms again -> the C4 group made before is reused')
+	-- Amazon refuses the group straight from the bigger group: one Echo first, then the group
+	casts = {}
+	A.AlexaApi.cast = function(task, target, done) casts[#casts + 1] = { task, target } if (#casts == 1) then done(500, 'listed DISCOURAGED', '{}') else done(200) end end
+	A.Agent.roomOff(503)
+	advance(2100)
+	check(#casts == 2 and casts[2][2].members == nil and (casts[2][2].serial == 'E1' or casts[2][2].serial == 'E2'), 'room off: group refused -> the music goes to one of its Echos first')
+	advance(6000)
+	check(#casts == 3 and casts[3][2].serial == 'C9' and string.find(A.Agent.lastLinkNote or '', 'music moved to', 1, true) and string.find(A.Agent.lastLinkNote, 'via ', 1, true), 'room off: then on to the group, and the note says so')
+	casts = {}
+	A.AlexaApi.cast = function(task, target, done) casts[#casts + 1] = { task, target } done(500, 'listed DISCOURAGED', '{}') end
+	A.Agent.roomOff(503)
+	advance(8100)
+	check(#casts == 2 and string.find(A.Agent.lastLinkNote or '', 'keeps playing', 1, true), 'room off: one Echo refused too -> stops trying, every Echo keeps playing')
+	A.AlexaApi.cast = function(task, target, done) casts[#casts + 1] = { task, target } done(200) end
 	-- adding a room: room 713 (Echo Three) picks the leader's source 612
 	A.Agent.links = {}
 	A.PersistData.C4Groups = {}

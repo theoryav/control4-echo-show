@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Alexa Account Agent</h1>
-<p>Version 2026.12.31.19 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.31.20 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>Holds the Amazon sign-in for every Echo driver in the project: <strong>Echo Show with FireTV</strong> and <strong>Echo Device</strong>. Add one agent, sign in once, and each Echo driver picks its Echo from a list.</p>
 <ul>
@@ -69,6 +69,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.31.20 - When Amazon refuses to move the music from a bigger group straight to a smaller group of the same Echos, the music goes to one Echo of that group first and then on to the group (a few seconds longer). The agent report says when this happened.</li>
 <li>2026.12.31.19 - Adding a room: when a room with its own Echo Device picks another Echo Device's source while it plays, the music moves to one group of every Echo whose room is on it (a saved group, a C4 group made before, or a new C4 group). Rooms picked within 2 seconds become one group. The agent report shows Last room added.</li>
 <li>2026.12.31.18 - Requests to Amazon that delete something are now sent as deletes (they went out as POST), so C4 groups can really be removed.</li>
 <li>2026.12.31.17 - Purge C4 Groups After (days): -1 = dynamic (a C4 group is removed about a minute after its music ends), 0 = never (except to make room when Amazon refuses a new group), 1 or more = after that many unused days. Deleting a group now checks that Amazon really removed it and tries other ways if not.</li>
