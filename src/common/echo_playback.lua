@@ -131,10 +131,41 @@ function P.dashboardItems()
 	return table.concat(items, ' ')
 end
 
+-- The open Navigator redraws a standard button that changes (Play <-> Pause)
+-- but not one of the driver's own buttons that swaps for another at the same
+-- place (ThumbUp <-> ThumbUpOn): for that, the bar is sent once without the
+-- swapped buttons, then complete a moment later.
+P.REDRAW_MS = 400
+local function swappedCustom(old, new)
+	local a, b = {}, {}
+	for w in string.gmatch(old or '', '%S+') do a[#a + 1] = w end
+	for w in string.gmatch(new or '', '%S+') do b[#b + 1] = w end
+	if (#a ~= #b) then return nil end
+	local drop, any = {}, false
+	for i = 1, #b do
+		if (a[i] ~= b[i] and string.find(a[i], '^Thumb') and string.find(b[i], '^Thumb')) then drop[i] = true any = true end
+	end
+	if (not any) then return nil end
+	local keep = {}
+	for i = 1, #b do if (not drop[i]) then keep[#keep + 1] = b[i] end end
+	return table.concat(keep, ' ')
+end
+P.swappedCustom = swappedCustom
+
 function P.updateDashboard(force)
 	local items = P.dashboardItems()
 	if (not force and items == P.items) then return end
+	local interim = swappedCustom(P.items, items)
 	P.items = items
+	if (interim) then
+		sendEvent('DashboardChanged', tags({ { 'Items', interim } }))
+		if (P.redrawTimer) then P.redrawTimer:Cancel() end
+		P.redrawTimer = C4:SetTimer(P.REDRAW_MS, function()
+			P.redrawTimer = nil
+			sendEvent('DashboardChanged', tags({ { 'Items', P.items or '' } }))
+		end)
+		return
+	end
 	sendEvent('DashboardChanged', tags({ { 'Items', items } }))
 end
 
@@ -306,6 +337,11 @@ function P.apply(p)
 	P.readAt = os.time()
 	P.refreshUi(false)
 	if (was ~= nil and was.state ~= 'PLAYING' and np.state == 'PLAYING') then pcall(P.follow) end
+	-- a new track: Amazon may fill in its thumbs a moment later, read again soon
+	if (was ~= nil and np.title and was.title ~= np.title and not P.trackReread) then
+		P.trackReread = true
+		C4:SetTimer(2500, function() P.trackReread = nil pcall(P.read) end)
+	end
 end
 
 -- Shuffle, repeat and thumbs from Amazon's transport values: ENABLED =

@@ -2,8 +2,38 @@
   "family": "echo-show",
   "releases": [
     {
-      "version": "2026.12.31.12",
+      "version": "2026.12.31.14",
       "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device (DELETE AND RE-ADD, new connections), with Alexa Account Agent 2026.12.31.4 (from 2026.12.31.12, update the agent first): rooms of Echos playing together in an Alexa speaker group are linked in Control4 (music stops only when every linked room is off); Echo Devices connect to each other by themselves; saved Alexa groups can be picked as one Echo Device; Volume Controls setting (This Echo Only / All Echos Playing Together); keypad buttons for Play/Pause, Next, Previous, Thumbs Up, Thumbs Down, Shuffle and Repeat with LEDs; includes 2026.12.31.13.",
+      "files": {
+        "echo_device.c4z": {
+          "version": "2026.12.31.14",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.14/echo_device.c4z",
+          "sha256": "29413f31286f4ffe37c5487414c9813a5b47ca85364f91ae0ac2f8200cb4f1d0"
+        }
+      }
+    },
+    {
+      "version": "2026.12.31.13",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device: a thumb that changes (pressed, or already given for a new song) shows on an open Navigator straight away; new songs are read again 2.5 s after they start. Same layout as 2026.12.31.11 (no re-add). Needs Alexa Account Agent 2026.12.31.3.",
+      "files": {
+        "echo_device.c4z": {
+          "version": "2026.12.31.13",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.13/echo_device.c4z",
+          "sha256": "a77eb49607fd110c5998daa9109bce3531f8196e39a1e2b3996697bab40891d1"
+        }
+      }
+    },
+    {
+      "version": "2026.12.31.12",
+      "status": "withdrawn",
       "critical": false,
       "published": "2026-12-31",
       "stable_since": null,

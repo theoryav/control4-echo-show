@@ -13,7 +13,7 @@ Control4 drivers for Amazon Echo devices.
 | Driver | File | Type | Version | What it does |
 |---|---|---|---|---|
 | Echo Show with FireTV | `echo_show_firetv.c4z` | TV proxy, plus a UI Button tile | 2026.12.30.24 | One per Echo Show with Fire TV. Power, Fire TV remote keys, app inputs for minidrivers, an on-screen remote with search, and optional cloud volume and Do Not Disturb through the agent |
-| Echo Device | `echo_device.c4z` | Media service (source) and amplifier (speaker) proxies | 2026.12.31.12 | One per Echo without Fire TV. Volume, mute and Do Not Disturb, with keypad buttons and LEDs; optional For You browsing, transport, now playing with cover art, and room behaviour (follow the Echo, stop on room off, resume and set volume on room on, Night Mode) |
+| Echo Device | `echo_device.c4z` | Media service (source) and amplifier (speaker) proxies | 2026.12.31.14 | One per Echo without Fire TV. Volume, mute and Do Not Disturb, with keypad buttons and LEDs; optional For You browsing, transport, now playing with cover art, and room behaviour (follow the Echo, stop on room off, resume and set volume on room on, Night Mode) |
 | Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2026.12.31.4 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
 
 Each driver updates itself from this repo on its own. A release can change one driver without offering an update to the others.
@@ -97,7 +97,7 @@ These have not been confirmed on an Echo yet. Reports are welcome.
 | Echo Show 21 | Untested | Uses the same Fire TV service as the Echo Show 15 |
 | Other Fire TV devices | Untested | The local remote service is the same, but this driver treats the device as an always-on display |
 | Fire TV Key volume | Not working on Echo Show 15 | The Echo ignores the Fire TV volume keys |
-| Speaker groups as linked rooms, group connections, saved groups as one Echo Device, Volume Controls, playback keypad buttons (2026.12.31.12) | Untested | Simulated tests pass. Needs Echo Device deleted and re-added |
+| Speaker groups as linked rooms, group connections, saved groups as one Echo Device, Volume Controls, playback keypad buttons (2026.12.31.14) | Untested | Simulated tests pass. Needs Echo Device deleted and re-added |
 | Alexa regions other than amazon.ca | Untested | amazon.com, amazon.co.uk, amazon.com.au and amazon.de are in the list |
 
 ## Known limitations
