@@ -133,11 +133,10 @@ end
 
 -- The open Navigator redraws a standard button that changes (Play <-> Pause)
 -- but not one of the driver's own buttons that swaps for another at the same
--- place (ThumbUp <-> ThumbUpOn). A change in the number of buttons does redraw,
--- so the new bar is sent once with one extra button at the end (past the five a
--- phone shows, so nothing moves), then as it is a moment later.
-P.REDRAW_MS = 300
-P.REDRAW_EXTRA = 'RepeatOn'
+-- place (ThumbUp <-> ThumbUpOn). So for a moment the swapped button's place
+-- holds a standard button (Play or Pause, whichever the bar doesn't show), then
+-- the new thumb: the place changes type twice and every other button stays put.
+P.REDRAW_MS = 250
 local function swappedCustom(old, new)
 	local a, b = {}, {}
 	for w in string.gmatch(old or '', '%S+') do a[#a + 1] = w end
@@ -148,7 +147,11 @@ local function swappedCustom(old, new)
 		if (a[i] ~= b[i] and string.find(a[i], '^Thumb') and string.find(b[i], '^Thumb')) then drop[i] = true any = true end
 	end
 	if (not any) then return nil end
-	return table.concat(b, ' ') .. ' ' .. P.REDRAW_EXTRA
+	local stand = 'Play'
+	for i = 1, #b do if (b[i] == 'Play') then stand = 'Pause' end end
+	local out = {}
+	for i = 1, #b do out[i] = drop[i] and stand or b[i] end
+	return table.concat(out, ' ')
 end
 P.swappedCustom = swappedCustom
 

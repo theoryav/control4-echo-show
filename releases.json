@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.17",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device: second try at showing a changed thumb on an open Navigator straight away without the other buttons moving. Same layout as 2026.12.31.11 (no re-add). Needs Alexa Account Agent 2026.12.31.3.",
+      "files": {
+        "echo_device.c4z": {
+          "version": "2026.12.31.17",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.17/echo_device.c4z",
+          "sha256": "ca24644f3901a54463edf0ecd874eefe0cbc18e13b2b042539b2216f51edab3a"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.16",
       "status": "beta",
       "critical": false,
@@ -23,7 +38,7 @@
     },
     {
       "version": "2026.12.31.15",
-      "status": "beta",
+      "status": "withdrawn",
       "critical": false,
       "published": "2026-12-31",
       "stable_since": null,

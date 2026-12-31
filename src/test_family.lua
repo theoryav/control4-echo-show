@@ -1176,8 +1176,8 @@ do
 		w.EchoPlayback.read()
 		check(P.np.thumbDown and not P.np.thumbUp, 'modes: thumbs down shown even while Amazon still reports the old thumbs up')
 		P.modes.hold = nil
-		check(P.swappedCustom('ThumbDown SkipRev Pause SkipFwd ThumbUp', 'ThumbDown SkipRev Pause SkipFwd ThumbUpOn') == 'ThumbDown SkipRev Pause SkipFwd ThumbUpOn RepeatOn'
-			and P.swappedCustom('SkipRev Play SkipFwd', 'SkipRev Pause SkipFwd') == nil, 'bar: a swapped thumb is sent once with an extra button at the end (nothing moves), then as it is')
+		check(P.swappedCustom('ThumbDown SkipRev Pause SkipFwd ThumbUp', 'ThumbDown SkipRev Pause SkipFwd ThumbUpOn') == 'ThumbDown SkipRev Pause SkipFwd Play'
+			and P.swappedCustom('SkipRev Play SkipFwd', 'SkipRev Pause SkipFwd') == nil, 'bar: a swapped thumb is first replaced in place by a standard button, then shown')
 		-- agent request bodies
 		local dev = { serial = 'S', deviceType = 'T', npMediaId = 'm:1' }
 		local p1, b1 = agent.AlexaApi.npBody('ShuffleOn', dev, dev)
