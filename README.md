@@ -12,9 +12,9 @@ Control4 drivers for Amazon Echo devices.
 
 | Driver | File | Type | Version | What it does |
 |---|---|---|---|---|
-| Echo Show with FireTV | `echo_show_firetv.c4z` | TV proxy, plus a UI Button tile | 2026.12.30.4 | One per Echo Show with Fire TV. Power, Fire TV remote keys, app inputs for minidrivers, an on-screen remote with search, and optional cloud volume and Do Not Disturb through the agent |
-| Echo Device | `echo_device.c4z` | Media player (source) and amplifier (speaker) proxies | 2026.12.30.17 | One per Echo without Fire TV. Volume, mute and Do Not Disturb, with keypad buttons and LEDs |
-| Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2026.12.30.18 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
+| Echo Show with FireTV | `echo_show_firetv.c4z` | TV proxy, plus a UI Button tile | 2026.12.30.19 | One per Echo Show with Fire TV. Power, Fire TV remote keys, app inputs for minidrivers, an on-screen remote with search, and optional cloud volume and Do Not Disturb through the agent |
+| Echo Device | `echo_device.c4z` | Media player (source) and amplifier (speaker) proxies | 2026.12.30.19 | One per Echo without Fire TV. Volume, mute and Do Not Disturb, with keypad buttons and LEDs; optional play, pause, next, previous and now playing |
+| Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2026.12.30.19 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
 
 Each driver updates itself from this repo on its own. A release can change one driver without offering an update to the others.
 
@@ -32,6 +32,7 @@ Each driver updates itself from this repo on its own. A release can change one d
   - Uses Amazon's direct speaker-volume call, and falls back to a one-step Alexa routine if Amazon refuses it.
 - **Do Not Disturb (both Echo drivers):** On, Off or Toggle from programming or a keypad button. The keypad LED, a variable and events follow it, including changes made by voice or in the Alexa app.
 - **Echo Device as a listen source with a working volume slider:** Echo Device adds two devices. *Echo Device* (media player) is the source you pick under Listen. *Echo Device Speaker* (amplifier) is the Echo's own speaker, and takes the room's Audio End-Point and Audio Volume. The speaker is needed because a Control4 room does not pass the volume slider's exact level to a media player (only volume up/down and mute get through), while an amplifier receives it. The speaker is hidden from the Navigators once when the driver starts, and stays as you set it in Composer after that.
+- **Playback and now playing (Echo Device):** with **Control Mode** set to *Volume and Playback*, the Navigator's transport bar shows play, pause, next and previous (only the buttons the music service allows at that moment), and the title, artist, album and cover art of what the Echo is playing. *Volume Only* leaves these out and makes no now-playing requests to Amazon.
 - **Keypads (both Echo drivers):** button links for Do Not Disturb, Mute, Volume Up and Volume Down, with LEDs for Do Not Disturb and Mute.
 - **One Amazon sign-in:** the Alexa Account Agent signs in from its own tab. Every Echo driver uses it, and all their requests to Amazon go out one at a time from the agent. An Echo Show with FireTV that signed in by itself in an earlier version keeps working, hands its sign-in to the agent, and clears its own copy once the agent is connected.
 - **Programming:** Launch App, Open Fire TV, Open Fire TV Settings, Send Text, Sleep, Set Volume, Do Not Disturb, Mute, Volume Up, Volume Down, Send Key. Events for pairing and Do Not Disturb.
@@ -51,6 +52,14 @@ Only what was confirmed on real hardware is listed here.
 | Echo Show 15 (1st generation) | Smart display with Fire TV | Fire OS 7575.1 | 10 (before date versions) | PIN pairing, remote keys, opening Fire TV, Sleep to the Alexa home screen, launching apps from minidrivers, Alexa sign-in from the Composer tab, Alexa device list, cloud volume by the routine method, typing into Fire TV search from the tile | Amazon limited the routine method when volume changed quickly (HTTP 429), which led to the direct method in 2026.12.30.1 |
 
 Control4 controller tested: CORE 3 running OS 4.2.1
+
+## Music services
+
+Now playing and transport depend on what the music service reports to Amazon. Only what was confirmed on real hardware is listed here.
+
+| Service | Now playing read from Amazon | Shown in the Navigator | Play / pause / next / previous | Driver version |
+|---|---|---|---|---|
+| Amazon Music | Title, artist, album, cover art, playing state, track length and position (confirmed through the agent's read-only check) | Not confirmed yet | Not confirmed yet | Alexa Account Agent 2026.12.30.18 |
 
 ## Untested or partly tested
 

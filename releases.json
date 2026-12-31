@@ -2,6 +2,31 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.30.19",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device: new Control Mode setting. Volume and Playback (default for a new device) adds play, pause, next and previous on the Navigator's transport bar, only the buttons that do something right now, plus the title, artist, album and cover art of what the Echo is playing. Volume Only keeps the driver as it was, with no now-playing requests; a device updated from an earlier version stays on Volume Only until changed. New actions: Toggle Do Not Disturb, Read Now Playing, Play, Pause, Next Track, Previous Track. Alexa Account Agent: now playing and transport through the one request queue; accented characters kept in titles. Echo Show with FireTV: new action Toggle Do Not Disturb; updater 1.2.0. Update the agent first.",
+      "files": {
+        "echo_device.c4z": {
+          "version": "2026.12.30.19",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.19/echo_device.c4z",
+          "sha256": "5a240e4f9afba90a6890834249e940b2f687daa8e6f27a8c7761dbf7c8245ed6"
+        },
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.30.19",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.19/alexa_account_agent.c4z",
+          "sha256": "d9be8ebe5dc4139c8df36ba04c76f8e44cb32e24c86250eac79805a5aa55f3d6"
+        },
+        "echo_show_firetv.c4z": {
+          "version": "2026.12.30.19",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.19/echo_show_firetv.c4z",
+          "sha256": "deb13ed743818aabd85604f25901f4bb2809a7a3551a5dc6ae7f692c4f64fe28"
+        }
+      }
+    },
+    {
       "version": "2026.12.30.18",
       "status": "beta",
       "critical": false,

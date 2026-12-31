@@ -15,11 +15,12 @@
 	connections that are still empty (RoomConnect below); it never replaces
 	one. Keypad button links, variables, events and
 	programming commands for Do Not Disturb and mute come from echo_controls.lua.
+	Playback control and now playing (Control Mode) come from echo_playback.lua.
 
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.17'
+DRIVER_VERSION = '2026.12.30.19'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -27,6 +28,7 @@ require('theory_updater')
 require('echo_volume')
 require('echo_controls')
 require('alexa_link')
+require('echo_playback')
 
 local BINDING_SOURCE = 5001   -- media_player proxy
 local BINDING_PROXY = 5002    -- amplifier proxy (speaker, volume)
@@ -177,6 +179,13 @@ AlexaLink.setup({
 	log = function(m) dbg('%s', m) end,
 })
 
+EchoPlayback.setup({
+	binding = BINDING_SOURCE,
+	mode = function() return Properties['Control Mode'] or 'Volume Only' end,
+	linked = linked,
+	log = function(m) dbg('%s', m) end,
+})
+
 --------------------------------------------------------------------------------
 -- Driver entry points
 --------------------------------------------------------------------------------
@@ -188,11 +197,11 @@ function ReceivedFromProxy(idBinding, strCommand, tParams)
 	pcall(VolumeTest.note, strCommand, tParams)
 	if (EchoControls.received(idBinding, strCommand, tParams)) then return end
 	if (idBinding == BINDING_SOURCE) then
-		-- source proxy: no playback control yet; only power state
+		-- source proxy: power state, playback control and Navigator requests
 		if (strCommand == 'ON' or strCommand == 'OFF') then
 			pcall(function() C4:SendToProxy(BINDING_SOURCE, strCommand, {}, 'NOTIFY') end)
-		else
-			dbg('source command not used yet: %s', strCommand)
+		elseif (not EchoPlayback.received(strCommand, tParams)) then
+			dbg('source command not used: %s', strCommand)
 		end
 		return
 	end
@@ -228,6 +237,11 @@ function ExecuteCommand(strCommand, tParams)
 		elseif (strCommand == 'DIAGNOSTICS') then print(EchoDeviceReport())
 		elseif (strCommand == 'ROOM_CONNECT') then RoomConnect.run()
 		elseif (strCommand == 'HIDE_SPEAKER') then SpeakerHide.run(true)
+		elseif (strCommand == 'NP_READ') then EchoPlayback.read(function() print(EchoPlayback.report()) end)
+		elseif (strCommand == 'NP_PLAY') then EchoPlayback.command('Play')
+		elseif (strCommand == 'NP_PAUSE') then EchoPlayback.command('Pause')
+		elseif (strCommand == 'NP_NEXT') then EchoPlayback.command('Next')
+		elseif (strCommand == 'NP_PREVIOUS') then EchoPlayback.command('Previous')
 		elseif (EchoControls.execute(strCommand, tParams)) then -- Do Not Disturb, Mute, Volume Up/Down
 		else
 			dbg('unhandled command: %s', tostring(strCommand))
@@ -251,6 +265,8 @@ function OnPropertyChanged(strProperty)
 		end
 	elseif (strProperty == 'Volume Method') then
 		Echo.directRefused = nil
+	elseif (strProperty == 'Control Mode') then
+		EchoPlayback.modeChanged()
 	elseif (EchoControls.onPropertyChanged(strProperty)) then -- keypad LED colours
 	end
 end
@@ -601,6 +617,7 @@ function EchoDeviceReport()
 		'Do Not Disturb  : ' .. tostring(Properties['Do Not Disturb']),
 		'Waiting to send : ' .. tostring(Echo.target) .. (Echo.setting and ' (sending)' or '') .. (Echo.cooling and ' (pausing)' or ''),
 		'Speaker hidden  : ' .. tostring(SpeakerHide and SpeakerHide.status),
+		EchoPlayback.report(),
 		'Last commands   : ' .. tostring(Properties['Last Commands Received']),
 	}, '\n')
 end
@@ -622,6 +639,22 @@ local function addonsSetup()
 				{ id = 'volume_test_room', label = 'Test: Room Volume to Driver', readonly = false,
 					description = 'Sends SET_VOLUME_LEVEL (args {"level": n}, 50 at most) to this driver\'s room as the slider would, reports what reached the driver and the room level, then puts the old level back',
 					run = function(args, ctx) return VolumeTest.room(args, ctx) end },
+				{ id = 'np_report', label = 'Now Playing Report', readonly = true,
+					description = 'Reads now playing from Amazon (when Control Mode is Volume and Playback) and reports it with the buttons shown',
+					run = function(args, ctx)
+						EchoPlayback.read(function() HubReporter.ActionResult(ctx, EchoPlayback.report(), true) end)
+						return nil
+					end },
+				{ id = 'np_command', label = 'Test: Playback Command', readonly = false,
+					description = 'Sends one transport command to the Echo (args {"cmd": "Play|Pause|Next|Previous"}) and reports Amazon\'s answer',
+					run = function(args, ctx)
+						local cmd = args and args.cmd
+						if (cmd ~= 'Play' and cmd ~= 'Pause' and cmd ~= 'Next' and cmd ~= 'Previous') then return 'cmd must be Play, Pause, Next or Previous' end
+						EchoPlayback.command(cmd, function(code)
+							HubReporter.ActionResult(ctx, string.format('%s: HTTP %s', cmd, tostring(code)), code ~= nil and code >= 200 and code < 300)
+						end)
+						return nil
+					end },
 				{ id = 'echo_report', label = 'Echo Device Report', readonly = true,
 					description = 'Link, volume, mute and Do Not Disturb state (no account details)',
 					run = function() return EchoDeviceReport() end },
@@ -652,6 +685,14 @@ function OnDriverLateInit()
 	end
 	setStatus('Looking for the Alexa Account Agent')
 	SayHello()
+	-- Control Mode: a new device starts on Volume and Playback (the default);
+	-- one updated from a version without playback stays on Volume Only.
+	PersistData = PersistData or {}
+	if (PersistData.controlModeSet == nil) then
+		if (PersistData.roomConnectDone) then C4:UpdateProperty('Control Mode', 'Volume Only') end
+		PersistData.controlModeSet = true
+	end
+	EchoPlayback.modeChanged()
 	-- room connections: once, now that init has finished (first add only)
 	local okRoom, errRoom = pcall(RoomConnect.firstInit)
 	if (not okRoom) then dbg('room connections: %s', tostring(errRoom)) end

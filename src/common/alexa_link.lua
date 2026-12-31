@@ -7,11 +7,15 @@
 	  driver -> agent  ALEXA_HELLO   {DEVICE_ID, LABEL, HAS_SIGNIN}
 	                   ALEXA_SEND    {DEVICE_ID, REQ, LABEL, KIND, VALUE, PREF}
 	                   ALEXA_READ    {DEVICE_ID, REQ, LABEL}
+	                   ALEXA_NP_READ {DEVICE_ID, REQ, LABEL}
+	                   ALEXA_NP_COMMAND {DEVICE_ID, REQ, LABEL, CMD = Play|Pause|Next|Previous}
 	                   ALEXA_BYE     {DEVICE_ID}
 	  agent -> driver  ALEXA_DEVICES {LIST, STATUS, SIGNED_IN, CONNECTED, AGENT_ID}
 	                   ALEXA_AGENT_HELLO (same fields; the agent started)
 	                   ALEXA_RESULT  {REQ, CODE, RETRY_MS, METHOD}
 	                   ALEXA_STATE   {LABEL, VOLUME, MUTED, DND, REQ}
+	                   ALEXA_NP      {REQ, LABEL, CODE, RETRY_MS, STATE, TITLE, ARTIST, ALBUM, ART,
+	                                  PROVIDER, LENGTH, POSITION, NEXT, PREVIOUS, PLAYPAUSE}
 
 	cfg for AlexaLink.setup:
 	  label()            the Echo this driver controls (agent's label), or nil
@@ -175,6 +179,20 @@ function L.transport(pref, S)
 	return T
 end
 
+-- Now playing (done(params or nil)) and transport (done(code, retryMs)).
+function L.npRead(done)
+	if (not L.linked()) then done(nil) return end
+	L.request('ALEXA_NP_READ', { LABEL = L.cfg.label() }, done)
+end
+
+function L.npCommand(cmd, done)
+	if (not L.linked()) then done(nil) return end
+	L.request('ALEXA_NP_COMMAND', { LABEL = L.cfg.label(), CMD = cmd }, function(p)
+		if (p == nil) then done(nil) return end
+		done(tonumber(p.CODE), tonumber(p.RETRY_MS))
+	end)
+end
+
 -- Messages from the agent. Returns true when handled.
 function L.handle(cmd, p)
 	if (cmd == 'ALEXA_DEVICES' or cmd == 'ALEXA_AGENT_HELLO') then
@@ -195,6 +213,7 @@ function L.handle(cmd, p)
 		return true
 	end
 	if (cmd == 'ALEXA_RESULT') then finish(p.REQ, p) return true end
+	if (cmd == 'ALEXA_NP') then finish(p.REQ, p) return true end
 	if (cmd == 'ALEXA_STATE') then
 		if (finish(p.REQ, p)) then return true end
 		local label = L.cfg and L.cfg.label and L.cfg.label()

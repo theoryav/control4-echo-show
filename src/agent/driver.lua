@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.18'
+DRIVER_VERSION = '2026.12.30.19'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -177,6 +177,41 @@ local function handleSend(p)
 		AlexaApi.send(dev, kind, value, p.PREF or 'Auto', function(code, retryMs, method)
 			tell(id, 'ALEXA_RESULT', { REQ = req, CODE = code and tostring(code) or '',
 				RETRY_MS = retryMs and tostring(retryMs) or '', METHOD = method or '' })
+		end)
+	end)
+end
+
+-- Now playing for one Echo (Echo Device with Control Mode "Volume and Playback").
+local function handleNpRead(p)
+	local id = tonumber(p.DEVICE_ID)
+	if (id == nil) then return end
+	local req, label = p.REQ, p.LABEL
+	withDevice(label, function(dev)
+		if (dev == nil) then tell(id, 'ALEXA_NP', { REQ = req, LABEL = label, CODE = '404' }) return end
+		AlexaApi.nowPlaying(dev, function(np, code, retryMs)
+			local m = { REQ = req, LABEL = label, CODE = code and tostring(code) or '', RETRY_MS = retryMs and tostring(retryMs) or '' }
+			if (np) then
+				m.STATE = np.state or ''
+				m.TITLE, m.ARTIST, m.ALBUM = np.title or '', np.artist or '', np.album or ''
+				m.ART, m.PROVIDER = np.art or '', np.provider or ''
+				m.LENGTH, m.POSITION = np.length and tostring(np.length) or '', np.position and tostring(np.position) or ''
+				m.NEXT = np.next and 'True' or 'False'
+				m.PREVIOUS = np.previous and 'True' or 'False'
+				m.PLAYPAUSE = np.playPause and 'True' or 'False'
+			end
+			tell(id, 'ALEXA_NP', m)
+		end)
+	end)
+end
+
+local function handleNpCommand(p)
+	local id = tonumber(p.DEVICE_ID)
+	if (id == nil) then return end
+	local req = p.REQ
+	withDevice(p.LABEL, function(dev)
+		if (dev == nil) then tell(id, 'ALEXA_RESULT', { REQ = req, CODE = '404', METHOD = '' }) return end
+		AlexaApi.npCommand(dev, tostring(p.CMD or ''), function(code, retryMs)
+			tell(id, 'ALEXA_RESULT', { REQ = req, CODE = code and tostring(code) or '', RETRY_MS = retryMs and tostring(retryMs) or '', METHOD = '' })
 		end)
 	end)
 end
@@ -361,6 +396,8 @@ function ExecuteCommand(strCommand, tParams)
 			if (id) then Agent.consumers[id] = nil updateCounts() end
 		elseif (strCommand == 'ALEXA_SEND') then handleSend(tParams)
 		elseif (strCommand == 'ALEXA_READ') then handleRead(tParams)
+		elseif (strCommand == 'ALEXA_NP_READ') then handleNpRead(tParams)
+		elseif (strCommand == 'ALEXA_NP_COMMAND') then handleNpCommand(tParams)
 		elseif (strCommand == 'ALEXA_SHARE_TOKEN') then acceptShare(tParams)
 		elseif (strCommand == 'ALEXA_SIGNIN_LINK') then AlexaCreateSignInLink()
 		elseif (strCommand == 'ALEXA_SIGNIN_COMPLETE') then

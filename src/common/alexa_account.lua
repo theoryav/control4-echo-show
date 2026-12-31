@@ -43,6 +43,17 @@ Alexa = Alexa or { jar = {}, queue = {}, busy = false }
 AlexaHost = AlexaHost or {}
 
 -- Minimal JSON decoder (objects, arrays, strings, numbers, true/false/null).
+-- One code point as UTF-8.
+function AlexaUtf8(code)
+	if (code < 0x80) then return string.char(code) end
+	if (code < 0x800) then return string.char(0xC0 + math.floor(code / 0x40), 0x80 + code % 0x40) end
+	if (code < 0x10000) then
+		if (code >= 0xD800 and code <= 0xDFFF) then return '?' end
+		return string.char(0xE0 + math.floor(code / 0x1000), 0x80 + math.floor(code / 0x40) % 0x40, 0x80 + code % 0x40)
+	end
+	return string.char(0xF0 + math.floor(code / 0x40000), 0x80 + math.floor(code / 0x1000) % 0x40, 0x80 + math.floor(code / 0x40) % 0x40, 0x80 + code % 0x40)
+end
+
 local function jsonDecode(s)
 	local pos = 1
 	local function ws() pos = string.find(s, '[^%s]', pos) or (#s + 1) end
@@ -59,8 +70,15 @@ local function jsonDecode(s)
 				local map = { n = '\n', t = '\t', r = '\r', b = '\b', f = '\f' }
 				if (e == 'u') then
 					local code = tonumber(string.sub(s, pos + 2, pos + 5), 16) or 63
-					out[#out + 1] = code < 128 and string.char(code) or '?'
 					pos = pos + 6
+					if (code >= 0xD800 and code <= 0xDBFF and string.sub(s, pos, pos + 1) == '\\u') then
+						local low = tonumber(string.sub(s, pos + 2, pos + 5), 16)
+						if (low and low >= 0xDC00 and low <= 0xDFFF) then
+							code = 0x10000 + (code - 0xD800) * 0x400 + (low - 0xDC00)
+							pos = pos + 6
+						end
+					end
+					out[#out + 1] = AlexaUtf8(code)
 				else
 					out[#out + 1] = map[e] or e
 					pos = pos + 2
@@ -535,6 +553,75 @@ function AlexaApi.get(path, callback, retried)
 				return
 			end
 			callback(code, body, retryAfterMs(responses))
+		end)
+	end)
+end
+
+--[[
+	Now playing on one Echo: GET /api/np/list-media-sessions for the device.
+	callback(np or nil, code, retryMs); np = { state = 'PLAYING'|'PAUSED'|..., title,
+	artist, album, art, provider, length (ms), position (ms), at (os.time),
+	next, previous, playPause (bool: Amazon shows the button) } or {} when idle.
+]]
+local function npPick(data, dev)
+	local list = type(data) == 'table' and data.mediaSessionList or nil
+	if (type(list) ~= 'table') then return nil end
+	local best
+	for _, sess in ipairs(list) do
+		local mine = false
+		for _, ep in ipairs(sess.endpointList or {}) do
+			local id = ep.id or {}
+			if (id.deviceSerialNumber == dev.serial) then mine = true end
+			for _, m in ipairs(ep.memberList or {}) do
+				if (m.deviceSerialNumber == dev.serial) then mine = true end
+			end
+		end
+		if (mine and type(sess.nowPlayingData) == 'table') then
+			local npd = sess.nowPlayingData
+			if (best == nil or npd.playerState == 'PLAYING') then best = npd end
+		end
+	end
+	if (best == nil) then return {} end
+	local info = best.infoText or {}
+	local art = best.mainArt or {}
+	local prov = best.provider or {}
+	local prog = best.progress or {}
+	local tr = best.transport or {}
+	local function on(v) return v == 'ENABLED' end
+	return {
+		state = tostring(best.playerState or ''),
+		title = info.title, artist = info.subText1, album = info.subText2,
+		art = art.fullUrl or art.largeUrl or art.mediumUrl,
+		provider = prov.providerName,
+		length = tonumber(prog.mediaLength), position = tonumber(prog.mediaProgress), at = os.time(),
+		next = on(tr.next), previous = on(tr.previous), playPause = on(tr.playPause),
+	}
+end
+AlexaApi.npPick = npPick
+
+function AlexaApi.nowPlaying(dev, callback)
+	AlexaApi.get('/api/np/list-media-sessions?deviceSerialNumber=' .. tostring(dev.serial) .. '&deviceType=' .. tostring(dev.deviceType),
+		function(code, body, retryMs)
+			local np = (code == 200) and npPick(jsonDecode(body or ''), dev) or nil
+			callback(np, code, retryMs)
+		end)
+end
+
+-- Transport on one Echo. cmd = 'Play', 'Pause', 'Next' or 'Previous'. done(code, retryMs)
+local NP_COMMANDS = { Play = 'PlayCommand', Pause = 'PauseCommand', Next = 'NextCommand', Previous = 'PreviousCommand' }
+function AlexaApi.npCommand(dev, cmd, done, retried)
+	local t = NP_COMMANDS[cmd]
+	if (t == nil) then done(nil) return end
+	withSession(function(ok)
+		if (not ok) then done(nil) return end
+		local url = alexaBase() .. '/api/np/command?deviceSerialNumber=' .. tostring(dev.serial) .. '&deviceType=' .. tostring(dev.deviceType)
+		alexaRequest('POST', url, '{"type":"' .. t .. '"}', webHeaders(true), function(code, _, responses)
+			if ((code == 401 or code == 403) and not retried) then
+				Alexa.session = nil
+				AlexaApi.npCommand(dev, cmd, done, true)
+				return
+			end
+			done(code, retryAfterMs(responses))
 		end)
 	end)
 end

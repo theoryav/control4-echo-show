@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Echo Device</h1>
-<p>Version 2026.12.30.17 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.30.19 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>An Amazon Echo without Fire TV (Echo, Echo Dot, Echo Studio, Echo Show...) as a listen source in its Control4 room, with volume, mute and Do Not Disturb. Selecting the Echo turns the room's audio on, and the room's volume slider, buttons and mute then control the Echo. Playback control is not included yet. It uses Amazon's Alexa web service through the <strong>Alexa Account Agent</strong>, which holds the Amazon sign-in.</p>
 <div class="note">This uses Amazon's Alexa web service, which Amazon does not publish. An Amazon change can stop it working.</div>
@@ -48,6 +48,7 @@ th { background: #f5f5f5; }
 <tr><td>Alexa Account Agent</td><td>Read only. The agent this driver found and its state (connected, not signed in...). There is one agent per project and it is found by itself.</td></tr>
 <tr><td>Alexa Device</td><td>The Echo this driver controls, from the agent's device list. The choice is remembered.</td></tr>
 <tr><td>Volume Step</td><td>Volume change per press: 1, 2, 5 (default) or 10.</td></tr>
+<tr><td>Control Mode</td><td><em>Volume Only</em>: volume, mute and Do Not Disturb only, with no transport buttons, no now-playing information and no now-playing requests to Amazon. <em>Volume and Playback</em> (default for a new device): adds play, pause, next and previous on the Navigator's transport bar (only the buttons that do something right now) and the title, artist, album and cover art of what the Echo is playing. A device updated from a version without playback stays on Volume Only until you change it. Now playing is read every 10 seconds while playing and every 60 seconds otherwise, through the Alexa Account Agent, and less often if Amazon limits the requests.</td></tr>
 <tr><td>Volume Method</td><td>Auto (default), Direct or Routine.</td></tr>
 <tr><td>Volume Level</td><td>Read only. The volume Control4 shows (0-100).</td></tr>
 <tr><td>Do Not Disturb</td><td>Read only. On, Off, or Unknown before the first reading.</td></tr>
@@ -61,6 +62,9 @@ th { background: #f5f5f5; }
 <table>
 <tr><th>Action</th><th>Description</th></tr>
 <tr><td>Read Volume Now</td><td>Reads the Echo's volume and Do Not Disturb now and prints the volume.</td></tr>
+<tr><td>Toggle Do Not Disturb</td><td>Turns Do Not Disturb on or off on the Echo.</td></tr>
+<tr><td>Read Now Playing</td><td>Reads what the Echo is playing now (Volume and Playback only) and prints it to the Lua output.</td></tr>
+<tr><td>Play, Pause, Next Track, Previous Track</td><td>Transport commands to the Echo (Volume and Playback only).</td></tr>
 <tr><td>Hide Speaker from Navigators</td><td>Hides Echo Device Speaker from the Navigators in every room. Echo Device stays visible as the source.</td></tr>
 <tr><td>Connect to Room</td><td>Makes the connections that are still empty (source to speaker, room Audio End-Point and Audio Volume). Never replaces one.</td></tr>
 <tr><td>Reconnect to Agent</td><td>Links to the agent again.</td></tr>
@@ -100,6 +104,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.30.19 - New Control Mode setting: Volume and Playback adds play, pause, next and previous and the now-playing title, artist, album and cover art in the Navigators; Volume Only keeps the driver as it was. New actions Toggle Do Not Disturb, Read Now Playing, Play, Pause, Next Track and Previous Track. Needs Alexa Account Agent 2026.12.30.19.</li>
 <li>2026.12.30.17 - Test build: Echo Device Speaker is laid out as a one-zone amplifier: one input (3000), one speaker output (4000) and one room output (7000), with counts of 1 in, 1 out and no video. Echo Device's Audio Out moves to 4100. Delete and re-add the driver.</li>
 <li>2026.12.30.16 - Test build for Composer's control page for Echo Device Speaker (video output count error): the audio output count now matches the speaker's own outputs (2) instead of all three. Delete and re-add may be needed for Composer to read the new count.</li>
 <li>2026.12.30.15 - Hides Echo Device Speaker from the Navigators once (every room), so only Echo Device shows as the source. New action <em>Hide Speaker from Navigators</em>. Installs over 2026.12.30.14 with no re-add.</li>

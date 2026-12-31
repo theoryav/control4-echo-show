@@ -518,7 +518,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.30.18' and dot.DRIVER_VERSION == '2026.12.30.17' and show.DRIVER_VERSION == '2026.12.30.4', 'versions (agent .18, Show .4, Echo Device .17)')
+check(agent.DRIVER_VERSION == '2026.12.30.19' and dot.DRIVER_VERSION == '2026.12.30.19' and show.DRIVER_VERSION == '2026.12.30.19', 'versions (agent .19, Show .19, Echo Device .19)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -794,6 +794,104 @@ do
 		end
 		check(calls == 1, 'Toggle Do Not Disturb action reaches the toggle (' .. tostring(d.DRIVER_VERSION) .. ')')
 	end
+end
+
+-- 13. Playback control and now playing (Echo Device)
+do
+	-- agent: pick this Echo's session from list-media-sessions
+	local json = '{"mediaSessionList":[{"endpointList":[{"id":{"deviceSerialNumber":"OTHER","deviceType":"T"}}],"nowPlayingData":{"playerState":"PLAYING","infoText":{"title":"Wrong"}}},' ..
+		'{"endpointList":[{"id":{"deviceSerialNumber":"CL1","deviceType":"C"},"memberList":[{"deviceSerialNumber":"SER1","deviceType":"T1"}]}],' ..
+		'"nowPlayingData":{"playerState":"PLAYING","infoText":{"subText1":"Artist \\u00e9","subText2":"Album","title":"Song"},' ..
+		'"mainArt":{"fullUrl":"https://img/600.jpg"},"progress":{"mediaLength":237000,"mediaProgress":47675},"provider":{"providerName":"Amazon Music"},' ..
+		'"transport":{"next":"ENABLED","playPause":"ENABLED","previous":"DISABLED"}}}]}'
+	local np = agent.AlexaApi.npPick(agent.AlexaJsonDecode(json), { serial = 'SER1' })
+	check(np and np.title == 'Song' and np.artist == 'Artist \195\169' and np.album == 'Album' and np.state == 'PLAYING' and np.art == 'https://img/600.jpg'
+		and np.length == 237000 and np.next == true and np.previous == false and np.provider == 'Amazon Music', 'playback: agent picks the Echo\'s session (member of a group), UTF-8 text')
+	local none = agent.AlexaApi.npPick(agent.AlexaJsonDecode('{"mediaSessionList":[]}'), { serial = 'SER1' })
+	check(type(none) == 'table' and none.state == nil, 'playback: nothing playing -> empty')
+
+	-- device: new device defaults to Volume and Playback
+	local w = roomWorld()
+	start(w) advance(100)
+	check(w.Properties['Control Mode'] == 'Volume and Playback', 'playback: new device starts on Volume and Playback')
+	-- updated from an earlier version: stays Volume Only
+	local old = roomWorld()
+	old.PersistData.roomConnectDone = true
+	start(old) advance(100)
+	check(old.Properties['Control Mode'] == 'Volume Only', 'playback: updated device stays on Volume Only')
+
+	-- Volume Only: no reads, no buttons
+	local reads, cmds = 0, {}
+	old.AlexaLink.linked = function() return true end
+	old.AlexaLink.npRead = function(done) reads = reads + 1 done({ CODE = '200', STATE = 'PLAYING', TITLE = 'T' }) end
+	old.AlexaLink.npCommand = function(cmd, done) cmds[#cmds + 1] = cmd done(200) end
+	advance(120000)
+	check(reads == 0, 'playback: Volume Only makes no now-playing requests')
+	local n0 = #old.notes
+	old.ReceivedFromProxy(5001, 'GetDashboard', { NAVID = 'n1', SEQ = '5' })
+	local dash, reply
+	for i = n0 + 1, #old.notes do
+		local n = old.notes[i]
+		if (n.cmd == 'SEND_EVENT' and n.params.NAME == 'DashboardChanged') then dash = n.params.EVTARGS end
+		if (n.cmd == 'DATA_RECEIVED' and n.params.SEQ == '5') then reply = true end
+	end
+	check(dash == '<Items></Items>' and reply, 'playback: Volume Only shows no buttons; Navigator request answered')
+	old.ReceivedFromProxy(5001, 'PLAY', {})
+	check(#cmds == 0, 'playback: Volume Only ignores transport commands')
+
+	-- switch to Volume and Playback
+	old.Properties['Control Mode'] = 'Volume and Playback'
+	old.OnPropertyChanged('Control Mode')
+	old.AlexaLink.npRead = function(done)
+		reads = reads + 1
+		done({ CODE = '200', STATE = 'PLAYING', TITLE = 'Song', ARTIST = 'Artist', ALBUM = 'Album', ART = 'https://img/a.jpg',
+			LENGTH = '237000', POSITION = '47675', NEXT = 'True', PREVIOUS = 'True', PLAYPAUSE = 'True' })
+	end
+	n0 = #old.notes
+	advance(1000)
+	local media, items, prog
+	for i = n0 + 1, #old.notes do
+		local n = old.notes[i]
+		if (n.cmd == 'UPDATE_MEDIA_INFO') then media = n.params end
+		if (n.cmd == 'SEND_EVENT' and n.params.NAME == 'DashboardChanged') then items = n.params.EVTARGS end
+		if (n.cmd == 'SEND_EVENT' and n.params.NAME == 'ProgressChanged') then prog = n.params.EVTARGS end
+	end
+	check(reads == 1 and media and media.TITLE == 'Song' and media.ARTIST == 'Artist' and media.IMAGEURL == 'https://img/a.jpg', 'playback: now playing sent to the media player')
+	check(items == '<Items>SkipRev Pause SkipFwd</Items>', 'playback: buttons while playing: ' .. tostring(items))
+	check(prog and string.find(prog, '<length>237</length>', 1, true) ~= nil, 'playback: progress sent: ' .. tostring(prog))
+	advance(10500)
+	check(reads == 2, 'playback: reads every 10 s while playing')
+	old.ReceivedFromProxy(5001, 'PAUSE', {})
+	old.ReceivedFromProxy(5001, 'SKIP_FWD', {})
+	old.ReceivedFromProxy(5001, 'SKIP_REV', {})
+	check(cmds[1] == 'Pause' and cmds[2] == 'Next' and cmds[3] == 'Previous', 'playback: transport commands reach Amazon')
+	-- read after a command comes quickly
+	local r0 = reads
+	advance(2000)
+	check(reads == r0 + 1, 'playback: reads again shortly after a command')
+	-- paused: Play button
+	old.AlexaLink.npRead = function(done) reads = reads + 1 done({ CODE = '200', STATE = 'PAUSED', TITLE = 'Song', NEXT = 'False', PREVIOUS = 'False', PLAYPAUSE = 'True' }) end
+	old.EchoPlayback.read()
+	check(old.EchoPlayback.dashboardItems() == 'Play', 'playback: paused shows Play only (no next/previous when Amazon hides them)')
+	-- Amazon limits: back off
+	old.AlexaLink.npRead = function(done) reads = reads + 1 done({ CODE = '429', RETRY_MS = '' }) end
+	old.EchoPlayback.read()
+	old.EchoPlayback.read()
+	check(old.EchoPlayback.nextDelay() >= 120000, 'playback: backs off after failures: ' .. tostring(old.EchoPlayback.nextDelay()))
+	check(string.find(old.EchoDeviceReport(), 'Control Mode', 1, true) ~= nil, 'playback: report shows Control Mode')
+	-- back to Volume Only clears the now playing
+	old.Properties['Control Mode'] = 'Volume Only'
+	n0 = #old.notes
+	old.OnPropertyChanged('Control Mode')
+	local cleared
+	for i = n0 + 1, #old.notes do
+		local n = old.notes[i]
+		if (n.cmd == 'UPDATE_MEDIA_INFO' and n.params.TITLE == '') then cleared = true end
+	end
+	check(cleared and old.EchoPlayback.dashboardItems() == '', 'playback: Volume Only clears now playing and buttons')
+	r0 = reads
+	advance(300000)
+	check(reads == r0, 'playback: no reads after switching to Volume Only')
 end
 
 -- agent: now playing probe masks identifiers
