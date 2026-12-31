@@ -14,7 +14,7 @@ Control4 drivers for Amazon Echo devices.
 |---|---|---|---|---|
 | Echo Show with FireTV | `echo_show_firetv.c4z` | TV proxy, plus a UI Button tile | 2026.12.30.24 | One per Echo Show with Fire TV. Power, Fire TV remote keys, app inputs for minidrivers, an on-screen remote with search, and optional cloud volume and Do Not Disturb through the agent |
 | Echo Device | `echo_device.c4z` | Media service (source) and amplifier (speaker) proxies | 2026.12.31.26 | One per Echo without Fire TV. Volume, mute and Do Not Disturb, with keypad buttons and LEDs; optional For You browsing, transport, now playing with cover art, and room behaviour (follow the Echo, stop on room off, resume and set volume on room on, Night Mode) |
-| Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2026.12.31.20 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
+| Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2026.12.31.21 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
 
 Each driver updates itself from this repo on its own. A release can change one driver without offering an update to the others.
 
@@ -48,7 +48,8 @@ Each driver updates itself from this repo on its own. A release can change one d
 Amazon moves playing music to one Echo or to one speaker group, never to a free list of Echos. So when the rooms still on after a room turns off don't match one Echo or a saved group, the Alexa Account Agent makes a speaker group for them.
 
 - **Names:** "C4 - " followed by the Control4 room names, for example "C4 - Den + Patio". The agent only ever changes or deletes groups whose names start with "C4 - ", and never one that is playing.
-- **Where they live:** Amazon only creates a speaker group inside an Alexa group (a room in the Alexa app). The agent makes one Alexa group named "C4", with no Echos in it, and files every C4 speaker group there, so your own Alexa groups and rooms are left alone. Purge C4 Groups removes the "C4" group once no C4 speaker group is left.
+- **Which kind of group:** Alexa has two kinds of speaker group. A room's speaker group (made from a room in the Alexa app) belongs to that room, and Amazon attaches it to the music of any bigger group that holds the same Echos: the app then shows that music on the smaller group, and moving music onto it can half happen, leaving it on both groups. A multi-room music group stands on its own and doesn't do this. The agent makes only that kind, so it needs no Alexa room of its own. (Agent versions 2026.12.31.14 to 2026.12.31.20 made room speaker groups inside an empty Alexa group named "C4"; Purge C4 Groups removes that empty group once no C4 speaker group is left.)
+- **After each move** the agent reads the session back. If the music is still attached to a group other than the target, it moves the music once more by way of one Echo of the target.
 - **Reuse:** the same set of rooms later uses the same group, so the music moves without the time a new group takes. The agent keeps the date each C4 group was last used (kept through restarts and updates) and lists them in its report.
 - **Make C4 Groups** (On/Off): Off leaves every Echo playing when nothing saved matches.
 - **Purge C4 Groups After (days)**:
@@ -63,7 +64,6 @@ Measured on one system (Control4 CORE 3, OS 4.3.0, Echos on the same network, Am
 
 | Step | Time |
 |---|---|
-| Make the empty "C4" Alexa group (first time only) | about 0.5 s |
 | Make a two-Echo speaker group | about 1.5 s |
 | Until Amazon offers the new group as a place to move the playing music | first check after the group was made (about 2 s from the start) |
 | Move the music to an Echo or group (from the request to sound) | a short pause of about 1 to 2 s |

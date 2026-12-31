@@ -3,7 +3,7 @@
   "releases": [
     {
       "version": "2026.12.31.38",
-      "status": "beta",
+      "status": "withdrawn",
       "critical": false,
       "published": "2026-12-31",
       "stable_since": null,

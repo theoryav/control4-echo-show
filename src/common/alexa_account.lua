@@ -753,6 +753,11 @@ end
 -- Speaker groups (Alexa "multi-room music" groups).
 AlexaApi.GROUP_TYPE = 'A3C9PE6TNYLTCH'
 AlexaApi.SPACE_NAME = 'C4'
+-- Speaker groups that stand on their own (the app's multi-room music groups,
+-- Amazon's USER_CREATED_MRM). A group made under a room (v2 with spaceId) is
+-- that room's speaker group, and Amazon then attaches it to the music of any
+-- bigger group holding the same Echos, so the agent never makes that kind.
+AlexaApi.GROUP_CREATE_PATH = '/api/wholeHomeAudio/v1/groups'
 function AlexaApi.spaceBody()
 	return string.format('{"groupType":"APPLIANCE","name":"%s","applianceIds":[],"alexaEnabledDeviceIdentifiers":[],"childIds":[]}', AlexaApi.SPACE_NAME)
 end

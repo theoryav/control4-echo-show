@@ -521,7 +521,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.20' and dot.DRIVER_VERSION == '2026.12.31.27' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.20, Show .24, Echo Device 2026.12.31.27)')
+check(agent.DRIVER_VERSION == '2026.12.31.21' and dot.DRIVER_VERSION == '2026.12.31.27' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.21, Show .24, Echo Device 2026.12.31.27)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1487,6 +1487,10 @@ do
 	A.Agent.roomOff(503)
 	advance(8100)
 	check(#casts == 2 and string.find(A.Agent.lastLinkNote or '', 'keeps playing', 1, true), 'room off: one Echo refused too -> stops trying, every Echo keeps playing')
+	local sg = A.Agent.sessionGroups('{"mediaSessionList":[{"taskSessionId":"TS1","endpointList":[{"id":{"deviceSerialNumber":"E1"}},{"id":{"deviceSerialNumber":"C9"},"memberList":[{"deviceSerialNumber":"E1"}]},{"id":{"deviceSerialNumber":"G5"},"memberList":[]}]}]}', 'TS1')
+	check(#sg == 2 and sg[1] == 'C9' and sg[2] == 'G5', 'move read back: the groups the session is on are found')
+	local gb = A.AlexaApi.groupBody('C4 - A + B', { { serial = 'E1', deviceType = 'T1' } }, nil)
+	check(not string.find(gb, 'spaceId', 1, true) and A.AlexaApi.GROUP_CREATE_PATH == '/api/wholeHomeAudio/v1/groups', 'C4 groups: made as standalone speaker groups (no Alexa room)')
 	A.AlexaApi.cast = function(task, target, done) casts[#casts + 1] = { task, target } done(200) end
 	-- adding a room: room 713 (Echo Three) picks the leader's source 612
 	A.Agent.links = {}

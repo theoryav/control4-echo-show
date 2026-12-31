@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.20'
+DRIVER_VERSION = '2026.12.31.21'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -487,7 +487,20 @@ function C4Groups.adopt()
 	end
 end
 
--- The Alexa group (space) C4: found by name, made once with no Echos. done(id) or done(nil, why)
+-- The empty Alexa group (room) C4 that earlier versions made as the parent of
+-- their speaker groups: found by name only, never made now. done(id) or done(nil)
+function C4Groups.findSpace(done)
+	AlexaApi.raw('GET', '/api/phoenix/group/', '', function(code, body)
+		if (code ~= 200) then done(nil) return end
+		local t = AlexaJsonDecode(body or '')
+		for _, g in ipairs(type(t) == 'table' and type(t.applianceGroups) == 'table' and t.applianceGroups or {}) do
+			if (type(g) == 'table' and g.name == AlexaApi.SPACE_NAME and g.groupId and type(g.applianceIds) == 'table' and #g.applianceIds == 0) then return done(g.groupId) end
+		end
+		done(nil)
+	end)
+end
+
+-- (old) The Alexa group (space) C4: found by name, made once with no Echos. done(id) or done(nil, why)
 function C4Groups.space(done)
 	AlexaApi.raw('GET', '/api/phoenix/group/', '', function(code, body)
 		if (code ~= 200) then done(nil, 'reading Alexa groups: HTTP ' .. tostring(code)) return end
@@ -508,13 +521,11 @@ end
 -- Make a speaker group and wait until Amazon offers it for the playing music.
 -- done(clusterSerial) or done(nil, why)
 function C4Groups.create(name, members, dev, task, done, retried)
-	C4Groups.space(function(spaceFull, why)
-		if (spaceFull == nil) then done(nil, why) return end
-		local sid = string.match(tostring(spaceFull), '([%x%-]+)$') or spaceFull
+	do
 		local before = {}
 		for _, d in pairs(Agent.devs or {}) do if (d.group and d.serial) then before[d.serial] = true end end
 		for serial in pairs(C4Groups.all()) do before[serial] = true end
-		AlexaApi.raw('POST', '/api/wholeHomeAudio/v2/groups/', AlexaApi.groupBody(name, members, sid), function(code, body)
+		AlexaApi.raw('POST', AlexaApi.GROUP_CREATE_PATH, AlexaApi.groupBody(name, members, nil), function(code, body)
 			if (not (code and code >= 200 and code < 300)) then
 				-- a group of that name still exists (e.g. just deleted): try once with " 2"
 				if (string.find(tostring(body or ''), 'DUPLICATE', 1, true) and not string.find(name, ' 2$')) then
@@ -551,7 +562,7 @@ function C4Groups.create(name, members, dev, task, done, retried)
 			end
 			poll()
 		end)
-	end)
+	end
 end
 
 -- Is a speaker group still on the account? done(true|false|nil when unknown)
@@ -626,10 +637,10 @@ function C4Groups.purge(force, done)
 			for _ in pairs(C4Groups.all()) do left = left + 1 end
 			C4Groups.note = string.format('%s purge: %d C4 group(s) removed, %d left', os.date('%H:%M:%S'), removed, left)
 			if (left == 0) then
-				C4Groups.space(function(id)
+				C4Groups.findSpace(function(id)
 					if (id == nil) then if (done) then done(C4Groups.note) end return end
 					AlexaApi.raw('DELETE', '/api/phoenix/group/' .. id, '', function(code)
-						C4Groups.note = C4Groups.note .. string.format(', Alexa group C4 removed (HTTP %s)', tostring(code))
+						C4Groups.note = C4Groups.note .. string.format(', empty Alexa group C4 from earlier versions removed (HTTP %s)', tostring(code))
 						if (done) then done(C4Groups.note) end
 					end)
 				end)
@@ -775,6 +786,41 @@ function Agent.moveViaOne(task, target, dev, extra, first)
 	return true
 end
 
+-- After a move, read the session back: Amazon can answer 2xx (or 500) and leave
+-- the music on two groups at once (the new one and the old one). Then the move
+-- is tried once more through one Echo of the target.
+function Agent.sessionGroups(body, task)
+	local found = {}
+	body = tostring(body or '')
+	local t = AlexaJsonDecode(body)
+	for _, ms in ipairs(type(t) == 'table' and type(t.mediaSessionList) == 'table' and t.mediaSessionList or {}) do
+		if (type(ms) == 'table' and (task == nil or ms.taskSessionId == nil or ms.taskSessionId == task)) then
+			for _, ep in ipairs(type(ms.endpointList) == 'table' and ms.endpointList or {}) do
+				if (type(ep) == 'table' and type(ep.memberList) == 'table' and type(ep.id) == 'table' and ep.id.deviceSerialNumber) then
+					found[#found + 1] = tostring(ep.id.deviceSerialNumber)
+				end
+			end
+		end
+	end
+	return found
+end
+
+function Agent.moveReadBack(task, target, dev, extra, second)
+	local d = dev
+	if (d == nil or d.serial == nil) then return end
+	AlexaApi.get('/api/np/list-media-sessions?deviceSerialNumber=' .. d.serial .. '&deviceType=' .. d.deviceType, function(code, body)
+		if (code ~= 200) then return end
+		local groups = Agent.sessionGroups(body, task)
+		local other = 0
+		for _, g in ipairs(groups) do if (g ~= tostring(target.serial)) then other = other + 1 end end
+		Agent.lastMoveCheck = string.format('%s read back: session on %d group(s)%s', os.date('%H:%M:%S'), #groups, other > 0 and (', ' .. other .. ' not the target') or '')
+		if (other > 0 and not second and target.members and #target.members > 1) then
+			Agent.lastMoveCheck = Agent.lastMoveCheck .. ': moving again through one Echo'
+			Agent.moveViaOne(task, target, dev, extra, 'read back found the old group still attached')
+		end
+	end)
+end
+
 function Agent.moveCast(task, target, dev, extra, second)
 	AlexaApi.cast(task, target, function(code, how, body)
 		local okMove = code and code >= 200 and code < 300
@@ -788,7 +834,10 @@ function Agent.moveCast(task, target, dev, extra, second)
 		dbg('%s', Agent.lastLinkNote)
 		if (okMove) then
 			C4Groups.used(target.serial)
-			C4:SetTimer(3000, function() if (Agent.npCheck) then pcall(Agent.npCheck) end end)
+			C4:SetTimer(3000, function()
+				if (Agent.npCheck) then pcall(Agent.npCheck) end
+				Agent.moveReadBack(task, target, dev, extra, second)
+			end)
 		end
 	end, dev, { avoidDiscouraged = (not second) and target.members ~= nil and #target.members > 1 })
 end
@@ -1313,7 +1362,7 @@ function AgentGroupTest()
 		if (not g.again and g.created) then
 			g.again = true
 			gtNote('creating %s again straight after the delete', name)
-			AlexaApi.raw('POST', '/api/wholeHomeAudio/v2/groups/', AlexaApi.groupBody(name, picks, g.spaceId), function(code, body)
+			AlexaApi.raw('POST', AlexaApi.GROUP_CREATE_PATH, AlexaApi.groupBody(name, picks, nil), function(code, body)
 				gtNote('create again: HTTP %s %s', tostring(code), gtShort(body))
 				g.created = false
 				if (not (code and code >= 200 and code < 300)) then g.running = false gtNote('done') return end
@@ -1357,6 +1406,7 @@ function AgentGroupTest()
 		return nil
 	end
 	local function withSpace(go)
+		if (true) then return go(nil) end -- speaker groups now stand on their own, no Alexa group needed
 		AlexaApi.raw('GET', '/api/phoenix/group/', '', function(code, body)
 			local sid = (code == 200) and findSpace(body) or nil
 			if (sid) then gtNote('Alexa group %s found', AlexaApi.SPACE_NAME) return go(sid) end
@@ -1378,12 +1428,11 @@ function AgentGroupTest()
 	end
 	withSpace(function(spaceFull)
 	g.t0 = AlexaNowMs()
-	g.spaceId = string.match(tostring(spaceFull), '([%x%-]+)$') or spaceFull
-	local uuid = string.match(tostring(spaceFull), '([%x%-]+)$')
-	local tries = { uuid, spaceFull }
+	g.spaceId = nil
+	local tries = { false }
 	local function createWith(k, after)
 		local sid = tries[k]
-		AlexaApi.raw('POST', '/api/wholeHomeAudio/v2/groups/', AlexaApi.groupBody(name, picks, sid), function(code, body)
+		AlexaApi.raw('POST', AlexaApi.GROUP_CREATE_PATH, AlexaApi.groupBody(name, picks, sid or nil), function(code, body)
 			if (code == 400 and k < #tries) then
 				gtNote('create with %s id: HTTP 400 %s', k == 1 and 'short' or 'full', gtShort(body))
 				return createWith(k + 1, after)
@@ -1461,6 +1510,7 @@ function AgentReport()
 			((Agent.np.fails > 0) and (', ' .. Agent.np.fails .. ' failure(s), backing off') or ''),
 		'Speaker groups  : ' .. Agent.linkReport(),
 		'Last room off   : ' .. tostring(Agent.lastLinkNote or 'none'),
+		'Move check      : ' .. tostring(Agent.lastMoveCheck or 'none'),
 		'Last room added : ' .. tostring(Agent.lastJoinNote or 'none'),
 		'C4 groups       : ' .. ((#C4Groups.reportLines() > 0) and ('\n  ' .. table.concat(C4Groups.reportLines(), '\n  ')) or 'none') .. ' (' .. ((C4Groups.days() < 0) and 'removed when their music ends' or (C4Groups.days() == 0 and 'kept' or ('purged after ' .. C4Groups.days() .. ' unused days'))) .. ')',
 		'Group test      : ' .. ((#Agent.groupTest.lines > 0) and ('\n  ' .. table.concat(Agent.groupTest.lines, '\n  ')) or 'not run'),
