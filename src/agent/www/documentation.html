@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Alexa Account Agent</h1>
-<p>Version 2026.12.31.16 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.31.17 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>Holds the Amazon sign-in for every Echo driver in the project: <strong>Echo Show with FireTV</strong> and <strong>Echo Device</strong>. Add one agent, sign in once, and each Echo driver picks its Echo from a list.</p>
 <ul>
@@ -69,6 +69,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.31.17 - Purge C4 Groups After (days): -1 = dynamic (a C4 group is removed about a minute after its music ends), 0 = never (except to make room when Amazon refuses a new group), 1 or more = after that many unused days. Deleting a group now checks that Amazon really removed it and tries other ways if not.</li>
 <li>2026.12.31.16 - When the rooms still on match no single Echo and no saved group, the agent makes a speaker group named "C4 - " plus the room names (filed under the Alexa group C4) and moves the music there; later the same rooms reuse it. New properties Make C4 Groups (On) and Purge C4 Groups After (days) (30; 0 = never). Idle C4 groups past that age are deleted every 6 hours; Purge C4 Groups deletes every idle one now, then the empty Alexa group C4. If Amazon refuses a new group, the least recently used idle C4 group is removed and it tries once more; a name still taken gets " 2". The agent report lists C4 groups with their last use.</li>
 <li>2026.12.31.15 - Speaker Group Timing Test tries both forms of the C4 group id.</li>
 <li>2026.12.31.14 - Speaker Group Timing Test files its group under an Alexa group named "C4" (made once, with no Echos in it), as Amazon requires every speaker group to belong to an Alexa group.</li>

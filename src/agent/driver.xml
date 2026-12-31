@@ -5,7 +5,7 @@
 	<creator>Steven Stogrin</creator>
 	<created>12/30/2026 19:00</created>
 	<modified>12/31/2026 12:35</modified>
-	<version>2026123116</version>
+	<version>2026123117</version>
 	<control>lua_gen</control>
 	<controlmethod>IP</controlmethod>
 	<driver>DriverWorks</driver>
@@ -92,8 +92,8 @@
 			<property>
 				<name>Purge C4 Groups After (days)</name>
 				<type>RANGED_INTEGER</type>
-				<minimum>0</minimum>
-				<maximum>365</maximum>
+				<minimum>-1</minimum>
+				<maximum>9999</maximum>
 				<default>30</default>
 				<readonly>false</readonly>
 			</property>

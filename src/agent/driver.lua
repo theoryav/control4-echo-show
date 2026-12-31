@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.16'
+DRIVER_VERSION = '2026.12.31.17'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -456,6 +456,10 @@ function C4Groups.nameFor(rooms)
 	if (#name > 50) then name = string.sub(name, 1, 50) end
 	return name
 end
+-- -1 = dynamic (removed when its music ends), 0 = never, n = after n unused days
+function C4Groups.days()
+	return tonumber(string.match(tostring(Properties['Purge C4 Groups After (days)'] or '30'), '%-?%d+')) or 30
+end
 function C4Groups.used(serial)
 	local e = C4Groups.all()[serial]
 	if (e) then e.last = os.time() end
@@ -550,11 +554,47 @@ function C4Groups.create(name, members, dev, task, done, retried)
 	end)
 end
 
-function C4Groups.delete(serial, done)
-	AlexaApi.raw('DELETE', '/api/lemur/tail/' .. serial, '{"clusterType":"CUSTOMER_MRM"}', function(code)
-		if (code and code >= 200 and code < 300) then C4Groups.all()[serial] = nil end
-		if (done) then done(code) end
+-- Is a speaker group still on the account? done(true|false|nil when unknown)
+function C4Groups.listed(serial, done)
+	AlexaApi.raw('GET', '/api/wholeHomeAudio/v1/groups', '', function(code, body)
+		if (code ~= 200) then done(nil) return end
+		done(string.find(tostring(body or ''), '"id":"' .. tostring(serial) .. '"', 1, true) ~= nil)
 	end)
+end
+
+-- Delete a speaker group and check that it is gone (Amazon can answer 200 and
+-- keep it). Tries the ways in turn. done(ok, how)
+C4Groups.DELETE_WAYS = {
+	{ 'DELETE', '/api/lemur/tail/%s', '{"clusterType":"A3C9PE6TNYLTCH"}', 'lemur with group type' },
+	{ 'DELETE', '/api/lemur/tail/%s', '', 'lemur, no body' },
+	{ 'DELETE', '/api/wholeHomeAudio/v1/groups/%s', '', 'whole-home v1' },
+	{ 'DELETE', '/api/wholeHomeAudio/v2/groups/%s', '', 'whole-home v2' },
+}
+function C4Groups.delete(serial, done)
+	local tried = {}
+	local function try(k)
+		local w = C4Groups.DELETE_WAYS[k]
+		if (w == nil) then
+			C4Groups.deleteNote = os.date('%H:%M:%S') .. ' could not delete a C4 group: ' .. table.concat(tried, ', ')
+			if (done) then done(false, table.concat(tried, ', ')) end
+			return
+		end
+		AlexaApi.raw(w[1], string.format(w[2], serial), w[3], function(code)
+			C4:SetTimer(1500, function()
+				C4Groups.listed(serial, function(still)
+					tried[#tried + 1] = string.format('%s HTTP %s%s', w[4], tostring(code), still and ' (still there)' or (still == false and ' (gone)' or ''))
+					if (still == false) then
+						C4Groups.all()[serial] = nil
+						C4Groups.deleteNote = os.date('%H:%M:%S') .. ' deleted with ' .. w[4]
+						if (done) then done(true, table.concat(tried, ', ')) end
+						return
+					end
+					try(k + 1)
+				end)
+			end)
+		end)
+	end
+	try(1)
 end
 
 -- Least recently used idle C4 group: delete it, then call after. false when none.
@@ -573,8 +613,9 @@ end
 -- Then remove the Alexa group C4 once no C4 group is left.
 function C4Groups.purge(force, done)
 	C4Groups.adopt()
-	local days = tonumber(string.match(tostring(Properties['Purge C4 Groups After (days)'] or '30'), '%d+')) or 30
+	local days = C4Groups.days()
 	if (not force and days == 0) then if (done) then done('purge after 0 days = never') end return end
+	if (days < 0) then days = 0 end
 	local list = {}
 	for serial, e in pairs(C4Groups.all()) do
 		if (not C4Groups.isPlaying(serial) and (force or os.time() - (e.last or os.time()) >= days * 86400)) then list[#list + 1] = serial end
@@ -596,8 +637,8 @@ function C4Groups.purge(force, done)
 			elseif (done) then done(C4Groups.note) end
 			return
 		end
-		C4Groups.delete(list[i], function(code)
-			if (code and code >= 200 and code < 300) then removed = removed + 1 end
+		C4Groups.delete(list[i], function(ok)
+			if (ok) then removed = removed + 1 end
 			nextOne(i + 1)
 		end)
 	end
@@ -611,6 +652,7 @@ function C4Groups.reportLines()
 	end
 	table.sort(lines)
 	if (C4Groups.note) then lines[#lines + 1] = C4Groups.note end
+	if (C4Groups.deleteNote) then lines[#lines + 1] = C4Groups.deleteNote end
 	return lines
 end
 
@@ -775,6 +817,14 @@ local function npCheck()
 				Agent.np.fails, Agent.np.retryMs = 0, nil
 				Agent.clusters = Agent.readClusters(data)
 				for serial, cl in pairs(Agent.clusters) do if (LINK_STATES[cl.state]) then C4Groups.used(serial) end end
+				if (C4Groups.days() < 0) then
+					for serial, e in pairs(C4Groups.all()) do
+						if (not C4Groups.isPlaying(serial) and e.last and os.time() - e.last >= 60 and not e.deleting) then
+							e.deleting = true
+							C4Groups.delete(serial, function(ok) if (not ok and C4Groups.all()[serial]) then C4Groups.all()[serial].deleting = nil end end)
+						end
+					end
+				end
 				Agent.links = Agent.computeLinks(Agent.clusters)
 				for _, w in ipairs(watchers) do
 					local d = Agent.devs[w.label]
@@ -1102,11 +1152,21 @@ function AgentGroupTest()
 			if (d.npTask and task == nil) then task, leader = d.npTask, d end
 		end
 	end
-	g.lines, g.t0, g.running, g.again, g.created = {}, AlexaNowMs(), true, false, false
+	if (not g.cleaned) then g.lines = {} end
+	g.t0, g.running, g.again, g.created = AlexaNowMs(), true, false, false
 	if (#picks < 2) then gtNote('needs two linked Echos, found %d', #picks) g.running = false return 'needs two linked Echos' end
 	local name = 'C4 - Test'
 	for _, d in pairs(Agent.devs) do
-		if (d.group and d.label and string.find(d.label, name, 1, true)) then gtNote('a group named %s already exists: not created again', name) g.running = false return 'exists' end
+		if (d.group and d.label and string.find(d.label, name, 1, true) and not g.cleaned) then
+			g.cleaned = true
+			gtNote('%s is left from an earlier test: deleting it first', name)
+			C4Groups.delete(d.serial, function(ok, how)
+				gtNote('delete left-over: %s (%s)', ok and 'gone' or 'NOT deleted', tostring(how))
+				g.running = false
+				if (ok) then Agent.devs[d.label] = nil AgentGroupTest() end
+			end)
+			return 'cleaning up first: see Group test in the agent report'
+		end
 	end
 	local want, before = {}, {}
 	for _, d in ipairs(picks) do want[d.serial] = true end
@@ -1133,8 +1193,8 @@ function AgentGroupTest()
 							end
 						end
 						if (found == nil) then gtNote('second group not found to delete: remove %s in the Alexa app', name) g.running = false gtNote('done') return end
-						AlexaApi.raw('DELETE', '/api/lemur/tail/' .. found, '{"clusterType":"CUSTOMER_MRM"}', function(c3, b3)
-							gtNote('delete again: HTTP %s %s', tostring(c3), (c3 and c3 < 300) and '' or gtShort(b3))
+						C4Groups.delete(found, function(ok, how)
+							gtNote('delete again: %s (%s)', ok and 'gone' or 'NOT deleted', tostring(how))
 							g.running = false gtNote('done')
 						end)
 					end)
@@ -1142,18 +1202,13 @@ function AgentGroupTest()
 			end)
 			return
 		end
-		g.running = false gtNote('done')
+		g.running, g.cleaned = false, nil gtNote('done')
 	end
 	local function delete(id, ctype)
 		if (id == nil) then gtNote('no group id to delete: remove %s in the Alexa app', name) return finish() end
-		AlexaApi.raw('DELETE', '/api/lemur/tail/' .. id, string.format('{"clusterType":"%s"}', tostring(ctype or 'CUSTOMER_MRM')), function(code, body)
-			gtNote('delete: HTTP %s %s', tostring(code), (code and code < 300) and '' or gtShort(body))
-			if (code and code >= 200 and code < 300) then return finish() end
-			AlexaApi.raw('DELETE', '/api/wholeHomeAudio/v1/groups/' .. id, '', function(code2, body2)
-				gtNote('delete (second way): HTTP %s %s', tostring(code2), (code2 and code2 < 300) and '' or gtShort(body2))
-				if (not (code2 and code2 < 300)) then gtNote('could not delete: remove %s in the Alexa app', name) end
-				finish()
-			end)
+		C4Groups.delete(id, function(ok, how)
+			gtNote('delete: %s (%s)', ok and 'gone' or 'NOT deleted', tostring(how))
+			finish()
 		end)
 	end
 	local function findSpace(body)
@@ -1269,7 +1324,7 @@ function AgentReport()
 			((Agent.np.fails > 0) and (', ' .. Agent.np.fails .. ' failure(s), backing off') or ''),
 		'Speaker groups  : ' .. Agent.linkReport(),
 		'Last room off   : ' .. tostring(Agent.lastLinkNote or 'none'),
-		'C4 groups       : ' .. ((#C4Groups.reportLines() > 0) and ('\n  ' .. table.concat(C4Groups.reportLines(), '\n  ')) or 'none') .. ' (purge after ' .. tostring(Properties['Purge C4 Groups After (days)'] or '30') .. ' days)',
+		'C4 groups       : ' .. ((#C4Groups.reportLines() > 0) and ('\n  ' .. table.concat(C4Groups.reportLines(), '\n  ')) or 'none') .. ' (' .. ((C4Groups.days() < 0) and 'removed when their music ends' or (C4Groups.days() == 0 and 'kept' or ('purged after ' .. C4Groups.days() .. ' unused days'))) .. ')',
 		'Group test      : ' .. ((#Agent.groupTest.lines > 0) and ('\n  ' .. table.concat(Agent.groupTest.lines, '\n  ')) or 'not run'),
 		'Saved groups    : ' .. (function()
 			local g = {}

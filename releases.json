@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.35",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.17: Purge C4 Groups After (days) -1 = dynamic (removed when the music ends), 0 = never, n = after n unused days. Group deletes are checked and retried other ways.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.17",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.35/alexa_account_agent.c4z",
+          "sha256": "1bfab7866f89983949442b428f34e304d00f992390606e25ed244fe7ee69242b"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.34",
       "status": "beta",
       "critical": false,
