@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Alexa Account Agent</h1>
-<p>Version 2026.12.31.2 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.31.3 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>Holds the Amazon sign-in for every Echo driver in the project: <strong>Echo Show with FireTV</strong> and <strong>Echo Device</strong>. Add one agent, sign in once, and each Echo driver picks its Echo from a list.</p>
 <ul>
@@ -66,6 +66,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.31.3 - Shuffle, repeat and thumbs up/down for the Echo Device (sent to the speaker group when the Echo plays in one); now playing reports which of them the music service offers.</li>
 <li>2026.12.31.2 - For You leaves out sections that have nothing in them (for example a music service that is not linked).</li>
 <li>2026.12.31.1 - One shared now-playing check about every 8 s for all Echo Devices (one request answers for every Echo), pushed to each Echo Device set to Volume and Playback; backs off when Amazon asks to wait.</li>
 <li>2026.12.30.31 - Stop on one Echo is now just "go home" (the driver pauses first), retried once when Amazon asks to wait.</li>

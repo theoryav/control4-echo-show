@@ -618,6 +618,9 @@ local function npPick(data, dev)
 		provider = prov.providerName,
 		length = tonumber(prog.mediaLength), position = tonumber(prog.mediaProgress), at = os.time(),
 		next = on(tr.next), previous = on(tr.previous), playPause = on(tr.playPause),
+		-- SELECTED is taken as "on"; ENABLED = offered; anything else = not offered
+		shuffle = tr.shuffle, ['repeat'] = tr['repeat'], thumbsUp = tr.thumbsUp, thumbsDown = tr.thumbsDown,
+		mediaId = best.mediaId,
 		target = target, -- { serial, deviceType } of the group playing, or nil (the Echo itself)
 	}
 end
@@ -627,7 +630,7 @@ function AlexaApi.nowPlaying(dev, callback)
 	AlexaApi.get('/api/np/list-media-sessions?deviceSerialNumber=' .. tostring(dev.serial) .. '&deviceType=' .. tostring(dev.deviceType),
 		function(code, body, retryMs)
 			local np = (code == 200) and npPick(jsonDecode(body or ''), dev) or nil
-			if (np) then dev.npTarget = np.target end -- where transport commands go
+			if (np) then dev.npTarget, dev.npMediaId = np.target, np.mediaId end -- where transport commands go
 			callback(np, code, retryMs)
 		end)
 end
@@ -647,16 +650,35 @@ local NP_COMMANDS = { Play = 'PlayCommand', Pause = 'PauseCommand', Next = 'Next
 -- Sent to the speaker group when the Echo is playing as part of one (seen in
 -- the last now-playing read), otherwise to the Echo; if the one tried answers
 -- 404, the other is tried once.
+-- Shuffle and repeat set a state; thumbs go to the media feedback call for
+-- the item now playing (mediaId from the last now-playing read).
+local NP_STATE_COMMANDS = {
+	ShuffleOn = '{"type":"ShuffleCommand","shuffle":true}', ShuffleOff = '{"type":"ShuffleCommand","shuffle":false}',
+	RepeatOn = '{"type":"RepeatCommand","repeat":true}', RepeatOff = '{"type":"RepeatCommand","repeat":false}',
+}
+local function npBody(cmd, to, dev)
+	if (NP_COMMANDS[cmd]) then return '/api/np/command', '{"type":"' .. NP_COMMANDS[cmd] .. '"}' end
+	if (NP_STATE_COMMANDS[cmd]) then return '/api/np/command', NP_STATE_COMMANDS[cmd] end
+	if (cmd == 'ThumbsUp' or cmd == 'ThumbsDown') then
+		return (cmd == 'ThumbsUp') and '/api/media/thumbs-up' or '/api/media/thumbs-down',
+			string.format('{"deviceSerialNumber":"%s","deviceType":"%s","referenceId":"%s","mediaOwnerCustomerId":"%s","goToNext":%s}',
+				tostring(to.serial), tostring(to.deviceType), jsonEscape(tostring(dev.npMediaId or '')), tostring(Alexa.customerId or ''),
+				(cmd == 'ThumbsDown') and 'true' or 'false')
+	end
+	return nil
+end
+AlexaApi.npBody = npBody
+
 function AlexaApi.npCommand(dev, cmd, done, retried)
-	local t = NP_COMMANDS[cmd]
-	if (t == nil) then done(nil) return end
+	if (npBody(cmd, dev, dev) == nil) then done(nil) return end
 	withSession(function(ok)
 		if (not ok) then done(nil) return end
 		local function send(to, fallback)
-			local url = alexaBase() .. '/api/np/command?deviceSerialNumber=' .. tostring(to.serial) .. '&deviceType=' .. tostring(to.deviceType)
+			local path, body = npBody(cmd, to, dev)
+			local url = alexaBase() .. path .. '?deviceSerialNumber=' .. tostring(to.serial) .. '&deviceType=' .. tostring(to.deviceType)
 			local queuedAt = AlexaNowMs()
 			local item
-			alexaRequest('POST', url, '{"type":"' .. t .. '"}', webHeaders(true), function(code, _, responses)
+			alexaRequest('POST', url, body, webHeaders(true), function(code, _, responses)
 				if ((code == 401 or code == 403) and not retried) then
 					Alexa.session = nil
 					AlexaApi.npCommand(dev, cmd, done, true)

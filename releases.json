@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.6",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device: Shuffle, Repeat, Thumbs Up and Thumbs Down on the Now Playing screen when the music service offers them; artist line shows Artist - Album. Needs Alexa Account Agent 2026.12.31.3. Copies on 2026.12.30.23 or earlier must be deleted and re-added.",
+      "files": {
+        "echo_device.c4z": {
+          "version": "2026.12.31.6",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.6/echo_device.c4z",
+          "sha256": "b37e5f0516719799f29ca3ae01cfec0208186a4026c081a203a5532e2bc2c139"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.5",
       "status": "beta",
       "critical": false,
@@ -13,6 +28,21 @@
           "version": "2026.12.31.5",
           "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.5/echo_device.c4z",
           "sha256": "aa28847b060a8ca158335a573202abdfc0ee18336d8e0238a9a714606e1f8c32"
+        }
+      }
+    },
+    {
+      "version": "2026.12.31.3",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent: shuffle, repeat and thumbs up/down for the Echo Device, and which of them the music service offers.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.3",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.3/alexa_account_agent.c4z",
+          "sha256": "c9d119a3d654056c2cd30391a42ad415b8ed17c0826736469e6f26ce0dd7396a"
         }
       }
     },

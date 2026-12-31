@@ -58,6 +58,8 @@ local function log(fmt, ...)
 	end
 end
 
+local function ok2xx(code) return code ~= nil and code >= 200 and code < 300 end
+
 function P.playbackOn()
 	return P.cfg ~= nil and P.cfg.mode() == 'Volume and Playback'
 end
@@ -135,12 +137,21 @@ function P.artUrl(u)
 	return enc
 end
 
+-- "Artist - Album" (the Now Playing screen shows only two lines); the artist
+-- alone when there is no album, as with radio.
+function P.artistLine(np)
+	local a, b = tostring(np.artist or ''), tostring(np.album or '')
+	if (b == '' or b == a) then return a end
+	if (a == '') then return b end
+	return a .. ' - ' .. b
+end
+
 function P.updateMedia(force)
 	local np = P.playbackOn() and P.np or nil
 	local playing = np and np.state ~= nil and np.state ~= ''
 	local m = {
 		TITLE = playing and (np.title or '') or '',
-		ARTIST = playing and (np.artist or '') or '',
+		ARTIST = playing and P.artistLine(np) or '',
 		ALBUM = playing and (np.album or '') or '',
 		GENRE = '',
 		IMAGEURL = playing and P.artUrl((np.art and np.art ~= '') and np.art or P.defaultIcon({ title = np.provider or '' })) or '',
@@ -179,21 +190,33 @@ function P.updateProgress()
 end
 
 -- Now Playing screen: the current track as a one-item queue.
+-- Values the Now Playing actions filter on (driver.xml Actions: Shuffle,
+-- Repeat, ThumbUp, ThumbDown are hidden when not offered, and change icon when on).
+function P.nowPlayingTags()
+	local np = P.np or {}
+	local live = np.state and np.state ~= ''
+	local function b(v) return (live and v) and 'true' or 'false' end
+	return tags({ { 'can_shuffle', b(np.can_shuffle) }, { 'shufflemode', b(np.shuffleOn) },
+		{ 'can_repeat', b(np.can_repeat) }, { 'repeatmode', b(np.repeatOn) },
+		{ 'can_thumbs', b(np.can_thumbs) }, { 'thumbup', b(np.thumbUp) }, { 'thumbdown', b(np.thumbDown) } })
+end
+
 function P.updateQueue()
 	local np = P.playbackOn() and P.np or nil
 	local list = ''
 	if (np and np.state and np.state ~= '' and np.title) then
-		local item = { { 'title', np.title }, { 'subtitle', np.artist or '' } }
+		local item = { { 'title', np.title }, { 'subtitle', P.artistLine(np) } }
 		local art = (np.art and np.art ~= '') and np.art or P.defaultIcon({ title = np.provider or '' })
 		list = '<item>' .. tags(item) .. '<image_list width="300" height="300">' .. xmlEscape(P.safeUrl(art)) .. '</image_list></item>'
 	end
-	sendEvent('QueueChanged', '<List>' .. list .. '</List><NowPlayingIndex>0</NowPlayingIndex><NowPlaying></NowPlaying>')
+	sendEvent('QueueChanged', '<List>' .. list .. '</List><NowPlayingIndex>0</NowPlayingIndex><NowPlaying>' .. P.nowPlayingTags() .. '</NowPlaying>')
 end
 
 function P.refreshUi(force)
 	local before = P.media
 	P.updateMedia(force)
-	if (force or P.media ~= before) then P.updateQueue() end
+	local npTags = P.nowPlayingTags()
+	if (force or P.media ~= before or npTags ~= P.npTags) then P.npTags = npTags P.updateQueue() end
 	P.updateDashboard(force)
 	P.updateProgress()
 end
@@ -208,12 +231,53 @@ function P.apply(p)
 		np.length, np.position, np.at = tonumber(p.LENGTH), tonumber(p.POSITION), os.time()
 		np.next, np.previous = (p.NEXT == 'True'), (p.PREVIOUS == 'True')
 		np.playPause = (p.PLAYPAUSE ~= 'False')
+		P.applyModes(np, p)
 	end
 	local was = P.np
 	P.np = np
 	P.readAt = os.time()
 	P.refreshUi(false)
 	if (was ~= nil and was.state ~= 'PLAYING' and np.state == 'PLAYING') then pcall(P.follow) end
+end
+
+-- Shuffle, repeat and thumbs from Amazon's transport values: ENABLED =
+-- offered, SELECTED = on. Where Amazon has never shown SELECTED, the state the
+-- driver last set is shown instead (thumbs: for the current track only).
+local function offered(v) return v == 'ENABLED' or v == 'SELECTED' end
+function P.applyModes(np, p)
+	P.modes = P.modes or {}
+	local m = P.modes
+	for _, k in ipairs({ { 'shuffle', p.SHUFFLE }, { 'repeat', p.REPEAT } }) do
+		local name, v = k[1], k[2]
+		np['can_' .. name] = offered(v)
+		if (v == 'SELECTED') then m[name .. 'Seen'] = true end
+		if (m[name .. 'Seen']) then np[name .. 'On'] = (v == 'SELECTED') else np[name .. 'On'] = (m[name] == true) end
+	end
+	np.can_thumbs = offered(p.THUMBS_UP) or offered(p.THUMBS_DOWN)
+	local track = tostring(np.title or '') .. '\1' .. tostring(np.artist or '')
+	if (m.thumbTrack ~= track) then m.thumbTrack, m.thumb = track, nil end
+	np.thumbUp = (p.THUMBS_UP == 'SELECTED') or m.thumb == 'up'
+	np.thumbDown = (p.THUMBS_DOWN == 'SELECTED') or m.thumb == 'down'
+end
+
+-- Now Playing actions (Shuffle, Repeat, Thumbs): pressed on the Navigator.
+function P.modeCommand(which)
+	local np = P.np or {}
+	P.modes = P.modes or {}
+	local cmd
+	if (which == 'shuffle') then cmd = np.shuffleOn and 'ShuffleOff' or 'ShuffleOn'
+	elseif (which == 'repeat') then cmd = np.repeatOn and 'RepeatOff' or 'RepeatOn'
+	elseif (which == 'up') then cmd = 'ThumbsUp'
+	elseif (which == 'down') then cmd = 'ThumbsDown' end
+	if (cmd == nil) then return end
+	P.command(cmd, function(code)
+		if (not ok2xx(code) or P.np == nil) then return end
+		local m = P.modes
+		if (which == 'shuffle') then m.shuffle = (cmd == 'ShuffleOn') P.np.shuffleOn = m.shuffle
+		elseif (which == 'repeat') then m['repeat'] = (cmd == 'RepeatOn') P.np.repeatOn = m['repeat']
+		else m.thumb = which P.np.thumbUp, P.np.thumbDown = (which == 'up'), (which == 'down') end
+		P.updateQueue()
+	end)
 end
 
 -- One now-playing read. done() optional.
@@ -290,7 +354,6 @@ function P.modeChanged()
 end
 
 local COMMANDS = { PLAY = 'Play', PAUSE = 'Pause', STOP = 'Pause', SKIP_FWD = 'Next', SKIP_REV = 'Previous' }
-local function ok2xx(code) return code ~= nil and code >= 200 and code < 300 end
 
 -- A transport command: Play, Pause, Next or Previous. done(code) optional.
 function P.command(cmd, done)
@@ -612,6 +675,10 @@ function P.received(cmd, params)
 	elseif (cmd == 'DEVICE_DESELECTED') then
 		local room = tonumber(params.ROOM_ID or params.ROOMID or params.idRoom)
 		if (room and P.rooms) then P.rooms[room] = nil end
+	elseif (cmd == 'ToggleShuffle') then P.modeCommand('shuffle')
+	elseif (cmd == 'ToggleRepeat') then P.modeCommand('repeat')
+	elseif (cmd == 'ThumbUp') then P.modeCommand('up')
+	elseif (cmd == 'ThumbDown') then P.modeCommand('down')
 	elseif (COMMANDS[cmd]) then
 		P.command(COMMANDS[cmd])
 	elseif (cmd == 'PLAYPAUSE') then
@@ -629,7 +696,7 @@ function P.report()
 		'Control Mode    : ' .. tostring(P.cfg and P.cfg.mode()),
 		'Now playing     : ' .. ((np and np.state and np.state ~= '') and string.format('%s - %s / %s / %s (%s)',
 			np.state, tostring(np.title), tostring(np.artist), tostring(np.album), tostring(np.provider)) or 'nothing'),
-		'Buttons shown   : ' .. tostring(P.items or ''),
+		'Buttons shown   : ' .. tostring(P.items or '') .. ' | ' .. P.nowPlayingTags(),
 		'Cover art       : ' .. ((np and np.art and np.art ~= '') and P.safeUrl(np.art) or 'none'),
 		'Last read       : ' .. (P.readAt and os.date('%H:%M:%S', P.readAt) or 'never') .. ' (HTTP ' .. tostring(P.lastCode) .. ')',
 		'Read failures   : ' .. tostring(P.failures or 0),

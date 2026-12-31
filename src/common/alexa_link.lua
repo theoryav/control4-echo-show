@@ -8,7 +8,7 @@
 	                   ALEXA_SEND    {DEVICE_ID, REQ, LABEL, KIND, VALUE, PREF}
 	                   ALEXA_READ    {DEVICE_ID, REQ, LABEL}
 	                   ALEXA_NP_READ {DEVICE_ID, REQ, LABEL}
-	                   ALEXA_NP_COMMAND {DEVICE_ID, REQ, LABEL, CMD = Play|Pause|Next|Previous|Stop}
+	                   ALEXA_NP_COMMAND {DEVICE_ID, REQ, LABEL, CMD = Play|Pause|Next|Previous|Stop|ShuffleOn|ShuffleOff|RepeatOn|RepeatOff|ThumbsUp|ThumbsDown}
 	                   ALEXA_BROWSE  {DEVICE_ID, REQ, LABEL, ID}  ('' = For You sections)
 	                   ALEXA_PLAY_ITEM {DEVICE_ID, REQ, LABEL, ID}
 	                   ALEXA_BYE     {DEVICE_ID}
@@ -17,7 +17,8 @@
 	                   ALEXA_RESULT  {REQ, CODE, RETRY_MS, METHOD} (browse adds ITEMS, COUNT)
 	                   ALEXA_STATE   {LABEL, VOLUME, MUTED, DND, REQ}
 	                   ALEXA_NP      {REQ, LABEL, CODE, RETRY_MS, STATE, TITLE, ARTIST, ALBUM, ART,
-	                                  PROVIDER, LENGTH, POSITION, NEXT, PREVIOUS, PLAYPAUSE}
+	                                  PROVIDER, LENGTH, POSITION, NEXT, PREVIOUS, PLAYPAUSE,
+		                                  SHUFFLE, REPEAT, THUMBS_UP, THUMBS_DOWN (Amazon's ENABLED/SELECTED/...)}
 	                                 (PUSH = Yes and no REQ: the agent's shared check, about every 8 s)
 
 	cfg for AlexaLink.setup:

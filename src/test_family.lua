@@ -518,7 +518,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.2' and dot.DRIVER_VERSION == '2026.12.31.5' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.2, Show .24, Echo Device 2026.12.31.5)')
+check(agent.DRIVER_VERSION == '2026.12.31.3' and dot.DRIVER_VERSION == '2026.12.31.6' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.3, Show .24, Echo Device 2026.12.31.6)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -859,7 +859,7 @@ do
 		if (n.cmd == 'SEND_EVENT' and n.params.NAME == 'DashboardChanged') then items = n.params.EVTARGS end
 		if (n.cmd == 'SEND_EVENT' and n.params.NAME == 'ProgressChanged') then prog = n.params.EVTARGS end
 	end
-	check(reads == 1 and media and media.TITLE == 'Song' and media.ARTIST == 'Artist' and media.IMAGEURL == 'https://img/a.jpg', 'playback: now playing sent to the media player')
+	check(reads == 1 and media and media.TITLE == 'Song' and media.ARTIST == 'Artist - Album' and media.IMAGEURL == 'https://img/a.jpg', 'playback: now playing sent to the media player (artist - album)')
 	check(items == '<Items>SkipRev Pause SkipFwd</Items>', 'playback: buttons while playing: ' .. tostring(items))
 	check(prog and string.find(prog, '<length>237</length>', 1, true) ~= nil, 'playback: progress sent: ' .. tostring(prog))
 	advance(10500)
@@ -1124,6 +1124,44 @@ do
 		w.ReceivedFromProxy(5001, 'Browse', { NAVID = 'n', SEQ = '32', ARGS = '<args><arg name="screenId">BrowseScreen</arg><arg name="tabId">ForYou</arg></args>' })
 		check(not string.find(dataFor('32') or '', 'nowplaying', 1, true), 'now playing row: not shown when Resume Music is off')
 		w.Properties['When Room Turns On'] = 'Resume Music'
+	end
+
+	-- shuffle, repeat, thumbs and the album line
+	do
+		local P = w.EchoPlayback
+		check(P.artistLine({ artist = 'A', album = 'B' }) == 'A - B' and P.artistLine({ artist = 'Station', album = '' }) == 'Station' and P.artistLine({ artist = 'X', album = 'X' }) == 'X', 'album: artist - album, artist alone without an album')
+		P.modes = nil
+		w.AlexaLink.npRead = function(done) done({ CODE = '200', STATE = 'PLAYING', TITLE = 'T', ARTIST = 'A', ALBUM = 'B', SHUFFLE = 'ENABLED', REPEAT = 'ENABLED', THUMBS_UP = 'ENABLED', THUMBS_DOWN = 'ENABLED' }) end
+		w.EchoPlayback.read()
+		local q = lastNote(w, 'SEND_EVENT', 5001)
+		local t = P.nowPlayingTags()
+		check(string.find(t, '<can_shuffle>true</can_shuffle><shufflemode>false</shufflemode>', 1, true) and string.find(t, '<can_thumbs>true</can_thumbs>', 1, true), 'modes: offered and off: ' .. t)
+		local sent = {}
+		w.AlexaLink.npCommand = function(cmd, done) sent[#sent + 1] = cmd done(200) end
+		w.ReceivedFromProxy(5001, 'ToggleShuffle', {})
+		check(sent[1] == 'ShuffleOn' and P.np.shuffleOn == true and string.find(P.nowPlayingTags(), '<shufflemode>true</shufflemode>', 1, true), 'modes: shuffle on, icon follows')
+		w.EchoPlayback.read() -- Amazon still says ENABLED: keep what the driver set
+		w.ReceivedFromProxy(5001, 'ToggleShuffle', {})
+		check(sent[2] == 'ShuffleOff', 'modes: second press turns shuffle off')
+		w.ReceivedFromProxy(5001, 'ToggleRepeat', {})
+		w.ReceivedFromProxy(5001, 'ThumbUp', {})
+		check(sent[3] == 'RepeatOn' and sent[4] == 'ThumbsUp' and P.np.thumbUp, 'modes: repeat and thumbs up')
+		w.AlexaLink.npRead = function(done) done({ CODE = '200', STATE = 'PLAYING', TITLE = 'Next song', ARTIST = 'A', SHUFFLE = 'SELECTED', REPEAT = 'ENABLED', THUMBS_UP = 'HIDDEN', THUMBS_DOWN = 'HIDDEN' }) end
+		w.EchoPlayback.read()
+		check(P.np.shuffleOn and not P.np.thumbUp and not P.np.can_thumbs, 'modes: Amazon\'s SELECTED read; thumbs cleared for a new track and hidden when not offered')
+		w.AlexaLink.npRead = function(done) done({ CODE = '200', STATE = 'PLAYING', TITLE = 'Radio', ARTIST = 'R', SHUFFLE = 'HIDDEN', REPEAT = 'DISABLED' }) end
+		w.EchoPlayback.read()
+		check(string.find(P.nowPlayingTags(), '<can_shuffle>false</can_shuffle>', 1, true) and string.find(P.nowPlayingTags(), '<can_repeat>false</can_repeat>', 1, true), 'modes: hidden for a source that does not offer them')
+		-- agent request bodies
+		local dev = { serial = 'S', deviceType = 'T', npMediaId = 'm:1' }
+		local p1, b1 = agent.AlexaApi.npBody('ShuffleOn', dev, dev)
+		local p2, b2 = agent.AlexaApi.npBody('RepeatOff', dev, dev)
+		local p3, b3 = agent.AlexaApi.npBody('ThumbsDown', dev, dev)
+		check(p1 == '/api/np/command' and b1 == '{"type":"ShuffleCommand","shuffle":true}' and b2 == '{"type":"RepeatCommand","repeat":false}'
+			and p3 == '/api/media/thumbs-down' and string.find(b3, '"referenceId":"m:1"', 1, true), 'agent: shuffle, repeat and thumbs requests')
+		local np = agent.AlexaApi.npPick(agent.AlexaJsonDecode('{"mediaSessionList":[{"endpointList":[{"id":{"deviceSerialNumber":"SER1","deviceType":"T1"}}],"nowPlayingData":{"playerState":"PLAYING","mediaId":"q:3","infoText":{"title":"x"},"transport":{"shuffle":"ENABLED","repeat":"SELECTED","thumbsUp":"ENABLED","thumbsDown":"ENABLED"}}}]}'), { serial = 'SER1' })
+		check(np.shuffle == 'ENABLED' and np['repeat'] == 'SELECTED' and np.mediaId == 'q:3', 'agent: transport modes and media id read')
+		P.followedAt, P.np, P.modes, P.stoppedAt = nil, nil, nil, nil
 	end
 
 	-- default pictures and empty sections

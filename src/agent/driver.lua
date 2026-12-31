@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.2'
+DRIVER_VERSION = '2026.12.31.3'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -190,6 +190,8 @@ local function npMessage(m, np)
 		m.NEXT = np.next and 'True' or 'False'
 		m.PREVIOUS = np.previous and 'True' or 'False'
 		m.PLAYPAUSE = np.playPause and 'True' or 'False'
+		m.SHUFFLE, m.REPEAT = tostring(np.shuffle or ''), tostring(np['repeat'] or '')
+		m.THUMBS_UP, m.THUMBS_DOWN = tostring(np.thumbsUp or ''), tostring(np.thumbsDown or '')
 	end
 	return m
 end
@@ -239,7 +241,7 @@ local function npCheck()
 					local d = Agent.devs[w.label]
 					if (d) then
 						local np = AlexaApi.npPick(data, d)
-						if (np) then d.npTarget = np.target end -- where transport commands go
+						if (np) then d.npTarget, d.npMediaId = np.target, np.mediaId end -- where transport commands go
 						tell(w.id, 'ALEXA_NP', npMessage({ PUSH = 'Yes', LABEL = w.label, CODE = np and '200' or '500' }, np))
 					end
 				end
