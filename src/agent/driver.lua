@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.12'
+DRIVER_VERSION = '2026.12.31.13'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -863,7 +863,7 @@ function AgentGroupTest()
 	if (g.running) then return 'already running' end
 	local picks, task, leader = {}, nil, nil
 	local labels = {}
-	for _, c in pairs(Agent.consumers) do if (c.label) then labels[#labels + 1] = c.label end end
+	for _, c in pairs(Agent.consumers) do if (c.label and c.np) then labels[#labels + 1] = c.label end end
 	table.sort(labels)
 	for _, label in ipairs(labels) do
 		local d = Agent.devs[label]
@@ -878,8 +878,9 @@ function AgentGroupTest()
 	for _, d in pairs(Agent.devs) do
 		if (d.group and d.label and string.find(d.label, name, 1, true)) then gtNote('a group named %s already exists: not created again', name) g.running = false return 'exists' end
 	end
-	local want = {}
+	local want, before = {}, {}
 	for _, d in ipairs(picks) do want[d.serial] = true end
+	for _, d in pairs(Agent.devs) do if (d.group and d.serial) then before[d.serial] = true end end
 	gtNote('creating %s with %s + %s', name, tostring(picks[1].label), tostring(picks[2].label))
 	local function finish() g.running = false gtNote('done') end
 	local function delete(id, ctype)
@@ -911,7 +912,7 @@ function AgentGroupTest()
 					if (type(ep) == 'table' and type(ep.memberList) == 'table' and #ep.memberList == 2) then
 						local all = true
 						for _, m in ipairs(ep.memberList) do if (not want[m.deviceSerialNumber]) then all = false end end
-						if (all and type(ep.id) == 'table') then found, ctype = ep.id.deviceSerialNumber, ep.clusterType class = type(e.castEligibility) == 'table' and e.castEligibility.classification end
+						if (all and type(ep.id) == 'table' and not before[ep.id.deviceSerialNumber]) then found, ctype = ep.id.deviceSerialNumber, ep.clusterType class = type(e.castEligibility) == 'table' and e.castEligibility.classification end
 					end
 				end
 				if (found) then
@@ -1078,6 +1079,9 @@ local function addonsSetup()
 				{ id = 'move_music', label = 'Move Music to the Rooms Still On', readonly = false,
 					description = 'Moves the playing music of linked rooms to the Echo or saved group of the rooms still on (changes playback); the answer shows in agent_report',
 					run = function() return AgentMoveMusic() end },
+				{ id = 'group_test', label = 'Speaker Group Timing Test', readonly = false,
+					description = 'Creates a speaker group named "C4 - Test" from two linked Echos, times how soon Amazon offers it for the playing music, then deletes it (changes the Amazon account briefly); result in agent_report',
+					run = function() return AgentGroupTest() end },
 				{ id = 'agent_report', label = 'Alexa Agent Report', readonly = true,
 					description = 'Sign-in state, Echo device count and linked drivers (no account details)',
 					run = function() return AgentReport() end },

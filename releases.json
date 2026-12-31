@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.31",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.13: Speaker Group Timing Test can also be run from Driver Hub, and only counts the group it made.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.13",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.31/alexa_account_agent.c4z",
+          "sha256": "95c8d90500330cd974afe49665f39b4d709413b270b4bbe665702544f7b22619"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.30",
       "status": "beta",
       "critical": false,
