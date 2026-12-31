@@ -524,7 +524,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.35' and dot.DRIVER_VERSION == '2026.12.31.28' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.35, Show .24, Echo Device 2026.12.31.28)')
+check(agent.DRIVER_VERSION == '2026.12.31.36' and dot.DRIVER_VERSION == '2026.12.31.28' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.36, Show .24, Echo Device 2026.12.31.28)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1581,6 +1581,24 @@ do
 	A.Agent.roomsLeft(prev, 4001) A.Agent.roomsLeft(A.Agent.links, 4009)
 	check(#offs == 0, 'Echo left: not while a move is under way')
 	A.Agent.movingSince, A.Agent.leftFrom = nil, {}
+	-- When All Rooms Are Off: Go Back to One Echo parks the paused music on the Echo whose room went off last
+	local parks = {}
+	A.AlexaApi.cast = function(task, target, done, dev, opts) parks[#parks + 1] = { task, target, opts } done(200, 'single') end
+	for _, d in pairs(A.Agent.devs) do if (not d.group) then d.npTask = 'TS7' end end
+	A.Properties['When All Rooms Are Off'] = 'Go Back to One Echo'
+	A.Agent.parkAfterStop(leaderCid, 503)
+	advance(4100)
+	local lastLabel = A.Agent.consumers[503].label
+	check(#parks == 1 and parks[1][1] == 'TS7' and parks[1][2].label == lastLabel and parks[1][2].members == nil and parks[1][3].controllerId.serial == 'APP0', 'all rooms off: the paused music goes to the Echo whose room went off last, same move request')
+	advance(5000)
+	check(string.find(A.Agent.parkNote or '', 'state after the move', 1, true) ~= nil, 'all rooms off: the state after the move is read back and reported')
+	parks = {}
+	A.Properties['When All Rooms Are Off'] = 'Keep the Group'
+	A.Agent.parkAfterStop(leaderCid, 503)
+	advance(4100)
+	check(#parks == 0, 'all rooms off: Keep the Group leaves the music on the group')
+	A.Properties['When All Rooms Are Off'] = 'Go Back to One Echo'
+	A.Agent.parked = nil
 	local m = A.Agent.maskIds('{"id":{"deviceSerialNumber":"858572aabbccdd00e6","deviceType":"A2IVLV5VM2W81"}}')
 	check(not string.find(m, '858572', 1, true) and string.find(m, 'e6', 1, true), 'report: an app sign-in serial is masked to its last 2 characters')
 	A.C4.SendToDevice, A.AlexaApi.cast = tellWas, castWas

@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.35'
+DRIVER_VERSION = '2026.12.31.36'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -1312,6 +1312,7 @@ Agent.roomOffTimers = Agent.roomOffTimers or {}
 function Agent.roomOff(id)
 	local l = Agent.links[id]
 	local leaderId = l and l.leader or id
+	Agent.lastOffCid = id
 	if (l == nil or (l.groupDevice and id == leaderId)) then
 		Agent.lastLinkNote = os.date('%H:%M:%S') .. ' room off on ' .. tostring(id) .. ': stop'
 		tell(leaderId, 'ALEXA_GROUP_STOP', {})
@@ -1324,11 +1325,61 @@ function Agent.roomOff(id)
 		if (on == 0) then
 			Agent.lastLinkNote = os.date('%H:%M:%S') .. ' every linked room off: stop the group'
 			tell(leaderId, 'ALEXA_GROUP_STOP', {})
+			Agent.parkAfterStop(leaderId, Agent.lastOffCid)
 		else
 			Agent.moveToRoomsOn(leaderId, on)
 		end
 		dbg('%s', Agent.lastLinkNote)
 	end)
+end
+
+--[[
+	When All Rooms Are Off:
+	  Keep the Group       the paused music stays on the group, so Play on a
+	                       screen or one room turning on brings every Echo back.
+	  Go Back to One Echo  after the stop, the paused music is moved to one Echo
+	                       (the one whose room went off last; the group's lead
+	                       Echo when they all went off together), with the same
+	                       request as any other move. The next Play or room-on
+	                       then plays on one Echo only. If another room turns on
+	                       first, the music is moved to that room's Echo before
+	                       it plays (see the Play handling).
+	Whether a paused session stays paused when it is moved is read back and
+	reported ("Parked music"), never assumed.
+]]
+Agent.PARK_AFTER_MS = 4000
+function Agent.parkAfterStop(leaderId, lastCid)
+	if (Properties['When All Rooms Are Off'] == 'Keep the Group') then return end
+	local leader = Agent.consumers[leaderId]
+	local ldev = leader and leader.label and Agent.devs[leader.label]
+	if (ldev == nil or ldev.group) then return end -- a saved group set as one Echo Device stays a group
+	local task = ldev.npTask
+	if (task == nil) then return end
+	local keep = Agent.consumers[lastCid or leaderId]
+	local kdev = keep and keep.label and Agent.devs[keep.label]
+	if (kdev == nil or kdev.group) then kdev = ldev end
+	C4:SetTimer(Agent.PARK_AFTER_MS, function()
+		local target = { serial = kdev.serial, deviceType = kdev.deviceType, label = kdev.label }
+		Agent.parkMove(task, target, ldev, 'all rooms off')
+	end)
+end
+-- Move a paused session to one Echo and report the state it is in afterwards.
+function Agent.parkMove(task, target, dev, why, after)
+	local app = Agent.appController()
+	if (app == nil) then Agent.parkNote = os.date('%H:%M:%S') .. ' ' .. why .. ': not moved to one Echo (this agent\'s own sign-in not found)' if (after) then after(false) end return end
+	AlexaApi.cast(task, target, function(code, how, body)
+		local ok = code and code >= 200 and code < 300
+		Agent.parkNote = string.format('%s %s: music %s %s (HTTP %s, target %s)', os.date('%H:%M:%S'), why, ok and 'moved to' or 'could not be moved to', tostring(target.label), tostring(code), tostring(how))
+		if (ok) then Agent.parked = { task = task, serial = target.serial, label = target.label, at = os.time() } end
+		C4:SetTimer(3000, function()
+			if (Agent.npCheck) then pcall(Agent.npCheck) end
+			C4:SetTimer(1500, function()
+				local d = target.label and Agent.devs[target.label]
+				Agent.parkNote = Agent.parkNote .. '; state after the move: ' .. tostring(d and d.npState or 'unknown')
+				if (after) then after(ok) end
+			end)
+		end)
+	end, dev, { controllerId = app, asId = app })
 end
 
 -- Every Echo Device's source and speaker, so each can connect the others to
@@ -1438,6 +1489,19 @@ npSchedule = function()
 end
 AgentNpSchedule = function() if (Agent.np.timer == nil) then npSchedule() end end
 
+-- Leaving the music screen after a stop. Which request does this is being
+-- tested (hub action screen_home_test); Agent.HOME_WAY picks the one in use.
+Agent.HOME_WAY = 'text: go home'
+Agent.HOME_WAYS = {
+	['text: go home'] = function(dev, done) AlexaApi.textCommand(dev, 'go home', done) end,
+	['text: go to the home screen'] = function(dev, done) AlexaApi.textCommand(dev, 'go to the home screen', done) end,
+	['stop'] = function(dev, done) AlexaApi.stopDevice(dev, done) end,
+}
+function Agent.screenHome(dev, done, way)
+	local f = Agent.HOME_WAYS[way or Agent.HOME_WAY] or Agent.HOME_WAYS['text: go home']
+	f(dev, done)
+end
+
 local function handleNpCommand(p)
 	local id = tonumber(p.DEVICE_ID)
 	if (id == nil) then return end
@@ -1450,7 +1514,7 @@ local function handleNpCommand(p)
 			-- already paused by the driver). Amazon limits routines sent close
 			-- together: on 429 try once more after the wait it asks for.
 			local function home(tries)
-				AlexaApi.textCommand(dev, 'go home', function(homeCode, retryMs)
+				Agent.screenHome(dev, function(homeCode, retryMs)
 					if (homeCode == 429 and tries < 2) then
 						C4:SetTimer(math.max(3000, math.min(15000, tonumber(retryMs) or 5000)), function() home(tries + 1) end)
 						return
@@ -1474,6 +1538,31 @@ local function handleNpCommand(p)
 				return
 			end
 			C4:SetTimer(1500, function() home(1) end)
+			-- the other Echos that were playing with it get the same, a few seconds apart
+			local others = {}
+			for _, cl in pairs(Agent.clusters or {}) do
+				local inIt = false
+				for _, m in ipairs(cl.members or {}) do if (m.serial == dev.serial) then inIt = true end end
+				if (inIt) then
+					for _, m in ipairs(cl.members or {}) do if (m.serial ~= dev.serial) then others[#others + 1] = Agent.memberDev(m) end end
+				end
+			end
+			for i, m in ipairs(others) do
+				C4:SetTimer(4500 + (i - 1) * 3000, function() Agent.screenHome(m, function() end) end)
+			end
+			return
+		end
+		local pk = Agent.parked
+		if (p.CMD == 'Play' and pk and not dev.group and pk.serial ~= dev.serial and dev.npTask == nil and os.time() - pk.at < 6 * 3600) then
+			-- the paused music is parked on another Echo: bring it to this one alone, then play
+			Agent.parked = nil
+			local holder = Agent.devs[pk.label]
+			Agent.parkMove(pk.task, { serial = dev.serial, deviceType = dev.deviceType, label = dev.label }, holder or dev, 'room on elsewhere', function(ok)
+				if (ok) then dev.npTask = pk.task end
+				AlexaApi.npCommand(dev, 'Play', function(code)
+					tell(id, 'ALEXA_RESULT', { REQ = req, CODE = code and tostring(code) or '', RETRY_MS = '', METHOD = 'echo', WAIT_MS = '', AMAZON_MS = '' })
+				end)
+			end)
 			return
 		end
 		local function go()
@@ -1976,6 +2065,9 @@ function AgentReport()
 		'Move refused    : ' .. (Agent.refusedTask and 'yes: no more moves on this music until a new session starts' or 'no'),
 		'App identity    : ' .. Agent.appIdentityLine(),
 		'Signed in since : ' .. AgentSinceLine(),
+		'All rooms off   : ' .. tostring(Properties['When All Rooms Are Off'] or 'Go Back to One Echo'),
+		'Parked music    : ' .. tostring(Agent.parkNote or 'none'),
+		'Screen test     : ' .. tostring(Agent.screenTest or 'not run') .. ' (stop uses: ' .. Agent.HOME_WAY .. ')',
 		'Room put back   : ' .. tostring(Agent.lastRelink or 'none'),
 		'Room turned off : ' .. tostring(Agent.lastLeft or 'none'),
 		'Last room added : ' .. tostring(Agent.lastJoinNote or 'none'),
@@ -2139,6 +2231,26 @@ local function addonsSetup()
 				{ id = 'purge_c4_groups', label = 'Purge C4 Groups', readonly = false,
 					description = 'Deletes every speaker group the agent made ("C4 - ...") that is not playing, then the empty Alexa group C4; result in agent_report',
 					run = function() C4Groups.purge(true) return 'purge started: see C4 groups in agent_report' end },
+				{ id = 'screen_home_test', label = 'Screen Home Test (one request to one Echo)', readonly = false,
+					run = function(args)
+						args = args or {}
+						local way = tostring(args.way or '')
+						if (Agent.HOME_WAYS[way] == nil) then
+							local names = {}
+							for k in pairs(Agent.HOME_WAYS) do names[#names + 1] = k end
+							table.sort(names)
+							return 'way must be one of: ' .. table.concat(names, ' | ')
+						end
+						local want = string.lower(tostring(args.echo or ''))
+						local dev
+						for label, d in pairs(Agent.devs) do
+							if (not d.group and want ~= '' and string.find(string.lower(label), want, 1, true)) then dev = d end
+						end
+						if (dev == nil) then return 'no Echo whose name contains "' .. tostring(args.echo) .. '"' end
+						Agent.screenTest = os.date('%H:%M:%S') .. ' sent "' .. way .. '" to ' .. dev.label
+						Agent.screenHome(dev, function(code) Agent.screenTest = Agent.screenTest .. ': HTTP ' .. tostring(code) end, way)
+						return Agent.screenTest .. ' (answer in agent_report, Screen test)'
+					end },
 				{ id = 'agent_report', label = 'Alexa Agent Report', readonly = true,
 					description = 'Sign-in state, Echo device count and linked drivers (no account details)',
 					run = function() return AgentReport() end },
