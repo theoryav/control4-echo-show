@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.71",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Agent report: Playback gaps line (when, how long, Echos and track before and after, offline Echos).",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.50",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.71/alexa_account_agent.c4z",
+          "sha256": "a1fb0a4c68b58c2d97cfbbfbc9c55681f48a90fb17e7d8c2d86cf1de29a095ba"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.70",
       "status": "beta",
       "critical": false,

@@ -62,6 +62,7 @@ technical: |
   <li>Sign-in sharing: <code>ALEXA_SHARE_REQUEST</code> {AGENT_ID} to Echo Show with FireTV drivers, answered with <code>ALEXA_SHARE_TOKEN</code> {TOKEN, REGION}. Accepted only within 60 seconds of asking, and never over a sign-in made in the agent unless the action asked for it.</li>
   </ul>
 history:
+- '2026.12.31.50: Report line Playback gaps: each time a session stops and plays again, when, how long, the Echos and track before and after, and which Echos were offline. Nothing else changed.'
 - '2026.12.31.49: One group change at a time (adds and drops wait and become one move), a new group is used only when Amazon lists it with exactly the wanted Echos, a failed or wrong move is put back on the group the music was on, and groups are never deleted while a move to them is pending or failed. Rooms paused on a leftover session (our failed move, or the source playing something else) are turned off by room cleanup. Report lines Group changes and Move history.'
 - '2026.12.31.48: Documentation moved to the shared layout used by every THEORY driver: every property, action and connection listed in one place. Nothing else changed.'
 - '2026.12.31.47: Now playing pushes carry Amazon''s session id (TASK), so an Echo Device can tell new music from the music it stopped.'

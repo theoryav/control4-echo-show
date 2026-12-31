@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.49'
+DRIVER_VERSION = '2026.12.31.50'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -1914,15 +1914,18 @@ local function npCheck()
 				local prevLinks = Agent.links
 				Agent.links = Agent.computeLinks(Agent.clusters)
 				pcall(Agent.relinkRooms, nil, nil)
+				local titles = {}
 				for _, w in ipairs(watchers) do
 					local d = Agent.devs[w.label]
 					if (d) then
 						local np = AlexaApi.npPick(data, d)
+						if (np and np.task and np.title) then titles[np.task] = tostring(np.title) end
 						if (np) then d.npTarget, d.npMediaId, d.npTask = np.target, np.mediaId, np.task end -- where transport commands go
 						d.npState = np and np.state or nil
 						tell(w.id, 'ALEXA_NP', Agent.linkFields(npMessage({ PUSH = 'Yes', LABEL = w.label, CODE = np and '200' or '500' }, np), w.id))
 					end
 				end
+				pcall(Agent.gapTrack, Agent.clusters, titles)
 				pcall(Agent.roomsLeft, prevLinks)
 				pcall(Agent.resumeCheck, Agent.clusters, outage)
 				pcall(Usage.tick)
@@ -1940,6 +1943,57 @@ local function npCheck()
 	end)
 end
 Agent.npCheck = npCheck
+-- Playback gaps: a session that stops playing and plays again (or doesn't),
+-- with when, how long, its Echos and track before and after, and each Echo's
+-- online status, so the next unexplained stop can be read back. Last 6 kept.
+Agent.gaps = Agent.gaps or {}
+Agent.gapState = Agent.gapState or {}
+function Agent.echoNames(members)
+	local names = {}
+	for _, m in ipairs(members or {}) do
+		local label = tostring(m.serial)
+		for l, d in pairs(Agent.devs or {}) do if (d.serial == m.serial and not d.group) then label = l end end
+		names[#names + 1] = label
+	end
+	table.sort(names)
+	return table.concat(names, ', ')
+end
+function Agent.onlineLine()
+	local parts = {}
+	for _, d in ipairs(Alexa.devices or {}) do
+		if (not d.group and d.online == false) then parts[#parts + 1] = tostring(d.label or d.name) end
+	end
+	return (#parts > 0) and ('offline: ' .. table.concat(parts, ', ')) or 'all Echos online'
+end
+function Agent.gapTrack(clusters, titles, now)
+	now = now or os.time()
+	local seen = {}
+	for _, cl in pairs(clusters or {}) do
+		if (cl.task) then
+			seen[cl.task] = true
+			local g = Agent.gapState[cl.task]
+			local playing = (cl.state == 'PLAYING')
+			local echos = Agent.echoNames(cl.members)
+			local title = titles and titles[cl.task] or (g and g.title)
+			if (g == nil) then
+				g = { playing = playing }
+				Agent.gapState[cl.task] = g
+			elseif (g.playing and not playing) then
+				g.gap = { at = now, echos = g.echos, title = g.title, online = Agent.onlineLine(), state = cl.state }
+			elseif (not g.playing and playing and g.gap) then
+				local x = g.gap
+				local line = string.format('%s gap %d s (%s): Echos %s -> %s; track "%s" -> "%s"; %s -> %s',
+					os.date('%H:%M:%S', x.at), now - x.at, tostring(x.state), tostring(x.echos), echos, tostring(x.title), tostring(title), tostring(x.online), Agent.onlineLine())
+				table.insert(Agent.gaps, 1, line)
+				while (#Agent.gaps > 6) do table.remove(Agent.gaps) end
+				g.gap = nil
+			end
+			g.playing, g.echos, g.title = playing, echos, title
+		end
+	end
+	for task in pairs(Agent.gapState) do if (not seen[task]) then Agent.gapState[task] = nil end end
+end
+
 Agent.npAfter = Agent.npAfter or {}
 function Agent.npCheckNow(cb)
 	if (cb) then Agent.npAfter[#Agent.npAfter + 1] = cb end
@@ -2777,6 +2831,10 @@ function AgentReport()
 		'Room turned off : ' .. tostring(Agent.lastLeft or 'none'),
 		'Last room added : ' .. tostring(Agent.lastJoinNote or 'none'),
 		'Group changes   : ' .. (Agent.change.busy and ('running: ' .. tostring(Agent.change.busy)) or 'idle') .. (next(Agent.change.pending) and ', changes waiting' or '') .. (Agent.change.lastSettle and (' | last ' .. Agent.change.lastSettle) or ''),
+		'Playback gaps   : ' .. ((#Agent.gaps > 0) and table.concat(Agent.gaps, ' | ') or 'none seen') .. (function()
+			for _, g in pairs(Agent.gapState) do if (g.gap) then return ' | stopped now since ' .. os.date('%H:%M:%S', g.gap.at) end end
+			return ''
+		end)(),
 		'Move history    : ' .. ((#Agent.moveHistory > 0) and table.concat(Agent.moveHistory, ' | ') or 'none'),
 		'Combinations    : \n  ' .. table.concat(Combos.reportLines(), '\n  '),
 		'C4 groups       : ' .. ((#C4Groups.reportLines() > 0) and ('\n  ' .. table.concat(C4Groups.reportLines(), '\n  ')) or 'none') .. ' (' .. ((C4Groups.days() < 0) and 'removed when their music ends' or (C4Groups.days() == 0 and 'kept' or ('purged after ' .. C4Groups.days() .. ' unused days'))) .. ')',

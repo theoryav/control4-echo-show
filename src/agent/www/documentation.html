@@ -10,7 +10,7 @@ nav a{color:#2a5db0;text-decoration:none}.note{background:#f7f7f7;border-left:3p
 </head><body>
 <!-- Made by tools/docgen.py from doc.yaml, driver.xml and driver.lua. Edit doc.yaml, not this file. -->
 <h1>Alexa Account Agent</h1>
-<p class="meta">THEORY &middot; Steven Stogrin &middot; version 2026.12.31.49</p>
+<p class="meta">THEORY &middot; Steven Stogrin &middot; version 2026.12.31.50</p>
 <p>Holds the Amazon sign-in for every Echo driver in the project: <strong>Echo Show with FireTV</strong> and <strong>Echo Device</strong>. Add one agent, sign in once, and each Echo driver picks its Echo from a list.</p>
 <ul>
 <li>Every request to Amazon from the Echo drivers goes through the agent one at a time, so they are paced in one place.</li>
@@ -100,6 +100,7 @@ nav a{color:#2a5db0;text-decoration:none}.note{background:#f7f7f7;border-left:3p
 
 <h2 id="history">Version history</h2>
 <table><tr><th>Version</th><th>Changes</th></tr>
+<tr><td class="n">2026.12.31.50</td><td>Report line Playback gaps: each time a session stops and plays again, when, how long, the Echos and track before and after, and which Echos were offline. Nothing else changed.</td></tr>
 <tr><td class="n">2026.12.31.49</td><td>One group change at a time (adds and drops wait and become one move), a new group is used only when Amazon lists it with exactly the wanted Echos, a failed or wrong move is put back on the group the music was on, and groups are never deleted while a move to them is pending or failed. Rooms paused on a leftover session (our failed move, or the source playing something else) are turned off by room cleanup. Report lines Group changes and Move history.</td></tr>
 <tr><td class="n">2026.12.31.48</td><td>Documentation moved to the shared layout used by every THEORY driver: every property, action and connection listed in one place. Nothing else changed.</td></tr>
 <tr><td class="n">2026.12.31.47</td><td>Now playing pushes carry Amazon's session id (TASK), so an Echo Device can tell new music from the music it stopped.</td></tr>

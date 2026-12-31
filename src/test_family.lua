@@ -529,7 +529,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.49' and dot.DRIVER_VERSION == '2026.12.31.35' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.49, Show .24, Echo Device 2026.12.31.35)')
+check(agent.DRIVER_VERSION == '2026.12.31.50' and dot.DRIVER_VERSION == '2026.12.31.35' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.50, Show .24, Echo Device 2026.12.31.35)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -2214,6 +2214,22 @@ do
 	A.Agent.npCheckNow = nowWas
 	A.Agent.clusters, A.Agent.groupHold, A.Agent.failedTasks, A.Agent.change = {}, {}, {}, { pending = {} }
 	advance(1000)
+end
+-------------------------------------------------------------------------------
+-- Playback gaps are recorded for the report
+-------------------------------------------------------------------------------
+do
+	local A = agent
+	A.Agent.gaps, A.Agent.gapState = {}, {}
+	local function cl(state, serials) local m = {} for _, x in ipairs(serials) do m[#m + 1] = { serial = x } end return { G = { members = m, state = state, task = 'TG1' } } end
+	A.Agent.gapTrack(cl('PLAYING', { 'E1', 'E2' }), { TG1 = 'Song A' }, 1000)
+	A.Agent.gapTrack(cl('PAUSED', { 'E1', 'E2' }), { TG1 = 'Song A' }, 1008)
+	check(#A.Agent.gaps == 0 and A.Agent.gapState.TG1.gap ~= nil and string.find(A.AgentReport(), 'stopped now since', 1, true) ~= nil, 'gaps: a stop is shown as stopped now until it plays again')
+	A.Agent.gapTrack(cl('PLAYING', { 'E1', 'E2', 'E3' }), { TG1 = 'Song B' }, 1025)
+	local g = A.Agent.gaps[1] or ''
+	check(#A.Agent.gaps == 1 and string.find(g, 'gap 17 s', 1, true) and string.find(g, '"Song A" -> "Song B"', 1, true) and string.find(g, 'PAUSED', 1, true), 'gaps: a stop and restart is recorded with its length, state and tracks before and after')
+	check(string.find(g, 'online', 1, true) ~= nil, 'gaps: the online status of the Echos is recorded')
+	A.Agent.gaps, A.Agent.gapState = {}, {}
 end
 -------------------------------------------------------------------------------
 -- Resume after a dropout
