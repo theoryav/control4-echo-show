@@ -350,14 +350,25 @@ function AlexaApi.deviceList(data)
 		end
 	end
 	AlexaApi.appIdentities = apps
+	local raw = {}
+	for _, d in ipairs(devices) do if (d.serialNumber) then raw[d.serialNumber] = d end end
 	for _, d in ipairs(devices) do
 		if (d.deviceFamily == 'WHA' and d.serialNumber and type(d.clusterMembers) == 'table') then
-			local members = {}
+			-- every member counts, also ones that aren't Echos (a Fire TV, another
+			-- speaker, one not listed), so a group only matches when its full
+			-- member list is the wanted set
+			local members, echos = {}, 0
 			for _, s in ipairs(d.clusterMembers) do
 				local m = bySerial[s]
-				if (m) then members[#members + 1] = { serial = m.serial, deviceType = m.deviceType, family = m.family } end
+				if (m) then
+					members[#members + 1] = { serial = m.serial, deviceType = m.deviceType, family = m.family }
+					echos = echos + 1
+				elseif (s) then
+					local r = raw[s] or {}
+					members[#members + 1] = { serial = s, deviceType = r.deviceType, family = r.deviceFamily, other = true }
+				end
 			end
-			if (#members > 0) then
+			if (echos > 0) then
 				local e = add(d, ' (group)')
 				e.group, e.members = true, members
 			end

@@ -1371,7 +1371,13 @@ do
 		'{"deviceFamily":"WHA","serialNumber":"G2","deviceType":"TG","accountName":"Empty","clusterMembers":["NOTHERE"]}]}'))
 	local g
 	for _, d in ipairs(list) do if (d.group) then g = d end end
-	check(#list == 3 and g and g.label == 'Pair (group)' and #g.members == 2 and g.members[2].family == 'KNIGHT', 'groups: saved group listed with its members, empty one left out')
+	check(#list == 3 and g and g.label == 'Pair (group)' and #g.members == 3 and g.members[2].family == 'KNIGHT' and g.members[3].other == true, 'groups: saved group listed with all its members (one not an Echo here), empty one left out')
+	do
+		local saved = A.Agent.devs
+		A.Agent.devs = { ['Pair (group)'] = g }
+		check(A.Combos.groupFor({ E1 = true, E2 = true }) == nil, 'groups: a saved group with an extra member that is not an Echo is not an exact match')
+		A.Agent.devs = saved
+	end
 
 	-- state and volume for a saved group
 	local savedDevs, savedCons, savedVols = A.Agent.devs, A.Agent.consumers, A.Agent.lastVols
