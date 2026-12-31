@@ -519,7 +519,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.8' and dot.DRIVER_VERSION == '2026.12.31.24' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.8, Show .24, Echo Device 2026.12.31.24)')
+check(agent.DRIVER_VERSION == '2026.12.31.8' and dot.DRIVER_VERSION == '2026.12.31.26' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.8, Show .24, Echo Device 2026.12.31.26)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1504,6 +1504,15 @@ do
 	cmds = {}
 	roomSel = 77 w.OnWatchedVariableChanged(70, 1000, '77') advance(50)
 	check(#cmds == 0, 'follower: own source -> group source is not a room off')
+	-- a connection made while following: the room tries the group's source again
+	roomSel = 0 sent = {}
+	P.stoppedAt = nil
+	w.ReceivedFromProxy(5002, 'BINDING_CHANGE_ACTION', { BINDING_ID = '7000', IS_BOUND = 'True' })
+	advance(1600)
+	local relinked = false
+	for _, x in ipairs(sent) do if (x.cmd == 'SELECT_AUDIO_DEVICE' and x.params.deviceid == '77') then relinked = true end end
+	check(relinked, 'follower: a new room connection -> the room joins the group\'s source again')
+	roomSel = 77 w.OnWatchedVariableChanged(70, 1000, '77') advance(50)
 	-- leader: room off goes to the agent
 	P.setLink('leader', 41, false, 40)
 	roomSel = 41 P.roomSel = 41

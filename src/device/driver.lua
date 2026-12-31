@@ -22,7 +22,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.24'
+DRIVER_VERSION = '2026.12.31.26'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -217,6 +217,7 @@ function ReceivedFromProxy(idBinding, strCommand, tParams)
 	strCommand = strCommand or ''
 	recordCommand(strCommand, tParams)
 	pcall(VolumeTest.note, strCommand, tParams)
+	if (strCommand == 'BINDING_CHANGE_ACTION' and tostring(tParams.IS_BOUND) == 'True') then pcall(EchoPlayback.bindingsChanged) end
 	if (EchoControls.received(idBinding, strCommand, tParams)) then return end
 	if (EchoPlayback.keypad(idBinding, strCommand)) then return end
 	if (idBinding == BINDING_SOURCE) then
@@ -829,6 +830,7 @@ function OnBindingChanged(idBinding, strClass, bIsBound)
 	EchoControls.onBindingChanged(idBinding, bIsBound)
 	if (bIsBound and EchoPlayback.KEYS[idBinding]) then pcall(EchoPlayback.keypadLeds, true) end
 	pcall(EchoPlayback.roomWatch)
+	if (bIsBound) then pcall(EchoPlayback.bindingsChanged) end
 end
 
 function OnWatchedVariableChanged(idDevice, idVariable, strValue)

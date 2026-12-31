@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.26",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device: when a connection is made while the Echo plays in a speaker group, the room joins the group's source again without restarting the music. Same layout as 2026.12.31.23 (no re-add). Needs Alexa Account Agent 2026.12.31.7 or later.",
+      "files": {
+        "echo_device.c4z": {
+          "version": "2026.12.31.26",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.26/echo_device.c4z",
+          "sha256": "7edbb09e67dc2198c9e9676917775c44be405fa302d8aba08543941a48ebb57d"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.25",
       "status": "beta",
       "critical": false,

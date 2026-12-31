@@ -505,6 +505,14 @@ function P.linkRoom()
 	P.note('speaker group: room linked to the group\'s source')
 end
 
+-- A connection was made (for example the room's audio now goes to this
+-- speaker): a follower whose room isn't on the group's source tries again.
+function P.bindingsChanged()
+	if (P.link == nil or P.link.role ~= 'follower') then return end
+	if (P.relinkTimer) then P.relinkTimer:Cancel() end
+	P.relinkTimer = C4:SetTimer(1500, function() P.relinkTimer = nil pcall(P.linkRoom) end)
+end
+
 function P.pushActive()
 	return P.pushAt ~= nil and (os.time() - P.pushAt) <= P.PUSH_FRESH_S
 end
