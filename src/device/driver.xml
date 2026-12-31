@@ -889,7 +889,7 @@
 				<Transport>
 					<Id>ThumbUpOn</Id>
 					<ButtonType>CUSTOM</ButtonType>
-					<Name>Thumbs Up</Name>
+					<Name>Thumbs Up (On)</Name>
 					<IconId>np_thumbup_a</IconId>
 					<ReleaseCommand>
 						<Name>ThumbUp</Name>
@@ -909,7 +909,7 @@
 				<Transport>
 					<Id>ThumbDownOn</Id>
 					<ButtonType>CUSTOM</ButtonType>
-					<Name>Thumbs Down</Name>
+					<Name>Thumbs Down (On)</Name>
 					<IconId>np_thumbdown_a</IconId>
 					<ReleaseCommand>
 						<Name>ThumbDown</Name>
