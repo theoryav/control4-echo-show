@@ -4,8 +4,8 @@
 	<model>Amazon Echo (no Fire TV)</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/30/2026 19:00</created>
-	<modified>12/31/2026 03:45</modified>
-	<version>2026123106</version>
+	<modified>12/31/2026 03:55</modified>
+	<version>2026123107</version>
 	<control>lua_gen</control>
 	<controlmethod>ip</controlmethod>
 	<driver>DriverWorks</driver>
@@ -819,6 +819,86 @@
 					<ButtonType>SKIP_FWD</ButtonType>
 					<ReleaseCommand>
 						<Name>SKIP_FWD</Name>
+						<Type>PROTOCOL</Type>
+					</ReleaseCommand>
+				</Transport>
+				<Transport>
+					<Id>ShuffleOn</Id>
+					<ButtonType>CUSTOM</ButtonType>
+					<Name>Turn Shuffle On</Name>
+					<IconId>np_shuffle</IconId>
+					<ReleaseCommand>
+						<Name>ToggleShuffle</Name>
+						<Type>PROTOCOL</Type>
+					</ReleaseCommand>
+				</Transport>
+				<Transport>
+					<Id>ShuffleOff</Id>
+					<ButtonType>CUSTOM</ButtonType>
+					<Name>Turn Shuffle Off</Name>
+					<IconId>np_shuffle_a</IconId>
+					<ReleaseCommand>
+						<Name>ToggleShuffle</Name>
+						<Type>PROTOCOL</Type>
+					</ReleaseCommand>
+				</Transport>
+				<Transport>
+					<Id>RepeatOn</Id>
+					<ButtonType>CUSTOM</ButtonType>
+					<Name>Turn Repeat On</Name>
+					<IconId>np_repeat</IconId>
+					<ReleaseCommand>
+						<Name>ToggleRepeat</Name>
+						<Type>PROTOCOL</Type>
+					</ReleaseCommand>
+				</Transport>
+				<Transport>
+					<Id>RepeatOff</Id>
+					<ButtonType>CUSTOM</ButtonType>
+					<Name>Turn Repeat Off</Name>
+					<IconId>np_repeat_a</IconId>
+					<ReleaseCommand>
+						<Name>ToggleRepeat</Name>
+						<Type>PROTOCOL</Type>
+					</ReleaseCommand>
+				</Transport>
+				<Transport>
+					<Id>ThumbUp</Id>
+					<ButtonType>CUSTOM</ButtonType>
+					<Name>Thumbs Up</Name>
+					<IconId>np_thumbup</IconId>
+					<ReleaseCommand>
+						<Name>ThumbUp</Name>
+						<Type>PROTOCOL</Type>
+					</ReleaseCommand>
+				</Transport>
+				<Transport>
+					<Id>ThumbUpOn</Id>
+					<ButtonType>CUSTOM</ButtonType>
+					<Name>Thumbs Up</Name>
+					<IconId>np_thumbup_a</IconId>
+					<ReleaseCommand>
+						<Name>ThumbUp</Name>
+						<Type>PROTOCOL</Type>
+					</ReleaseCommand>
+				</Transport>
+				<Transport>
+					<Id>ThumbDown</Id>
+					<ButtonType>CUSTOM</ButtonType>
+					<Name>Thumbs Down</Name>
+					<IconId>np_thumbdown</IconId>
+					<ReleaseCommand>
+						<Name>ThumbDown</Name>
+						<Type>PROTOCOL</Type>
+					</ReleaseCommand>
+				</Transport>
+				<Transport>
+					<Id>ThumbDownOn</Id>
+					<ButtonType>CUSTOM</ButtonType>
+					<Name>Thumbs Down</Name>
+					<IconId>np_thumbdown_a</IconId>
+					<ReleaseCommand>
+						<Name>ThumbDown</Name>
 						<Type>PROTOCOL</Type>
 					</ReleaseCommand>
 				</Transport>

@@ -111,11 +111,16 @@ function P.dashboardItems()
 	local np = P.np
 	if (not P.playbackOn() or np == nil or np.state == nil or np.state == '') then return '' end
 	local items = {}
+	-- order as in the Alexa app: thumbs down, shuffle, previous, play/pause, next, repeat, thumbs up
+	if (np.can_thumbs) then items[#items + 1] = np.thumbDown and 'ThumbDownOn' or 'ThumbDown' end
+	if (np.can_shuffle) then items[#items + 1] = np.shuffleOn and 'ShuffleOff' or 'ShuffleOn' end
 	if (np.previous) then items[#items + 1] = 'SkipRev' end
 	if (np.playPause ~= false) then
 		items[#items + 1] = (np.state == 'PLAYING') and 'Pause' or 'Play'
 	end
 	if (np.next) then items[#items + 1] = 'SkipFwd' end
+	if (np.can_repeat) then items[#items + 1] = np.repeatOn and 'RepeatOff' or 'RepeatOn' end
+	if (np.can_thumbs) then items[#items + 1] = np.thumbUp and 'ThumbUpOn' or 'ThumbUp' end
 	return table.concat(items, ' ')
 end
 
@@ -277,6 +282,7 @@ function P.modeCommand(which)
 		elseif (which == 'repeat') then m['repeat'] = (cmd == 'RepeatOn') P.np.repeatOn = m['repeat']
 		else m.thumb = which P.np.thumbUp, P.np.thumbDown = (which == 'up'), (which == 'down') end
 		P.updateQueue()
+		P.updateDashboard(false)
 	end)
 end
 
@@ -666,7 +672,7 @@ function P.received(cmd, params)
 	elseif (cmd == 'GetDashboard' or cmd == 'GetQueue') then
 		P.updateDashboard(true)
 		P.updateProgress()
-		if (cmd == 'GetQueue') then P.updateQueue() end
+		P.updateQueue() -- also on GetDashboard: a Navigator opened mid-song gets the Now Playing action values
 	elseif (cmd == 'DEVICE_SELECTED' or cmd == 'SELECT_SOURCE') then
 		local room = tonumber(params.ROOM_ID or params.ROOMID or params.idRoom)
 		if (room) then P.rooms = P.rooms or {} P.rooms[room] = true end

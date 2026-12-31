@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.7",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device: Shuffle, Repeat, Thumbs Up and Thumbs Down also on the transport bar, shown only when the music service offers them. Needs Alexa Account Agent 2026.12.31.3. Copies on 2026.12.30.23 or earlier must be deleted and re-added.",
+      "files": {
+        "echo_device.c4z": {
+          "version": "2026.12.31.7",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.7/echo_device.c4z",
+          "sha256": "56bffac42e1b5fb9f3144b5720a96f6318c42c7d0d1c6133b309ec6e83f96e8e"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.6",
       "status": "beta",
       "critical": false,
