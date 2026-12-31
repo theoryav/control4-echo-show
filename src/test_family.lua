@@ -519,7 +519,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.7' and dot.DRIVER_VERSION == '2026.12.31.24' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.7, Show .24, Echo Device 2026.12.31.24)')
+check(agent.DRIVER_VERSION == '2026.12.31.8' and dot.DRIVER_VERSION == '2026.12.31.24' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.8, Show .24, Echo Device 2026.12.31.24)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1437,6 +1437,33 @@ do
 	A.Agent.roomOff(501)
 	advance(2100)
 	check(#told == 1 and told[1][1] == 502 and told[1][2] == 'ALEXA_GROUP_STOP', 'room off: every linked room off -> the leader stops the group')
+	-- moving the music to the Echos whose rooms are still on
+	local casts = {}
+	local realCast = A.AlexaApi.cast
+	A.AlexaApi.cast = function(task, target, done) casts[#casts + 1] = { task, target } done(200) end
+	for _, d in pairs(A.Agent.devs) do d.npTask = 'TS1' end
+	told = {}
+	roomSrc[711], roomSrc[712] = 0, 612
+	A.Agent.roomOff(501)
+	advance(2100)
+	check(#casts == 1 and casts[1][1] == 'TS1' and casts[1][2].serial == 'E2' and casts[1][2].members == nil and #told == 0, 'room off: one Echo left -> the music moves to that Echo')
+	A.Agent.devs['Duo (group)'] = { label = 'Duo (group)', serial = 'G2', deviceType = 'TG', group = true, members = { { serial = 'E1', deviceType = 'T1' }, { serial = 'E2', deviceType = 'T2' } } }
+	A.Agent.consumers[503] = { label = 'Echo Three', np = true, src = 613, room = 713 }
+	A.Agent.links = A.Agent.computeLinks(A.Agent.clusters)
+	casts = {}
+	roomSrc[711], roomSrc[712], roomSrc[713] = 612, 612, 0
+	A.Agent.roomOff(503)
+	advance(2100)
+	check(#casts == 1 and casts[1][2].serial == 'G2' and #casts[1][2].members == 2, 'room off: the rooms left match a saved group -> the music moves to that group')
+	A.Agent.devs['Duo (group)'] = nil
+	casts = {}
+	A.Agent.roomOff(503)
+	advance(2100)
+	check(#casts == 0 and string.find(A.Agent.lastLinkNote or '', 'keeps playing', 1, true), 'room off: no Echo or saved group matches -> every Echo keeps playing')
+	local cb = A.AlexaApi.castBody('TS1', { serial = 'G2', deviceType = 'TG', members = { { serial = 'E1', deviceType = 'T1' } } })
+	check(string.find(cb, '"taskSessionId":"TS1"', 1, true) and string.find(cb, 'NPClusterEndpoint', 1, true) and string.find(cb, '"memberList":[', 1, true), 'cast: request body for a saved group')
+	A.AlexaApi.cast = realCast
+	A.Agent.consumers[503] = nil
 	A.C4.SendToDevice = realTell
 	A.Agent.devs, A.Agent.consumers, A.Agent.lastVols, A.Agent.links, A.Agent.clusters = savedDevs, savedCons, savedVols, {}, {}
 	A.C4.GetDeviceVariable = function() return nil end

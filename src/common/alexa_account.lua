@@ -726,6 +726,37 @@ function AlexaApi.npCommand(dev, cmd, done, retried)
 end
 
 --[[
+	Moving the music now playing to other speakers: POST /api/np/cast-media-session
+	{taskSessionId, targetEndpointList:[one endpoint]}. The target is one Echo
+	{serial, deviceType} or a saved group {serial, deviceType, members = {...}}.
+	done(code)
+]]
+local NP_MODEL = 'http://internal.amazon.com/coral/com.amazon.dee.web.coral.model/'
+local function npEndpointId(e)
+	return string.format('{"__type":"NPEndpointIdentifier:%s","deviceSerialNumber":"%s","deviceType":"%s"}',
+		NP_MODEL, jsonEscape(tostring(e.serial)), jsonEscape(tostring(e.deviceType)))
+end
+function AlexaApi.castBody(task, target)
+	local ep
+	if (type(target.members) == 'table' and #target.members > 0) then
+		local ids = {}
+		for _, m in ipairs(target.members) do ids[#ids + 1] = npEndpointId(m) end
+		ep = string.format('{"__type":"NPClusterEndpoint:%s","id":%s,"memberList":[%s]}', NP_MODEL, npEndpointId(target), table.concat(ids, ','))
+	else
+		ep = string.format('{"__type":"NPSingletonEndpoint:%s","id":%s}', NP_MODEL, npEndpointId(target))
+	end
+	return string.format('{"taskSessionId":"%s","targetEndpointList":[%s]}', jsonEscape(tostring(task)), ep)
+end
+function AlexaApi.cast(task, target, done)
+	withSession(function(ok)
+		if (not ok) then done(nil) return end
+		alexaRequest('POST', alexaBase() .. '/api/np/cast-media-session', AlexaApi.castBody(task, target), webHeaders(true), function(code)
+			done(code)
+		end, true)
+	end)
+end
+
+--[[
 	Browsing what the Alexa app's "For You" screen offers (recently played,
 	stations, recommendations), and starting one of its items on an Echo.
 	  GET <alexa>/api/entertainment/v1/screen                    sections, each with a content token

@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.7'
+DRIVER_VERSION = '2026.12.31.8'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -327,7 +327,9 @@ end
 	the leader's source device, LINK_LEADER, LINK_GROUP_DEVICE).
 	Room off: a linked Echo Device sends ALEXA_ROOM_OFF instead of stopping.
 	2 s later, when no linked room is still on (with the leader's source or its
-	own), the leader gets ALEXA_GROUP_STOP; otherwise the group keeps playing.
+	own), the leader gets ALEXA_GROUP_STOP. When some are still on and their
+	Echos are exactly one Echo or one saved group, the music moves there
+	(cast-media-session); otherwise every Echo keeps playing.
 	An Echo Device set to a saved group stops at once when its own room turns off.
 ]]
 Agent.links = Agent.links or {}
@@ -431,6 +433,52 @@ function Agent.linkedRoomsOn(leaderId)
 	return n
 end
 
+-- Some linked rooms are still on: when the Echos of those rooms are exactly one
+-- Echo or exactly one saved group, the music moves there (the Echo of the room
+-- turned off drops out). Otherwise every Echo keeps playing.
+function Agent.moveTarget(leaderId)
+	local leader = Agent.consumers[leaderId]
+	local link = Agent.links[leaderId]
+	local want, n, task = {}, 0, nil
+	for cid, l in pairs(Agent.links) do
+		local c = Agent.consumers[cid]
+		local d = c and c.label and Agent.devs[c.label]
+		if (l.leader == leaderId and c and c.room and d and not d.group) then
+			task = task or d.npTask
+			local sel = roomSource(c.room)
+			if (sel and sel ~= 0 and (sel == c.src or (leader and sel == leader.src))) then
+				if (not want[d.serial]) then want[d.serial] = d n = n + 1 end
+			end
+		end
+	end
+	if (n == 0 or task == nil) then return nil, task end
+	if (n == 1) then
+		for _, d in pairs(want) do return { serial = d.serial, deviceType = d.deviceType, label = d.label }, task end
+	end
+	for _, d in pairs(Agent.devs) do
+		if (d.group and type(d.members) == 'table' and #d.members == n and not (link and link.cluster == d.serial)) then
+			local all = true
+			for _, m in ipairs(d.members) do if (not want[m.serial]) then all = false break end end
+			if (all) then return { serial = d.serial, deviceType = d.deviceType, members = d.members, label = d.label }, task end
+		end
+	end
+	return nil, task
+end
+
+function Agent.moveToRoomsOn(leaderId, on)
+	local target, task = Agent.moveTarget(leaderId)
+	if (target == nil) then
+		Agent.lastLinkNote = os.date('%H:%M:%S') .. ' one room off, ' .. on .. ' linked room(s) still on, no single Echo or saved group matches: every Echo keeps playing'
+		dbg('%s', Agent.lastLinkNote)
+		return
+	end
+	AlexaApi.cast(task, target, function(code)
+		Agent.lastLinkNote = string.format('%s one room off: music moved to %s (HTTP %s)', os.date('%H:%M:%S'), tostring(target.label), tostring(code))
+		dbg('%s', Agent.lastLinkNote)
+		if (code and code >= 200 and code < 300) then C4:SetTimer(3000, function() if (Agent.npCheck) then pcall(Agent.npCheck) end end) end
+	end)
+end
+
 Agent.roomOffTimers = Agent.roomOffTimers or {}
 function Agent.roomOff(id)
 	local l = Agent.links[id]
@@ -448,7 +496,7 @@ function Agent.roomOff(id)
 			Agent.lastLinkNote = os.date('%H:%M:%S') .. ' every linked room off: stop the group'
 			tell(leaderId, 'ALEXA_GROUP_STOP', {})
 		else
-			Agent.lastLinkNote = os.date('%H:%M:%S') .. ' one room off, ' .. on .. ' linked room(s) still on: group keeps playing'
+			Agent.moveToRoomsOn(leaderId, on)
 		end
 		dbg('%s', Agent.lastLinkNote)
 	end)
@@ -509,6 +557,7 @@ local function npCheck()
 		end)
 	end)
 end
+Agent.npCheck = npCheck
 
 npSchedule = function()
 	if (Agent.np.timer) then Agent.np.timer:Cancel() Agent.np.timer = nil end

@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.25",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.8: when one linked room turns off and the Echos of the rooms still on are exactly one Echo or one saved Alexa group, the music moves there; otherwise every Echo keeps playing until the last linked room is off. For Echo Device 2026.12.31.23 or later.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.8",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.25/alexa_account_agent.c4z",
+          "sha256": "482e90ad0e6d7092de539d98d69587eaa64643982114b981db90cff43fc30941"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.24",
       "status": "beta",
       "critical": false,
