@@ -107,6 +107,7 @@ troubleshooting: |
   <li><strong>Volume or Do Not Disturb change failed</strong>: Amazon rejected one change. Control4 shows the Echo's real state again, and the next press tries again.</li>
   </ul>
 history:
+- '2026.12.31.35: The report line for Amazon''s play session id is now called "Play task id" (the Driver Hub hid it under its old name).'
 - '2026.12.31.34: Documentation moved to the shared layout used by every THEORY driver: every property, action, command, event, variable and connection listed in one place. Nothing else changed.'
 - '2026.12.31.33: The 30 s wait after a stop only holds back the music that was stopped: a different Amazon session (new music by voice or in the app) turns the room on straight away. Report line "Session". Needs Alexa Account Agent 2026.12.31.47.'
 - '2026.12.31.32: After an init, update or reboot, an Echo already playing turns its room on at the first read (Room Follows Echo).'

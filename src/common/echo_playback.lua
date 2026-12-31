@@ -958,7 +958,7 @@ function P.report()
 		'Agent pushes    : ' .. tostring(P.pushes or 0) .. (P.pushAt and (' (last ' .. os.date('%H:%M:%S', P.pushAt) .. ')') or ''),
 		'Last command    : ' .. tostring(P.lastCommand or 'none'),
 		'Last mode press : ' .. tostring(P.lastMode or 'none'),
-		'Session         : ' .. (function()
+		'Play task id    : ' .. (function()
 			local function tail(t) t = tostring(t or '') return (#t > 4) and ('...' .. t:sub(-4)) or (t ~= '' and t or 'none') end
 			return tail(P.np and P.np.task) .. ' | stopped: ' .. tail(P.stoppedTask)
 		end)(),
