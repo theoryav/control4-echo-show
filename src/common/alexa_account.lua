@@ -685,14 +685,6 @@ local NP_STATE_COMMANDS = {
 local function npBody(cmd, to, dev)
 	if (NP_COMMANDS[cmd]) then return '/api/np/command', '{"type":"' .. NP_COMMANDS[cmd] .. '"}' end
 	if (NP_STATE_COMMANDS[cmd]) then return '/api/np/command', NP_STATE_COMMANDS[cmd] end
-	-- taking a thumb back: the player's own preference command, sent for a
-	-- thumb that is already set
-	if (cmd == 'ClearThumbsUp' or cmd == 'ClearThumbsDown') then
-		local M = 'http://internal.amazon.com/coral/com.amazon.dee.web.coral.model/'
-		return '/api/np/control-media-session', string.format('{"taskSessionId":"%s","controllerEndpoint":{"__type":"NPSingletonEndpoint:%s","id":{"__type":"NPEndpointIdentifier:%s","deviceSerialNumber":"%s","deviceType":"%s"}},"command":{"type":"ExpressPreferenceCommand","expressPreferenceType":"%s"}}',
-			jsonEscape(tostring(dev.npTask or '')), M, M, tostring(dev.serial), tostring(dev.deviceType),
-			(cmd == 'ClearThumbsUp') and 'LIKE' or 'DISLIKE')
-	end
 	if (cmd == 'ThumbsUp' or cmd == 'ThumbsDown') then
 		return (cmd == 'ThumbsUp') and '/api/media/thumbs-up' or '/api/media/thumbs-down',
 			string.format('{"deviceSerialNumber":"%s","deviceType":"%s","referenceId":"%s","mediaOwnerCustomerId":"%s","goToNext":%s}',

@@ -2,8 +2,28 @@
   "family": "echo-show",
   "releases": [
     {
-      "version": "2026.12.31.22",
+      "version": "2026.12.31.23",
       "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device (DELETE AND RE-ADD, new connections) + Alexa Account Agent 2026.12.31.7 (update the agent first): rooms of Echos playing together in an Alexa speaker group are linked in Control4 (music stops only when every linked room is off); Echo Devices connect to each other by themselves; saved Alexa groups can be picked as one Echo Device; Volume Controls setting (This Echo Only / All Echos Playing Together); keypad buttons for Play/Pause, Next, Previous, Thumbs Up, Thumbs Down, Shuffle and Repeat with LEDs; every button and icon has its own name, so thumbs show straight away; a solid thumb pressed again does nothing (Amazon can't take a thumb back).",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.7",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.23/alexa_account_agent.c4z",
+          "sha256": "7cfb4d87fbe0e6776a12c9dcb01a5c5e87e685f4683d8abf11a05b2d1c85cb1d"
+        },
+        "echo_device.c4z": {
+          "version": "2026.12.31.23",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.23/echo_device.c4z",
+          "sha256": "3d37a626c537b868ca3714e27e9ddf2e9feeb2beb1da80e4cab7d557083aecf3"
+        }
+      }
+    },
+    {
+      "version": "2026.12.31.22",
+      "status": "withdrawn",
       "critical": false,
       "published": "2026-12-31",
       "stable_since": null,
@@ -18,7 +38,7 @@
     },
     {
       "version": "2026.12.31.21",
-      "status": "beta",
+      "status": "withdrawn",
       "critical": false,
       "published": "2026-12-31",
       "stable_since": null,
@@ -38,7 +58,7 @@
     },
     {
       "version": "2026.12.31.20",
-      "status": "beta",
+      "status": "withdrawn",
       "critical": false,
       "published": "2026-12-31",
       "stable_since": null,

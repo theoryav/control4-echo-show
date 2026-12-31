@@ -8,7 +8,7 @@
 	                   ALEXA_SEND    {DEVICE_ID, REQ, LABEL, KIND, VALUE, PREF}
 	                   ALEXA_READ    {DEVICE_ID, REQ, LABEL}
 	                   ALEXA_NP_READ {DEVICE_ID, REQ, LABEL}
-	                   ALEXA_NP_COMMAND {DEVICE_ID, REQ, LABEL, CMD = Play|Pause|Next|Previous|Stop|ShuffleOn|ShuffleOff|RepeatOn|RepeatOff|ThumbsUp|ThumbsDown|ClearThumbsUp|ClearThumbsDown}
+	                   ALEXA_NP_COMMAND {DEVICE_ID, REQ, LABEL, CMD = Play|Pause|Next|Previous|Stop|ShuffleOn|ShuffleOff|RepeatOn|RepeatOff|ThumbsUp|ThumbsDown}
 	                   ALEXA_BROWSE  {DEVICE_ID, REQ, LABEL, ID}  ('' = For You sections)
 	                   ALEXA_PLAY_ITEM {DEVICE_ID, REQ, LABEL, ID}
 	                   ALEXA_ROOM_OFF {DEVICE_ID}  (Echo Device linked to a speaker group: its room turned off)
