@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Echo Device</h1>
-<p>Version 2026.12.30.23 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.30.27 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>An Amazon Echo without Fire TV (Echo, Echo Dot, Echo Studio, Echo Show...) as a listen source in its Control4 room, with volume, mute and Do Not Disturb. Selecting the Echo turns the room's audio on, and the room's volume slider, buttons and mute then control the Echo. Playback control is not included yet. It uses Amazon's Alexa web service through the <strong>Alexa Account Agent</strong>, which holds the Amazon sign-in.</p>
 <div class="note">This uses Amazon's Alexa web service, which Amazon does not publish. An Amazon change can stop it working.</div>
@@ -25,7 +25,7 @@ th { background: #f5f5f5; }
 <li>Add the <strong>Alexa Account Agent</strong> and sign it in (see its documentation). One agent serves every Echo.</li>
 <li>Add <strong>Echo Device</strong> for each Echo and choose the Echo in <em>Alexa Device</em>. <em>Status</em> shows Connected.</li>
 <li>The driver adds two devices: <em>Echo Device</em> (the listen source) and <em>Echo Device Speaker</em> (the Echo's own speaker, which takes the room's volume slider, buttons and mute). When the driver is first added, once its start-up has finished, it makes these connections where they are still empty: Echo Device <em>Audio Out</em> (4100) to Echo Device Speaker <em>Audio In</em>, and the speaker's <em>Room Selection - Speaker</em> to the room's <em>Audio End-Point</em> and <em>Audio Volume</em>. It never replaces a connection that already has a device, and it only runs once, so a connection you remove stays removed. <em>Room Connections</em> shows the result. Run <em>Connect to Room</em> to make the empty ones again, or connect them in Connections.</li>
-<li>A room does not pass the volume slider's exact level to a media player (only volume up/down and mute), which is why the speaker is a separate amplifier device. The speaker is hidden from the Navigators in every room once, when the driver starts (also on an update from an earlier version). If you show it again in Composer, it stays shown. <em>Hide Speaker from Navigators</em> hides it again.</li>
+<li>A room does not pass the volume slider's exact level to a source device (only volume up/down and mute), which is why the speaker is a separate amplifier device. The speaker is hidden from the Navigators in every room once, when the driver starts (also on an update from an earlier version). If you show it again in Composer, it stays shown. <em>Hide Speaker from Navigators</em> hides it again.</li>
 <li>For a keypad, connect a button to <em>Do Not Disturb</em>, <em>Mute</em>, <em>Volume Up</em> or <em>Volume Down</em>, and set its LED behaviour to <em>Follow Connection</em>.</li>
 </ol>
 
@@ -37,6 +37,7 @@ th { background: #f5f5f5; }
 <li><strong>Do Not Disturb</strong> can be turned on, off or toggled from programming or a keypad button, and the LED follows it.</li>
 <li><strong>Feedback.</strong> Volume, mute and Do Not Disturb changes made by voice, on the Echo or in the Alexa app show up within the agent's <em>Feedback Refresh</em> time. A change you just made is never undone by an older reading.</li>
 <li><strong>Volume Method.</strong> <em>Auto</em> (default) uses Amazon's direct speaker-volume call, and switches to one-step Alexa routines if Amazon refuses it for this Echo. Routines are slower and mute then means volume 0. <em>Direct</em> and <em>Routine</em> force one method.</li>
+<li><strong>For You.</strong> The Navigator's For You tab lists what the Alexa app's For You screen offers for the account (Recently Played, stations, recommendations). Tap a list to open it and an item to start it on the Echo. Items that only open another app are left out.</li>
 <li><strong>Rate limits.</strong> If Amazon answers HTTP 429, the driver keeps the shown level, waits as long as Amazon asks and then sends the newest level.</li>
 </ul>
 
@@ -49,6 +50,9 @@ th { background: #f5f5f5; }
 <tr><td>Alexa Device</td><td>The Echo this driver controls, from the agent's device list. The choice is remembered.</td></tr>
 <tr><td>Volume Step</td><td>Volume change per press: 1, 2, 5 (default) or 10.</td></tr>
 <tr><td>Control Mode</td><td><em>Volume Only</em>: volume, mute and Do Not Disturb only, with no transport buttons, no now-playing information and no now-playing requests to Amazon. <em>Volume and Playback</em> (default for a new device): adds play, pause, next and previous on the Navigator's transport bar (only the buttons that do something right now) and the title, artist, album and cover art of what the Echo is playing. A device updated from a version without playback stays on Volume Only until you change it. Now playing is read every 10 seconds while playing and every 60 seconds otherwise, through the Alexa Account Agent, and less often if Amazon limits the requests.</td></tr>
+<tr><td>Room Follows Echo</td><td>Volume and Playback only. <em>On</em> (default): when the Echo starts playing by voice or from the Alexa app and this driver's room is off, the room turns on with Echo Device as its source. A room already using another source is left alone. Each Echo Device follows its own Echo, so in a speaker group every room with a following Echo Device turns on.</td></tr>
+<tr><td>When Room Turns Off</td><td>Volume and Playback only. <em>Stop Music (Whole Speaker Group)</em> (default): when the room turns off or changes to another source while the Echo plays, the music is paused (the whole group when the Echo plays in a speaker group) and the Echo goes back to its home screen. <em>Keep Playing</em>: nothing is sent.</td></tr>
+<tr><td>When Room Turns On</td><td>Volume and Playback only. <em>Resume Music</em> (default): selecting Echo Device in the room sends play. When there is nothing to resume, the first Recently Played item starts. <em>Do Nothing</em>: nothing is sent.</td></tr>
 <tr><td>Volume Method</td><td>Auto (default), Direct or Routine.</td></tr>
 <tr><td>Volume Level</td><td>Read only. The volume Control4 shows (0-100).</td></tr>
 <tr><td>Do Not Disturb</td><td>Read only. On, Off, or Unknown before the first reading.</td></tr>
@@ -104,6 +108,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.30.27 (test) - The source is now a media service, so the Navigators show the title, artist and cover art. New For You tab: Recently Played, radio stations and recommendations from the Alexa app, started on the Echo with one tap. New room settings: Room Follows Echo, When Room Turns Off and When Room Turns On. Needs Alexa Account Agent 2026.12.30.27. Delete and re-add the driver (the source type changed).</li>
 <li>2026.12.30.23 - Now playing also goes to a room that selects the Echo with SELECT_SOURCE; room off stops it.</li>
 <li>2026.12.30.22 - The report shows how long the last playback command took (queue and Amazon). Use with Alexa Account Agent 2026.12.30.22.</li>
 <li>2026.12.30.20 - Transport buttons also declared in the media player form, and now playing also sent to the room where the Echo is the selected source, so the Navigator can show them. Installs over 2026.12.30.19.</li>

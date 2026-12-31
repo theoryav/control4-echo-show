@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.26'
+DRIVER_VERSION = '2026.12.30.27'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -210,6 +210,14 @@ local function handleNpCommand(p)
 	local req = p.REQ
 	withDevice(p.LABEL, function(dev)
 		if (dev == nil) then tell(id, 'ALEXA_RESULT', { REQ = req, CODE = '404', METHOD = '' }) return end
+		if (p.CMD == 'Stop') then
+			local t0 = AlexaNowMs()
+			AlexaApi.stopDevice(dev, function(code, retryMs)
+				tell(id, 'ALEXA_RESULT', { REQ = req, CODE = code and tostring(code) or '', RETRY_MS = retryMs and tostring(retryMs) or '',
+					METHOD = 'echo', WAIT_MS = '', AMAZON_MS = tostring(math.floor(AlexaNowMs() - t0)) })
+			end)
+			return
+		end
 		local function go()
 			AlexaApi.npCommand(dev, tostring(p.CMD or ''), function(code, retryMs, toGroup, timing)
 				tell(id, 'ALEXA_RESULT', { REQ = req, CODE = code and tostring(code) or '', RETRY_MS = retryMs and tostring(retryMs) or '',
@@ -225,6 +233,40 @@ local function handleNpCommand(p)
 		else
 			go()
 		end
+	end)
+end
+
+local function browseField(v)
+	return (string.gsub(tostring(v or ''), '[\t\r\n]', ' '))
+end
+
+-- ALEXA_BROWSE {ID}: '' lists the For You sections, a folder id lists its items.
+-- Answer ALEXA_RESULT {CODE, ITEMS}: one line per item, fields separated by tabs:
+-- id, kind (folder|play), title, subtitle, image address.
+local function handleBrowse(p)
+	local id = tonumber(p.DEVICE_ID)
+	if (id == nil) then return end
+	local req = p.REQ
+	AlexaApi.browse(p.ID or '', function(code, list)
+		local lines = {}
+		for _, e in ipairs(list or {}) do
+			lines[#lines + 1] = table.concat({ browseField(e.id), browseField(e.kind), browseField(e.title),
+				browseField(e.subtitle), browseField(e.image) }, '\t')
+		end
+		tell(id, 'ALEXA_RESULT', { REQ = req, CODE = code and tostring(code) or '', ITEMS = table.concat(lines, '\n'),
+			COUNT = tostring(#lines) })
+	end)
+end
+
+local function handlePlayItem(p)
+	local id = tonumber(p.DEVICE_ID)
+	if (id == nil) then return end
+	local req = p.REQ
+	withDevice(p.LABEL, function(dev)
+		if (dev == nil) then tell(id, 'ALEXA_RESULT', { REQ = req, CODE = '404' }) return end
+		AlexaApi.playItem(dev, p.ID, function(code)
+			tell(id, 'ALEXA_RESULT', { REQ = req, CODE = code and tostring(code) or '' })
+		end)
 	end)
 end
 
@@ -371,7 +413,8 @@ local function probeTwoStep(which, dev, args, finish)
 			local s1 = type(data) == 'table' and type(data.mediaSessionList) == 'table' and data.mediaSessionList[1]
 			local id = type(s1) == 'table' and s1.taskSessionId
 			if (not id) then finish(code, 'no playing session found') return end
-			AlexaApi.get('/api/np/list-targets?taskSessionId=' .. probeEncode(id), finish)
+			AlexaApi.get('/api/np/list-targets?deviceSerialNumber=' .. dev.serial .. '&deviceType=' .. dev.deviceType ..
+				'&taskSessionId=' .. probeEncode(id), finish)
 		end)
 		return true
 	end
@@ -453,6 +496,8 @@ function ExecuteCommand(strCommand, tParams)
 		elseif (strCommand == 'ALEXA_READ') then handleRead(tParams)
 		elseif (strCommand == 'ALEXA_NP_READ') then handleNpRead(tParams)
 		elseif (strCommand == 'ALEXA_NP_COMMAND') then handleNpCommand(tParams)
+		elseif (strCommand == 'ALEXA_BROWSE') then handleBrowse(tParams)
+		elseif (strCommand == 'ALEXA_PLAY_ITEM') then handlePlayItem(tParams)
 		elseif (strCommand == 'ALEXA_SHARE_TOKEN') then acceptShare(tParams)
 		elseif (strCommand == 'ALEXA_SIGNIN_LINK') then AlexaCreateSignInLink()
 		elseif (strCommand == 'ALEXA_SIGNIN_COMPLETE') then

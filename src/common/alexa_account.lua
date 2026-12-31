@@ -666,6 +666,144 @@ function AlexaApi.npCommand(dev, cmd, done, retried)
 	end)
 end
 
+--[[
+	Browsing what the Alexa app's "For You" screen offers (recently played,
+	stations, recommendations), and starting one of its items on an Echo.
+	  GET <alexa>/api/entertainment/v1/screen                    sections, each with a content token
+	  GET <alexa>/api/entertainment/v1/mediaCollections?contentToken=   a section's items
+	Each item carries its own play request (method, path, body template with
+	$dsn and $deviceType); a "browse" item carries a content token of its own.
+	Items are kept here under short keys so the drivers never handle tokens.
+]]
+Alexa.browse = Alexa.browse or { n = 0, items = {} }
+local BROWSE_KEEP, BROWSE_MAX_ITEMS = 600, 60
+
+local function browseKeep(entry)
+	local b = Alexa.browse
+	b.n = b.n + 1
+	b.items[tostring(b.n)] = entry
+	b.items[tostring(b.n - BROWSE_KEEP)] = nil
+	return tostring(b.n)
+end
+
+local function browseImage(images)
+	local first
+	for _, im in ipairs(type(images) == 'table' and images or {}) do
+		if (type(im) == 'table' and im.url) then
+			if (im.type == 'MEDIUM') then return im.url end
+			first = first or im.url
+		end
+	end
+	return first
+end
+
+local function browseAction(item)
+	local acts = type(item.actions) == 'table' and item.actions or {}
+	local pick
+	for _, a in ipairs(acts) do
+		if (type(a) == 'table' and a.id ~= nil and a.id == item.defaultActionId) then pick = a break end
+	end
+	if (pick == nil) then
+		for _, a in ipairs(acts) do
+			if (type(a) == 'table' and (a.type == 'play' or a.type == 'browse')) then pick = a break end
+		end
+	end
+	return pick
+end
+
+-- callback(code, list); list entries {id, kind = 'folder'|'play', title, subtitle, image}
+function AlexaApi.browse(id, callback)
+	id = tostring(id or '')
+	if (id == '') then
+		AlexaApi.get('/api/entertainment/v1/screen', function(code, body)
+			local data = (code == 200) and jsonDecode(body or '') or nil
+			if (type(data) ~= 'table') then callback(code, nil) return end
+			local list = {}
+			for _, sec in ipairs(type(data.sections) == 'table' and data.sections or {}) do
+				local token = type(sec) == 'table' and type(sec.mediaCollection) == 'table' and sec.mediaCollection.contentToken
+				if (token and sec.title and sec.title ~= '') then
+					list[#list + 1] = { id = 'c' .. browseKeep({ token = token }), kind = 'folder', title = tostring(sec.title) }
+				end
+			end
+			callback(code, list)
+		end)
+		return
+	end
+	local entry = Alexa.browse.items[string.sub(id, 2)]
+	if (string.sub(id, 1, 1) ~= 'c' or type(entry) ~= 'table' or not entry.token) then callback(404, nil) return end
+	AlexaApi.get('/api/entertainment/v1/mediaCollections?contentToken=' .. urlencode(entry.token), function(code, body)
+		local data = (code == 200) and jsonDecode(body or '') or nil
+		if (type(data) ~= 'table') then callback(code, nil) return end
+		if (data.items) then data = { data } end
+		local list = {}
+		for _, col in ipairs(data) do
+			for _, item in ipairs(type(col) == 'table' and type(col.items) == 'table' and col.items or {}) do
+				if (#list >= BROWSE_MAX_ITEMS) then break end
+				local a = type(item) == 'table' and browseAction(item)
+				local e
+				if (a and a.type == 'play' and a.uri and a.payloadTemplate) then
+					e = { id = 'p' .. browseKeep({ method = a.method or 'PUT', uri = a.uri, template = a.payloadTemplate }), kind = 'play' }
+				elseif (a and a.type == 'browse' and a.contentToken) then
+					e = { id = 'c' .. browseKeep({ token = a.contentToken }), kind = 'folder' }
+				end
+				if (e) then
+					e.title = tostring(item.title or '')
+					e.subtitle = tostring(item.subtitle or '')
+					e.image = browseImage(item.images)
+					list[#list + 1] = e
+				end
+			end
+		end
+		callback(code, list)
+	end)
+end
+
+-- Start a browsed item on one Echo. done(code)
+function AlexaApi.playItem(dev, id, done, retried)
+	id = tostring(id or '')
+	local e = Alexa.browse.items[string.sub(id, 2)]
+	if (string.sub(id, 1, 1) ~= 'p' or type(e) ~= 'table' or not e.uri) then done(404) return end
+	local body = string.gsub(e.template, '%$dsn', function() return tostring(dev.serial) end)
+	body = string.gsub(body, '%$deviceType', function() return tostring(dev.deviceType) end)
+	withSession(function(ok)
+		if (not ok) then done(nil) return end
+		local path = e.uri
+		if (not string.find(path, '^https?://')) then path = alexaBase() .. path end
+		alexaRequest(e.method or 'PUT', path, body, webHeaders(true), function(code)
+			if ((code == 401 or code == 403) and not retried) then
+				Alexa.session = nil
+				AlexaApi.playItem(dev, id, done, true)
+				return
+			end
+			done(code)
+		end, true)
+	end)
+end
+
+-- Stop on one Echo, the same as saying "Alexa, stop" to it: playback ends and
+-- the Echo goes back to its home screen. done(code)
+function AlexaApi.stopDevice(dev, done, retried)
+	withSession(function(ok)
+		if (not ok) then done(nil) return end
+		local _, r = region()
+		local node = string.format(
+			'{\\"@type\\":\\"com.amazon.alexa.behaviors.model.OpaquePayloadOperationNode\\",\\"type\\":\\"Alexa.DeviceControls.Stop\\",' ..
+			'\\"operationPayload\\":{\\"customerId\\":\\"%s\\",\\"devices\\":[{\\"deviceSerialNumber\\":\\"%s\\",\\"deviceType\\":\\"%s\\"}],' ..
+			'\\"isAssociatedDevice\\":false,\\"locale\\":\\"%s\\"}}',
+			tostring(Alexa.customerId), tostring(dev.serial), tostring(dev.deviceType), r.locale)
+		local body = '{"behaviorId":"PREVIEW","sequenceJson":"{\\"@type\\":\\"com.amazon.alexa.behaviors.model.Sequence\\",' ..
+			'\\"startNode\\":{\\"@type\\":\\"com.amazon.alexa.behaviors.model.ParallelNode\\",\\"nodesToExecute\\":[' .. node .. ']}}","status":"ENABLED"}'
+		alexaRequest('POST', alexaBase() .. '/api/behaviors/preview', body, webHeaders(true), function(code, _, responses)
+			if ((code == 401 or code == 403) and not retried) then
+				Alexa.session = nil
+				AlexaApi.stopDevice(dev, done, true)
+				return
+			end
+			done(code, retryAfterMs(responses))
+		end, true)
+	end)
+end
+
 -- callback(map serial -> { volume = n, muted = bool } or nil, code)
 function AlexaApi.readVolumes(callback)
 	cachedRead('volCache', '/api/devices/deviceType/dsn/audio/v1/allDeviceVolumes', function(data)

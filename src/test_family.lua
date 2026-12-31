@@ -518,7 +518,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.30.26' and dot.DRIVER_VERSION == '2026.12.30.23' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent .26, Show .24, Echo Device .23)')
+check(agent.DRIVER_VERSION == '2026.12.30.27' and dot.DRIVER_VERSION == '2026.12.30.27' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent .27, Show .24, Echo Device .27)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -916,6 +916,148 @@ do
 	w.ReceivedFromProxy(5001, 'OFF', {})
 	check(w.EchoPlayback.selectedRooms()[96] == nil, 'playback: room off forgets the room')
 	check(w.EchoPlayback.selectedRooms()[95] == nil, 'playback: deselected room gets no more updates')
+end
+
+-- 13c. Browsing For You and room behaviour (Echo Device, media service)
+do
+	-- agent: For You sections and items
+	local realGet = agent.AlexaApi.get
+	local screen = '{"sections":[{"id":"RECENTLY_PLAYED","title":"Recently Played","mediaCollection":{"contentToken":"TOKA"}},' ..
+		'{"id":"X","title":"No token"},{"id":"R","title":"Radio","mediaCollection":{"contentToken":"TOKB"}}]}'
+	local items = '[{"contentToken":"TOKA","items":[' ..
+		'{"title":"Song One","subtitle":"Amazon Music","defaultActionId":"a1","images":[{"type":"SMALL","url":"https://s"},{"type":"MEDIUM","url":"https://m"}],' ..
+		'"actions":[{"id":"a1","type":"play","method":"PUT","uri":"/api/entertainment/v1/player/queue","payloadTemplate":"{\\"queueId\\":\\"Q1\\",\\"deviceSerialNumber\\":\\"$dsn\\",\\"deviceType\\":\\"$deviceType\\"}"}]},' ..
+		'{"title":"Station list","defaultActionId":"b1","actions":[{"id":"b1","type":"browse","contentToken":"TOKC"}]},' ..
+		'{"title":"App only","defaultActionId":"o1","actions":[{"id":"o1","type":"openApp"}]}]}]'
+	local asked = {}
+	agent.AlexaApi.get = function(path, cb)
+		asked[#asked + 1] = path
+		if (path == '/api/entertainment/v1/screen') then cb(200, screen)
+		elseif (string.find(path, 'mediaCollections?contentToken=TOKA', 1, true)) then cb(200, items)
+		else cb(404, '') end
+	end
+	local secs
+	agent.AlexaApi.browse('', function(code, list) secs = list end)
+	check(secs and #secs == 2 and secs[1].kind == 'folder' and secs[1].title == 'Recently Played' and secs[2].title == 'Radio', 'browse: For You sections with content only')
+	local got
+	agent.AlexaApi.browse(secs[1].id, function(code, list) got = list end)
+	check(got and #got == 2 and got[1].kind == 'play' and got[1].title == 'Song One' and got[1].image == 'https://m'
+		and got[2].kind == 'folder' and got[2].title == 'Station list', 'browse: items that play or open a folder; app-only items left out')
+	check(string.find(table.concat(asked, ' '), 'TOKA', 1, true) ~= nil, 'browse: section token used by the agent only')
+	agent.AlexaApi.get = realGet
+	-- play: template filled in for this Echo
+	local entry = agent.Alexa.browse.items[string.sub(got[1].id, 2)]
+	check(entry and entry.uri == '/api/entertainment/v1/player/queue' and entry.method == 'PUT', 'browse: play request kept by the agent')
+	local bad
+	agent.AlexaApi.playItem({ serial = 'S1', deviceType = 'T1' }, 'p999999', function(code) bad = code end)
+	check(bad == 404, 'browse: unknown item refused')
+
+	-- device: Browse and SelectItem from the Navigator
+	local w = roomWorld()
+	start(w) advance(100)
+	w.AlexaLink.linked = function() return true end
+	local browsed, played = {}, {}
+	w.AlexaLink.browse = function(id, done)
+		browsed[#browsed + 1] = id
+		if (id == '') then done(200, { { id = 'c1', kind = 'folder', title = 'Recently Played' }, { id = 'c2', kind = 'folder', title = 'Radio' } })
+		else done(200, { { id = 'p5', kind = 'play', title = 'Song & Co', subtitle = 'Amazon Music', image = 'https://m' } }) end
+	end
+	w.AlexaLink.playItem = function(id, done) played[#played + 1] = id done(200) end
+	local function dataFor(seq)
+		for i = #w.notes, 1, -1 do
+			local n = w.notes[i]
+			if (n.cmd == 'DATA_RECEIVED' and n.params.SEQ == seq) then return n.params.DATA end
+		end
+	end
+	w.ReceivedFromProxy(5001, 'Browse', { NAVID = 'n', SEQ = '10', ARGS = '<args><arg name="screenId">BrowseScreen</arg><arg name="tabId">ForYou</arg></args>' })
+	local d = dataFor('10')
+	check(d and string.find(d, '<List><item>', 1, true) == 1 and string.find(d, '<title>Recently Played</title>', 1, true) and string.find(d, '<isLink>true</isLink>', 1, true), 'browse: tab lists the sections: ' .. tostring(d))
+	w.ReceivedFromProxy(5001, 'SelectItem', { NAVID = 'n', SEQ = '11', ARGS = '<args><arg name="id">c1</arg><arg name="itemType">folder</arg></args>' })
+	check(dataFor('11') == '<NextScreen>BrowseScreen</NextScreen>', 'browse: a folder opens the next list')
+	w.ReceivedFromProxy(5001, 'Browse', { NAVID = 'n', SEQ = '12', ARGS = '<args><arg name="id">c1</arg><arg name="itemType">folder</arg><arg name="screenDepth">1</arg></args>' })
+	d = dataFor('12')
+	check(browsed[#browsed] == 'c1' and d and string.find(d, '<title>Song &amp; Co</title>', 1, true) and string.find(d, 'https://m', 1, true), 'browse: folder items, text escaped')
+	w.ReceivedFromProxy(5001, 'SelectItem', { NAVID = 'n', SEQ = '13', ARGS = '<args><arg name="id">p5</arg><arg name="itemType">play</arg></args>' })
+	check(played[1] == 'p5' and dataFor('13') == '', 'browse: selecting an item starts it on the Echo')
+
+	-- room behaviour
+	local roomSel = 0
+	local sentRoom = {}
+	function w.C4:GetDeviceVariable(dev, var) if (dev == 70 and var == 1000) then return tostring(roomSel) end end
+	function w.C4:SendToDevice(target, cmd, params) sentRoom[#sentRoom + 1] = { target = target, cmd = cmd, params = params } end
+	w.EchoPlayback.watchedRoom = nil
+	w.EchoPlayback.roomWatch()
+	check(w.EchoPlayback.watchedRoom == 70, 'room: watches the driver\'s room')
+	local cmds = {}
+	local state = 'PAUSED'
+	w.AlexaLink.npRead = function(done) done({ CODE = '200', STATE = state, TITLE = 'Song', NEXT = 'True', PREVIOUS = 'True', PLAYPAUSE = 'True' }) end
+	local playCode = 200
+	w.AlexaLink.npCommand = function(cmd, done) cmds[#cmds + 1] = cmd done(cmd == 'Play' and playCode or 200) end
+	-- room turned on with the Echo: resume
+	roomSel = 41
+	w.OnWatchedVariableChanged(70, 1000, '41')
+	advance(100)
+	check(cmds[#cmds] == 'Play', 'room: turned on with the Echo -> Play')
+	-- room turned off while playing: pause (group) and Stop (home)
+	state = 'PLAYING'
+	w.EchoPlayback.read()
+	cmds = {}
+	roomSel = 0
+	w.OnWatchedVariableChanged(70, 1000, '0')
+	advance(100)
+	check(cmds[1] == 'Pause' and cmds[2] == 'Stop', 'room: turned off -> pause and send the Echo home: ' .. table.concat(cmds, ','))
+	-- just stopped: Amazon still says playing; the room is not turned back on
+	sentRoom = {}
+	state = 'PAUSED' w.EchoPlayback.read()
+	state = 'PLAYING' w.EchoPlayback.read()
+	check(#sentRoom == 0, 'room: no loop right after a stop')
+	-- later, music started by voice: room turns on with the Echo
+	advance(31000)
+	sentRoom = {}
+	state = 'PAUSED' w.EchoPlayback.read()
+	state = 'PLAYING' w.EchoPlayback.read()
+	local s1 = sentRoom[1]
+	check(s1 and s1.target == 70 and s1.cmd == 'SELECT_AUDIO_DEVICE' and tostring(s1.params.deviceid) == '41', 'room: Echo starts playing -> room turned on with Echo Device')
+	-- the room's selection comes back: no extra Play
+	cmds = {}
+	roomSel = 41
+	w.OnWatchedVariableChanged(70, 1000, '41')
+	advance(100)
+	check(#cmds == 0, 'room: turned on by the Echo itself -> no Play sent')
+	-- room on another source: left alone
+	roomSel = 55
+	w.OnWatchedVariableChanged(70, 1000, '55')
+	advance(31000)
+	sentRoom = {}
+	state = 'PAUSED' w.EchoPlayback.read()
+	state = 'PLAYING' w.EchoPlayback.read()
+	check(#sentRoom == 0, 'room: on another source -> not taken over')
+	-- nothing to resume: first Recently Played item
+	state = 'PAUSED' w.EchoPlayback.read()
+	playCode = 404
+	played = {}
+	advance(25000)
+	w.EchoPlayback.followedAt = nil
+	roomSel = 41
+	w.OnWatchedVariableChanged(70, 1000, '41')
+	advance(100)
+	check(played[1] == 'p5', 'room: nothing to resume -> first Recently Played item')
+	-- settings off
+	w.Properties['When Room Turns Off'] = 'Keep Playing'
+	state = 'PLAYING' w.EchoPlayback.read()
+	cmds = {}
+	roomSel = 0
+	w.OnWatchedVariableChanged(70, 1000, '0')
+	advance(100)
+	check(#cmds == 0, 'room: Keep Playing -> nothing sent on room off')
+	-- Volume Only: no room behaviour
+	w.Properties['Control Mode'] = 'Volume Only'
+	w.OnPropertyChanged('Control Mode')
+	cmds = {}
+	w.Properties['When Room Turns Off'] = 'Stop Music (Whole Speaker Group)'
+	roomSel = 41 w.OnWatchedVariableChanged(70, 1000, '41') advance(100)
+	roomSel = 0 w.OnWatchedVariableChanged(70, 1000, '0') advance(100)
+	check(#cmds == 0, 'room: Volume Only -> no room behaviour')
 end
 
 -- agent: now playing probe masks identifiers

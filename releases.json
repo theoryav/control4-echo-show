@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.30.27",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent: For You browsing (lists the Alexa app's For You sections and starts an item on an Echo) and Stop on one Echo, for the coming Echo Device media service version. Probe reads session targets correctly.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.30.27",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.27/alexa_account_agent.c4z",
+          "sha256": "27bbe91724db8d73d15459c5127af94a12d9c7ffbb753ad4e6e79373fddc311f"
+        }
+      }
+    },
+    {
       "version": "2026.12.30.26",
       "status": "beta",
       "critical": false,

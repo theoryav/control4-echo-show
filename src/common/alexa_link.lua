@@ -8,11 +8,13 @@
 	                   ALEXA_SEND    {DEVICE_ID, REQ, LABEL, KIND, VALUE, PREF}
 	                   ALEXA_READ    {DEVICE_ID, REQ, LABEL}
 	                   ALEXA_NP_READ {DEVICE_ID, REQ, LABEL}
-	                   ALEXA_NP_COMMAND {DEVICE_ID, REQ, LABEL, CMD = Play|Pause|Next|Previous}
+	                   ALEXA_NP_COMMAND {DEVICE_ID, REQ, LABEL, CMD = Play|Pause|Next|Previous|Stop}
+	                   ALEXA_BROWSE  {DEVICE_ID, REQ, LABEL, ID}  ('' = For You sections)
+	                   ALEXA_PLAY_ITEM {DEVICE_ID, REQ, LABEL, ID}
 	                   ALEXA_BYE     {DEVICE_ID}
 	  agent -> driver  ALEXA_DEVICES {LIST, STATUS, SIGNED_IN, CONNECTED, AGENT_ID}
 	                   ALEXA_AGENT_HELLO (same fields; the agent started)
-	                   ALEXA_RESULT  {REQ, CODE, RETRY_MS, METHOD}
+	                   ALEXA_RESULT  {REQ, CODE, RETRY_MS, METHOD} (browse adds ITEMS, COUNT)
 	                   ALEXA_STATE   {LABEL, VOLUME, MUTED, DND, REQ}
 	                   ALEXA_NP      {REQ, LABEL, CODE, RETRY_MS, STATE, TITLE, ARTIST, ALBUM, ART,
 	                                  PROVIDER, LENGTH, POSITION, NEXT, PREVIOUS, PLAYPAUSE}
@@ -190,6 +192,31 @@ function L.npCommand(cmd, done)
 	L.request('ALEXA_NP_COMMAND', { LABEL = L.cfg.label(), CMD = cmd }, function(p)
 		if (p == nil) then done(nil) return end
 		done(tonumber(p.CODE), tonumber(p.RETRY_MS), { to = p.METHOD, wait = tonumber(p.WAIT_MS), amazon = tonumber(p.AMAZON_MS) })
+	end)
+end
+
+-- For You browsing: done(code, items) with items {id, kind, title, subtitle, image}.
+function L.browse(id, done)
+	if (not L.linked()) then done(nil, nil) return end
+	L.request('ALEXA_BROWSE', { LABEL = L.cfg.label(), ID = id or '' }, function(p)
+		if (p == nil) then done(nil, nil) return end
+		local items = {}
+		for line in string.gmatch(p.ITEMS or '', '[^\n]+') do
+			local f = {}
+			for v in string.gmatch(line .. '\t', '([^\t]*)\t') do f[#f + 1] = v end
+			if (f[1] and f[1] ~= '') then
+				items[#items + 1] = { id = f[1], kind = f[2], title = f[3] or '', subtitle = f[4] or '', image = f[5] or '' }
+			end
+		end
+		done(tonumber(p.CODE), items)
+	end)
+end
+
+-- Start a browsed item on this Echo. done(code)
+function L.playItem(id, done)
+	if (not L.linked()) then done(nil) return end
+	L.request('ALEXA_PLAY_ITEM', { LABEL = L.cfg.label(), ID = id }, function(p)
+		done(p and tonumber(p.CODE) or nil)
 	end)
 end
 

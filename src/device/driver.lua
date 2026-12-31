@@ -6,21 +6,23 @@
 	through the Alexa cloud, by way of the Alexa Account Agent, which holds the
 	one Amazon sign-in for the project.
 
-	Proxies: media_player (5001) makes the Echo a listen source in the room;
-	amplifier (5002) is the Echo's own speaker. Inside the driver, the media
-	player's Audio Out (4100) feeds the speaker's Audio In (3000), and the
+	Proxies: media_service (5001) makes the Echo a listen source in the room,
+	with now playing, transport and For You browsing in the Navigators;
+	amplifier (5002) is the Echo's own speaker. Inside the driver, the source's
+	Audio Out (4100) feeds the speaker's Audio In (3000), and the
 	speaker's room connection (7000) is the room's audio end point and volume.
 	Selecting the Echo turns the room's audio on, and the room's volume and
 	mute reach the Echo. Once, after the first init, the driver makes the
 	connections that are still empty (RoomConnect below); it never replaces
 	one. Keypad button links, variables, events and
 	programming commands for Do Not Disturb and mute come from echo_controls.lua.
-	Playback control and now playing (Control Mode) come from echo_playback.lua.
+	Playback control, now playing, browsing and the room settings (Control
+	Mode, Room Follows Echo, When Room Turns Off / On) come from echo_playback.lua.
 
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.23'
+DRIVER_VERSION = '2026.12.30.27'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -30,9 +32,9 @@ require('echo_controls')
 require('alexa_link')
 require('echo_playback')
 
-local BINDING_SOURCE = 5001   -- media_player proxy
+local BINDING_SOURCE = 5001   -- media_service proxy (source)
 local BINDING_PROXY = 5002    -- amplifier proxy (speaker, volume)
-local BINDING_OUT = 4100      -- media player Audio Out
+local BINDING_OUT = 4100      -- source Audio Out
 local BINDING_IN = 3000       -- speaker Audio In
 local DEFAULT_OUTPUT = 7000
 local BINDING_ROOM = 7000
@@ -186,6 +188,7 @@ EchoPlayback.setup({
 	log = function(m) dbg('%s', m) end,
 	source = function() return (RoomConnect.proxies()) end,
 	room = function() return RoomConnect.room and RoomConnect.room() end,
+	setting = function(name) return Properties[name] end,
 })
 
 --------------------------------------------------------------------------------
@@ -270,6 +273,8 @@ function OnPropertyChanged(strProperty)
 		Echo.directRefused = nil
 	elseif (strProperty == 'Control Mode') then
 		EchoPlayback.modeChanged()
+	elseif (strProperty == 'Room Follows Echo') then
+		EchoPlayback.schedule(1000)
 	elseif (EchoControls.onPropertyChanged(strProperty)) then -- keypad LED colours
 	end
 end
@@ -702,6 +707,9 @@ function OnDriverLateInit()
 	-- speaker device: hide from the Navigators once (also on an update from an earlier version)
 	local okHide, errHide = pcall(SpeakerHide.firstInit)
 	if (not okHide) then dbg('speaker hide: %s', tostring(errHide)) end
+	-- watch the room's selected device (room settings); again once the project has settled
+	pcall(EchoPlayback.roomWatch)
+	Link.roomWatch = C4:SetTimer(20000, function() Link.roomWatch = nil pcall(EchoPlayback.roomWatch) end)
 	-- the agent may load after this driver: try again shortly
 	Link.retry = C4:SetTimer(15000, function()
 		Link.retry = nil
@@ -711,11 +719,18 @@ end
 
 function OnBindingChanged(idBinding, strClass, bIsBound)
 	EchoControls.onBindingChanged(idBinding, bIsBound)
+	pcall(EchoPlayback.roomWatch)
+end
+
+function OnWatchedVariableChanged(idDevice, idVariable, strValue)
+	local ok, err = pcall(EchoPlayback.roomVariable, idDevice, idVariable, strValue)
+	if (not ok) then dbg('room watch: %s', tostring(err)) end
 end
 
 function OnDriverDestroyed()
 	if (DebugTimer) then DebugTimer:Cancel() end
 	if (Link.retry) then Link.retry:Cancel() end
+	if (Link.roomWatch) then Link.roomWatch:Cancel() end
 	pcall(EV.holdStop)
 	AlexaLink.bye()
 end

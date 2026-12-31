@@ -1,5 +1,6 @@
 --[[
-	Playback control and now playing for Echo Device (media player proxy).
+	Playback control, now playing, browsing and room behaviour for Echo Device
+	(media service proxy).
 
 	Control Mode (property):
 	  Volume Only           no transport buttons, no now-playing information and
@@ -21,8 +22,21 @@
 	Reads every 10 s while playing, every 60 s otherwise, once right after a
 	command, and back off (up to 5 minutes) when Amazon limits or fails them.
 
-	EchoPlayback.setup{ binding, mode(), linked(), log(msg), room(), source() }
-	room() = the driver's room, source() = the media player proxy's device id.
+	Browsing (For You tab): Browse / SelectItem from the Navigator, answered
+	later with DATA_RECEIVED {NAVID, SEQ, DATA} once the agent has the list.
+
+	Room behaviour (Volume and Playback only), watching the room's selected
+	device (room variable 1000):
+	  Room Follows Echo     the Echo starts playing by voice or the app and the
+	                        room is off: the room turns on with Echo Device.
+	                        A room already on another source is left alone.
+	  When Room Turns Off   Stop Music: pause the music (the whole speaker group
+	                        when the Echo plays in one) and send the Echo home.
+	  When Room Turns On    Resume Music: play; when nothing can resume, start
+	                        the first Recently Played item.
+
+	EchoPlayback.setup{ binding, mode(), linked(), log(msg), room(), source(), setting(name) }
+	room() = the driver's room, source() = the source proxy's device id.
 ]]
 
 EchoPlayback = EchoPlayback or { np = nil, items = nil, media = nil }
@@ -34,7 +48,8 @@ function AlexaNowMsLocal()
 	pcall(function() ms = tonumber(C4:GetTime()) end)
 	return ms or (os.time() * 1000)
 end
-local FAST_MS, SLOW_MS, MAX_MS = 10000, 60000, 300000
+local FAST_MS, SLOW_MS, FOLLOW_MS, MAX_MS = 10000, 60000, 30000, 300000
+local QUIET_AFTER_STOP_S = 30
 local AFTER_COMMAND_MS = 1500
 
 local function log(fmt, ...)
@@ -47,6 +62,13 @@ end
 function P.playbackOn()
 	return P.cfg ~= nil and P.cfg.mode() == 'Volume and Playback'
 end
+
+local function setting(name)
+	local v
+	if (P.cfg and P.cfg.setting) then pcall(function() v = P.cfg.setting(name) end) end
+	return v
+end
+P.setting = setting
 
 local function xmlEscape(s)
 	s = tostring(s or '')
@@ -148,8 +170,22 @@ function P.updateProgress()
 		{ 'label', clock(pos) .. ' / -' .. clock(len - pos) } }))
 end
 
+-- Now Playing screen: the current track as a one-item queue.
+function P.updateQueue()
+	local np = P.playbackOn() and P.np or nil
+	local list = ''
+	if (np and np.state and np.state ~= '' and np.title) then
+		local item = { { 'title', np.title }, { 'subtitle', np.artist or '' } }
+		list = '<item>' .. tags(item) .. ((np.art and np.art ~= '') and
+			('<image_list width="300" height="300">' .. xmlEscape(np.art) .. '</image_list>') or '') .. '</item>'
+	end
+	sendEvent('QueueChanged', '<List>' .. list .. '</List><NowPlayingIndex>0</NowPlayingIndex><NowPlaying></NowPlaying>')
+end
+
 function P.refreshUi(force)
+	local before = P.media
 	P.updateMedia(force)
+	if (force or P.media ~= before) then P.updateQueue() end
 	P.updateDashboard(force)
 	P.updateProgress()
 end
@@ -172,9 +208,11 @@ function P.read(done)
 				np.next, np.previous = (p.NEXT == 'True'), (p.PREVIOUS == 'True')
 				np.playPause = (p.PLAYPAUSE ~= 'False')
 			end
+			local was = P.np
 			P.np = np
 			P.readAt = os.time()
 			P.refreshUi(false)
+			if (was ~= nil and was.state ~= 'PLAYING' and np.state == 'PLAYING') then pcall(P.follow) end
 		else
 			P.failures = (P.failures or 0) + 1
 			P.retryMs = p and tonumber(p.RETRY_MS) or nil
@@ -191,6 +229,7 @@ function P.nextDelay()
 		return d
 	end
 	if (P.np and P.np.state == 'PLAYING') then return FAST_MS end
+	if (setting('Room Follows Echo') == 'On') then return FOLLOW_MS end
 	return SLOW_MS
 end
 
@@ -220,6 +259,7 @@ function P.modeChanged()
 end
 
 local COMMANDS = { PLAY = 'Play', PAUSE = 'Pause', STOP = 'Pause', SKIP_FWD = 'Next', SKIP_REV = 'Previous' }
+local function ok2xx(code) return code ~= nil and code >= 200 and code < 300 end
 
 -- A transport command: Play, Pause, Next or Previous. done(code) optional.
 function P.command(cmd, done)
@@ -242,21 +282,201 @@ function P.command(cmd, done)
 	end)
 end
 
--- Commands from the media player proxy. Returns true when handled.
+--------------------------------------------------------------------------------
+-- Room behaviour
+--------------------------------------------------------------------------------
+
+local function roomSelected(room)
+	local v
+	pcall(function() v = tonumber(C4:GetDeviceVariable(room, 1000)) end)
+	return v
+end
+
+-- Watch the driver's room's selected device (called at start-up and when
+-- bindings change). OnWatchedVariableChanged goes to P.roomVariable.
+function P.roomWatch()
+	local room = P.cfg.room and P.cfg.room()
+	if (room == nil or room == P.watchedRoom) then return end
+	local ok = pcall(function() C4:RegisterVariableListener(room, 1000) end)
+	if (ok) then
+		P.watchedRoom = room
+		P.roomSel = roomSelected(room)
+	end
+end
+
+function P.note(what)
+	P.lastRoomAction = os.date('%H:%M:%S') .. ' ' .. tostring(what)
+	log('room: %s', tostring(what))
+end
+
+function P.roomVariable(idDevice, idVariable, value)
+	if (tonumber(idDevice) ~= P.watchedRoom or tonumber(idVariable) ~= 1000) then return false end
+	local src = P.cfg.source and P.cfg.source()
+	local before, now = P.roomSel, tonumber(value)
+	P.roomSel = now
+	if (src == nil) then return true end
+	if (now == src and before ~= src) then
+		pcall(P.roomOn, P.watchedRoom)
+	elseif (before == src and now ~= src) then
+		pcall(P.roomOff, P.watchedRoom, now)
+	end
+	return true
+end
+
+-- The Echo started playing (seen in a read): turn the room on with the Echo
+-- when the room is off.
+function P.follow()
+	if (not P.playbackOn() or setting('Room Follows Echo') ~= 'On') then return end
+	if (P.stoppedAt and os.time() - P.stoppedAt < QUIET_AFTER_STOP_S) then return end
+	local room = P.cfg.room and P.cfg.room()
+	local src = P.cfg.source and P.cfg.source()
+	if (room == nil or src == nil) then return end
+	local sel = roomSelected(room)
+	if (sel == src) then return end
+	if (sel ~= nil and sel ~= 0) then P.note('Echo playing; room is on another source, left alone') return end
+	P.followedAt = os.time()
+	C4:SendToDevice(room, 'SELECT_AUDIO_DEVICE', { deviceid = tostring(src) })
+	P.note('Echo started playing; room turned on with Echo Device')
+end
+
+-- Start the first Recently Played item. done(code)
+function P.playRecent(done)
+	AlexaLink.browse('', function(code, sections)
+		local folder
+		for _, f in ipairs(sections or {}) do
+			if (string.find(string.lower(f.title or ''), 'recent', 1, true)) then folder = f break end
+		end
+		if (folder == nil) then done(code or 404, 'no Recently Played') return end
+		AlexaLink.browse(folder.id, function(code2, items)
+			for _, it in ipairs(items or {}) do
+				if (it.kind == 'play') then
+					AlexaLink.playItem(it.id, function(code3) done(code3, it.title) end)
+					return
+				end
+			end
+			done(code2 or 404, 'Recently Played is empty')
+		end)
+	end)
+end
+
+function P.roomOn(room)
+	P.rooms = P.rooms or {}
+	P.rooms[room] = true
+	P.refreshUi(true)
+	if (not P.playbackOn()) then return end
+	if (P.followedAt and os.time() - P.followedAt < 20) then P.schedule(500) return end -- the Echo turned it on
+	if (setting('When Room Turns On') ~= 'Resume Music') then P.schedule(500) return end
+	P.read(function()
+		if (P.np and P.np.state == 'PLAYING') then P.note('room on; already playing') P.schedule() return end
+		P.command('Play', function(code)
+			if (ok2xx(code)) then P.note('room on; resumed (HTTP ' .. tostring(code) .. ')') return end
+			P.playRecent(function(c, what)
+				P.note(string.format('room on; nothing to resume (HTTP %s), Recently Played: %s (HTTP %s)', tostring(code), tostring(what), tostring(c)))
+				P.schedule(2000)
+			end)
+		end)
+	end)
+end
+
+function P.roomOff(room, now)
+	if (P.rooms) then P.rooms[room] = nil end
+	if (not P.playbackOn()) then return end
+	if (setting('When Room Turns Off') ~= 'Stop Music (Whole Speaker Group)') then return end
+	if (P.np == nil or P.np.state ~= 'PLAYING') then P.note('room off; nothing playing') return end
+	P.stoppedAt = os.time()
+	P.command('Pause', function(code)
+		AlexaLink.npCommand('Stop', function(code2)
+			P.note(string.format('room off; paused (HTTP %s), Echo sent home (HTTP %s)', tostring(code), tostring(code2)))
+			P.schedule(2000)
+		end)
+	end)
+end
+
+--------------------------------------------------------------------------------
+-- Browsing (For You)
+--------------------------------------------------------------------------------
+
+local function parseArgs(xml)
+	local a = {}
+	for k, v in string.gmatch(tostring(xml or ''), '<arg name="([^"]+)">(.-)</arg>') do a[k] = v end
+	return a
+end
+
+local function reply(params, data, err)
+	pcall(function()
+		C4:SendToProxy(P.cfg.binding, 'DATA_RECEIVED', { NAVID = params.NAVID, SEQ = params.SEQ, DATA = data or '', ERROR = err })
+	end)
+end
+
+local function header(text)
+	return '<item>' .. tags({ { 'title', text }, { 'isHeader', 'true' } }) .. '</item>'
+end
+
+function P.browseXml(items)
+	local out = {}
+	for _, it in ipairs(items or {}) do
+		local x = { { 'id', it.id }, { 'itemType', it.kind }, { 'title', it.title }, { 'default_action', 'SelectItem' } }
+		if (it.subtitle and it.subtitle ~= '') then x[#x + 1] = { 'subtitle', it.subtitle } end
+		if (it.kind == 'folder') then x[#x + 1] = { 'isLink', 'true' } end
+		local img = ''
+		if (it.image and it.image ~= '') then
+			img = '<image_list width="300" height="300">' .. xmlEscape(it.image) .. '</image_list>'
+		end
+		out[#out + 1] = '<item>' .. tags(x) .. img .. '</item>'
+	end
+	return out
+end
+
+function P.browse(params, args)
+	if (not P.playbackOn()) then
+		reply(params, '<List>' .. header('Set Control Mode to Volume and Playback to browse') .. '</List>')
+		return
+	end
+	local id = (args.itemType == 'folder') and args.id or ''
+	AlexaLink.browse(id, function(code, items)
+		if (items == nil) then
+			reply(params, '<List>' .. header('Amazon did not answer (HTTP ' .. tostring(code) .. ')') .. '</List>')
+			return
+		end
+		local list = P.browseXml(items)
+		if (#list == 0) then list = { header('Nothing here yet') } end
+		reply(params, '<List>' .. table.concat(list) .. '</List>')
+	end)
+end
+
+function P.selectItem(params, args)
+	if (args.itemType == 'folder') then
+		reply(params, '<NextScreen>BrowseScreen</NextScreen>')
+		return
+	end
+	reply(params, '')
+	if (args.itemType ~= 'play' or not P.playbackOn()) then return end
+	local t0 = AlexaNowMsLocal()
+	AlexaLink.playItem(args.id, function(code)
+		P.lastCommand = string.format('Play item -> HTTP %s, %d ms', tostring(code), AlexaNowMsLocal() - t0)
+		P.schedule(2000)
+	end)
+end
+
+-- Commands from the source proxy. Returns true when handled.
 function P.received(cmd, params)
 	params = params or {}
 	local handled = true
-	if (cmd == 'GetDashboard' or cmd == 'GetQueue') then
+	if (cmd == 'Browse' or cmd == 'SelectItem') then
+		local args = parseArgs(params.ARGS)
+		if (cmd == 'Browse') then P.browse(params, args) else P.selectItem(params, args) end
+		return true -- answered when the list arrives
+	elseif (cmd == 'GetDashboard' or cmd == 'GetQueue') then
 		P.updateDashboard(true)
 		P.updateProgress()
+		if (cmd == 'GetQueue') then P.updateQueue() end
 	elseif (cmd == 'DEVICE_SELECTED' or cmd == 'SELECT_SOURCE') then
-		local room = tonumber(params.ROOM_ID or params.ROOMID)
+		local room = tonumber(params.ROOM_ID or params.ROOMID or params.idRoom)
 		if (room) then P.rooms = P.rooms or {} P.rooms[room] = true end
 		P.refreshUi(true)
 		if (P.playbackOn()) then P.schedule(500) end
 	elseif (cmd == 'DEVICE_DESELECTED') then
-		-- nothing to stop: the Echo keeps its own playback
-		local room = tonumber(params.ROOM_ID or params.ROOMID)
+		local room = tonumber(params.ROOM_ID or params.ROOMID or params.idRoom)
 		if (room and P.rooms) then P.rooms[room] = nil end
 	elseif (COMMANDS[cmd]) then
 		P.command(COMMANDS[cmd])
@@ -265,11 +485,7 @@ function P.received(cmd, params)
 	else
 		handled = false
 	end
-	if (params.NAVID and params.SEQ) then
-		pcall(function()
-			C4:SendToProxy(P.cfg.binding, 'DATA_RECEIVED', { NAVID = params.NAVID, SEQ = params.SEQ, DATA = '' })
-		end)
-	end
+	if (params.NAVID and params.SEQ) then reply(params, '') end
 	return handled
 end
 
@@ -284,6 +500,9 @@ function P.report()
 		'Last read       : ' .. (P.readAt and os.date('%H:%M:%S', P.readAt) or 'never') .. ' (HTTP ' .. tostring(P.lastCode) .. ')',
 		'Read failures   : ' .. tostring(P.failures or 0),
 		'Last command    : ' .. tostring(P.lastCommand or 'none'),
+		'Room watched    : ' .. tostring(P.watchedRoom ~= nil) .. ' (follows: ' .. tostring(setting('Room Follows Echo')) ..
+			', off: ' .. tostring(setting('When Room Turns Off')) .. ', on: ' .. tostring(setting('When Room Turns On')) .. ')',
+		'Last room event : ' .. tostring(P.lastRoomAction or 'none'),
 	}
 	return table.concat(lines, '\n')
 end
