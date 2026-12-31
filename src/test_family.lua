@@ -518,7 +518,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.3' and dot.DRIVER_VERSION == '2026.12.31.8' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.3, Show .24, Echo Device 2026.12.31.8)')
+check(agent.DRIVER_VERSION == '2026.12.31.3' and dot.DRIVER_VERSION == '2026.12.31.9' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.3, Show .24, Echo Device 2026.12.31.9)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1135,15 +1135,11 @@ do
 		w.EchoPlayback.read()
 		local q = lastNote(w, 'SEND_EVENT', 5001)
 		local t = P.nowPlayingTags()
-		check(string.find(t, '<can_shuffle>true</can_shuffle><shufflemode>false</shufflemode>', 1, true) and string.find(t, '<can_thumbs>true</can_thumbs>', 1, true)
-			and string.find(t, '<actionIds>ThumbUp ThumbDown</actionIds>', 1, true), 'modes: offered and off, thumbs as Now Playing actions: ' .. t)
-		w.EchoPlayback.updateQueue()
-		local qe = lastNote(w, 'SEND_EVENT', 5001)
-		check(qe and string.find(qe.EVTARGS or '', '<actions_list>ThumbUp ThumbDown</actions_list>', 1, true), 'modes: thumbs on the track\'s own menu')
+		check(string.find(t, '<can_shuffle>true</can_shuffle><shufflemode>false</shufflemode>', 1, true) and string.find(t, '<can_thumbs>true</can_thumbs>', 1, true), 'modes: offered and off: ' .. t)
 		local sent = {}
 		w.AlexaLink.npCommand = function(cmd, done) sent[#sent + 1] = cmd done(200) end
 		w.ReceivedFromProxy(5001, 'ToggleShuffle', {})
-		check(P.dashboardItems() == 'ShuffleOff Pause RepeatOn', 'modes: transport bar: shuffle, play/pause, repeat (thumbs on the menu): ' .. tostring(P.dashboardItems()))
+		check(P.dashboardItems() == 'ThumbDown Pause ThumbUp', 'modes: transport bar: thumbs down, play/pause, thumbs up (shuffle and repeat in the Queue menu): ' .. tostring(P.dashboardItems()))
 		check(sent[1] == 'ShuffleOn' and P.np.shuffleOn == true and string.find(P.nowPlayingTags(), '<shufflemode>true</shufflemode>', 1, true), 'modes: shuffle on, icon follows')
 		w.EchoPlayback.read() -- Amazon still says ENABLED: keep what the driver set
 		w.ReceivedFromProxy(5001, 'ToggleShuffle', {})

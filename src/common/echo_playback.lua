@@ -106,23 +106,20 @@ local function clock(sec)
 	return string.format('%d:%02d', math.floor(sec / 60), sec % 60)
 end
 
--- Transport bar: only buttons that do something now. Phones show five, so
--- the thumbs are on the Now Playing screen's menu instead (THUMBS_ON_BAR false).
-P.THUMBS_ON_BAR = false
+-- Transport bar: only buttons that do something now. Phones show five:
+-- thumbs down, previous, play/pause, next, thumbs up. Shuffle and repeat (and
+-- the thumbs again) are in the Queue screen's menu (driver.xml NowPlaying ActionIds).
 function P.dashboardItems()
 	local np = P.np
 	if (not P.playbackOn() or np == nil or np.state == nil or np.state == '') then return '' end
 	local items = {}
-	-- order as in the Alexa app: thumbs down, shuffle, previous, play/pause, next, repeat, thumbs up
-	local thumbs = np.can_thumbs and P.THUMBS_ON_BAR
+		local thumbs = np.can_thumbs
 	if (thumbs) then items[#items + 1] = np.thumbDown and 'ThumbDownOn' or 'ThumbDown' end
-	if (np.can_shuffle) then items[#items + 1] = np.shuffleOn and 'ShuffleOff' or 'ShuffleOn' end
 	if (np.previous) then items[#items + 1] = 'SkipRev' end
 	if (np.playPause ~= false) then
 		items[#items + 1] = (np.state == 'PLAYING') and 'Pause' or 'Play'
 	end
 	if (np.next) then items[#items + 1] = 'SkipFwd' end
-	if (np.can_repeat) then items[#items + 1] = np.repeatOn and 'RepeatOff' or 'RepeatOn' end
 	if (thumbs) then items[#items + 1] = np.thumbUp and 'ThumbUpOn' or 'ThumbUp' end
 	return table.concat(items, ' ')
 end
@@ -204,9 +201,7 @@ function P.nowPlayingTags()
 	local np = P.np or {}
 	local live = np.state and np.state ~= ''
 	local function b(v) return (live and v) and 'true' or 'false' end
-	local ids = {}
-	if (live and np.can_thumbs) then ids = { 'ThumbUp', 'ThumbDown' } end
-	return tags({ { 'actionIds', table.concat(ids, ' ') }, { 'can_shuffle', b(np.can_shuffle) }, { 'shufflemode', b(np.shuffleOn) },
+	return tags({ { 'can_shuffle', b(np.can_shuffle) }, { 'shufflemode', b(np.shuffleOn) },
 		{ 'can_repeat', b(np.can_repeat) }, { 'repeatmode', b(np.repeatOn) },
 		{ 'can_thumbs', b(np.can_thumbs) }, { 'thumbup', b(np.thumbUp) }, { 'thumbdown', b(np.thumbDown) } })
 end
@@ -216,8 +211,6 @@ function P.updateQueue()
 	local list = ''
 	if (np and np.state and np.state ~= '' and np.title) then
 		local item = { { 'title', np.title }, { 'subtitle', P.artistLine(np) } }
-		-- the track's own actions (the Now Playing screen's menu): thumbs when offered
-		if (np.can_thumbs) then item[#item + 1] = { 'actions_list', 'ThumbUp ThumbDown' } end
 		local art = (np.art and np.art ~= '') and np.art or P.defaultIcon({ title = np.provider or '' })
 		list = '<item>' .. tags(item) .. '<image_list width="300" height="300">' .. xmlEscape(P.safeUrl(art)) .. '</image_list></item>'
 	end
