@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.39'
+DRIVER_VERSION = '2026.12.31.40'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -1412,6 +1412,97 @@ end
 	reported ("Parked music"), never assumed.
 ]]
 Agent.PARK_AFTER_MS = 4000
+-- Room usage, for choosing which Echo keeps the music after every room goes
+-- off: seconds each Echo's room was on with its music playing, per day, last
+-- 30 days, kept in the persist store (survives restarts and updates).
+Usage = Usage or { days = 30, data = nil, lastTick = nil, savedAt = 0 }
+local function usageDay(t) return tonumber(os.date('%Y%m%d', t or os.time())) end
+function Usage.load()
+	if (Usage.data) then return Usage.data end
+	Usage.data = {}
+	local text = AgentKept and AgentKept('AgentRoomUsage')
+	for serial, days in string.gmatch(tostring(text or ''), '([^=;]+)=([^;]*)') do
+		local t = {}
+		for d, secs in string.gmatch(days, '(%d+):(%d+)') do t[tonumber(d)] = tonumber(secs) end
+		Usage.data[serial] = t
+	end
+	return Usage.data
+end
+function Usage.save(now)
+	local out = {}
+	for serial, t in pairs(Usage.load()) do
+		local parts = {}
+		for d, secs in pairs(t) do parts[#parts + 1] = d .. ':' .. math.floor(secs) end
+		table.sort(parts)
+		if (#parts > 0) then out[#out + 1] = serial .. '=' .. table.concat(parts, ',') end
+	end
+	table.sort(out)
+	if (AgentKeep) then AgentKeep('AgentRoomUsage', table.concat(out, ';')) end
+	Usage.savedAt = now or os.time()
+end
+function Usage.total(serial, now)
+	local t = Usage.load()[tostring(serial)]
+	if (t == nil) then return 0 end
+	local from = usageDay((now or os.time()) - Usage.days * 86400)
+	local n = 0
+	for d, secs in pairs(t) do if (d >= from) then n = n + secs end end
+	return n
+end
+-- called on each now-playing check
+function Usage.tick(now)
+	now = now or os.time()
+	local last = Usage.lastTick
+	Usage.lastTick = now
+	if (last == nil) then return end
+	local dt = math.min(60, now - last)
+	if (dt <= 0) then return end
+	local data = Usage.load()
+	local today = usageDay(now)
+	local from = usageDay(now - Usage.days * 86400)
+	for _, c in pairs(Agent.consumers or {}) do
+		local d = c.label and Agent.devs[c.label]
+		if (d and d.serial and not d.group and c.room and c.src and d.npState == 'PLAYING') then
+			-- the room is on an Echo Device source (its own, or a group leader's)
+			local sel = roomSource(c.room)
+			local on = false
+			if (sel and sel ~= 0) then
+				for _, o in pairs(Agent.consumers) do if (o.src == sel) then on = true end end
+			end
+			if (on) then
+				local t = data[d.serial] or {}
+				data[d.serial] = t
+				t[today] = (t[today] or 0) + dt
+				for day in pairs(t) do if (day < from) then t[day] = nil end end
+			end
+		end
+	end
+	if (now - (Usage.savedAt or 0) >= 300) then Usage.save(now) end
+end
+-- Which Echo keeps the music after every room goes off: of the Echos in that
+-- session that have an Echo Device room, the most used; on a tie or with no
+-- history, the group's lead Echo.
+function Usage.pick(task, ldev, now)
+	local cl
+	for _, c in pairs(Agent.clusters or {}) do if (c.task == task) then cl = c end end
+	local inIt = {}
+	for _, m in ipairs((cl and cl.members) or {}) do inIt[tostring(m.serial)] = true end
+	local best, bestN, tie = nil, 0, false
+	for _, c in pairs(Agent.consumers or {}) do
+		local d = c.label and Agent.devs[c.label]
+		if (d and d.serial and not d.group and inIt[tostring(d.serial)]) then
+			local n = Usage.total(d.serial, now)
+			if (n > bestN) then best, bestN, tie = d, n, false elseif (n == bestN and n > 0) then tie = true end
+		end
+	end
+	if (best == nil or tie) then return ldev, (best == nil) and 'no usage yet: lead Echo' or 'tie: lead Echo' end
+	return best, string.format('most used (%d min in %d days)', math.floor(bestN / 60), Usage.days)
+end
+function Usage.reportLines(now)
+	local lines = {}
+	for _, e in ipairs(Combos.echos()) do lines[#lines + 1] = string.format('%s: %d min', e.room, math.floor(Usage.total(e.serial, now) / 60)) end
+	return lines
+end
+
 function Agent.parkAfterStop(leaderId, lastCid)
 	if (Properties['When All Rooms Are Off'] == 'Keep the Group') then return end
 	local leader = Agent.consumers[leaderId]
@@ -1419,12 +1510,11 @@ function Agent.parkAfterStop(leaderId, lastCid)
 	if (ldev == nil or ldev.group) then return end -- a saved group set as one Echo Device stays a group
 	local task = ldev.npTask
 	if (task == nil) then return end
-	local keep = Agent.consumers[lastCid or leaderId]
-	local kdev = keep and keep.label and Agent.devs[keep.label]
-	if (kdev == nil or kdev.group) then kdev = ldev end
+	local kdev, why = Usage.pick(task, ldev)
+	if (kdev == nil or kdev.group) then kdev, why = ldev, 'lead Echo' end
 	C4:SetTimer(Agent.PARK_AFTER_MS, function()
 		local target = { serial = kdev.serial, deviceType = kdev.deviceType, label = kdev.label }
-		Agent.parkMove(task, target, ldev, 'all rooms off')
+		Agent.parkMove(task, target, ldev, 'all rooms off, kept on ' .. why)
 	end)
 end
 -- Move a paused session to one Echo and report the state it is in afterwards.
@@ -1533,6 +1623,7 @@ local function npCheck()
 				end
 				pcall(Agent.roomsLeft, prevLinks)
 				pcall(Agent.resumeCheck, Agent.clusters, outage)
+				pcall(Usage.tick)
 			else
 				Agent.np.fails = Agent.np.fails + 1
 				Agent.np.retryMs = retryMs
@@ -2226,6 +2317,7 @@ function AgentReport()
 		'Signed in since : ' .. AgentSinceLine(),
 		'All rooms off   : ' .. tostring(Properties['When All Rooms Are Off'] or 'Go Back to One Echo'),
 		'Parked music    : ' .. tostring(Agent.parkNote or 'none'),
+		'Room usage      : ' .. (function() local l = Usage.reportLines() return (#l > 0) and (table.concat(l, ', ') .. ' (music playing with the room on, last ' .. Usage.days .. ' days)') or 'none' end)(),
 		'Dropout resume  : ' .. (Agent.resumeMinutes() > 0 and ('within ' .. Agent.resumeMinutes() .. ' min') or 'off') .. ' | ' .. tostring(Agent.resume.note or 'nothing yet'),
 		'Screen test     : ' .. tostring(Agent.screenTest or 'not run') .. ' (stop uses: ' .. Agent.HOME_WAY .. ')',
 		'Room put back   : ' .. tostring(Agent.lastRelink or 'none'),
