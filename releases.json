@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.5",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device: media service source. For You browsing (Recently Played, radio and recommendations from the Alexa app, with cover art or a default picture), title, artist and cover art on the Now Playing screen, room follows the Echo, room off stops the music, room on resumes it with an optional volume and Night Mode. Copies on 2026.12.30.23 or earlier (media player source) must be deleted and re-added instead of updated, because the source type changed.",
+      "files": {
+        "echo_device.c4z": {
+          "version": "2026.12.31.5",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.5/echo_device.c4z",
+          "sha256": "aa28847b060a8ca158335a573202abdfc0ee18336d8e0238a9a714606e1f8c32"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.2",
       "status": "beta",
       "critical": false,

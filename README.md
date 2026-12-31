@@ -3,7 +3,7 @@
 Control4 drivers for Amazon Echo devices.
 
 - **Echo Show with FireTV** makes an Echo Show with built-in Fire TV (Echo Show 15 and 21) work as an always-on Control4 television. The Fire TV is its input, and Fire TV apps open from Control4 Universal Minidrivers. Remote control, app launching and power use the Echo's own Fire TV remote service on the local network. Speaker volume, mute and Do Not Disturb can optionally go through Amazon's Alexa cloud, using the Alexa Account Agent.
-- **Echo Device** makes any other Echo (Echo, Echo Dot, Echo Studio, Echo Show without Fire TV) a listen source in its room, with volume, mute and Do Not Disturb through Amazon's Alexa cloud. Playback control is not included yet.
+- **Echo Device** makes any other Echo (Echo, Echo Dot, Echo Studio, Echo Show without Fire TV) a listen source in its room, with volume, mute and Do Not Disturb through Amazon's Alexa cloud, plus optional playback: browse music suggestions from the Alexa app, see what is playing with cover art, and let the room follow the Echo.
 - **Alexa Account Agent** holds the Amazon sign-in for all the Echo drivers, and sends their requests to Amazon one at a time.
 
 > This driver is unofficial. It is not made, endorsed or supported by Amazon or by Snap One / Control4. Amazon, Echo, Alexa, Fire TV and the product names are trademarks of their owners. Amazon does not publish the interfaces this driver uses, so an Amazon software update can stop parts of it working.
@@ -13,7 +13,7 @@ Control4 drivers for Amazon Echo devices.
 | Driver | File | Type | Version | What it does |
 |---|---|---|---|---|
 | Echo Show with FireTV | `echo_show_firetv.c4z` | TV proxy, plus a UI Button tile | 2026.12.30.24 | One per Echo Show with Fire TV. Power, Fire TV remote keys, app inputs for minidrivers, an on-screen remote with search, and optional cloud volume and Do Not Disturb through the agent |
-| Echo Device | `echo_device.c4z` | Media player (source) and amplifier (speaker) proxies | 2026.12.30.23 | One per Echo without Fire TV. Volume, mute and Do Not Disturb, with keypad buttons and LEDs; optional play, pause, next, previous and now playing |
+| Echo Device | `echo_device.c4z` | Media service (source) and amplifier (speaker) proxies | 2026.12.31.5 | One per Echo without Fire TV. Volume, mute and Do Not Disturb, with keypad buttons and LEDs; optional For You browsing, transport, now playing with cover art, and room behaviour (follow the Echo, stop on room off, resume and set volume on room on, Night Mode) |
 | Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2026.12.31.2 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
 
 Each driver updates itself from this repo on its own. A release can change one driver without offering an update to the others.
@@ -32,7 +32,10 @@ Each driver updates itself from this repo on its own. A release can change one d
   - Uses Amazon's direct speaker-volume call, and falls back to a one-step Alexa routine if Amazon refuses it.
 - **Do Not Disturb (both Echo drivers):** On, Off or Toggle from programming or a keypad button. The keypad LED, a variable and events follow it, including changes made by voice or in the Alexa app.
 - **Echo Device as a listen source with a working volume slider:** Echo Device adds two devices. *Echo Device* (media player) is the source you pick under Listen. *Echo Device Speaker* (amplifier) is the Echo's own speaker, and takes the room's Audio End-Point and Audio Volume. The speaker is needed because a Control4 room does not pass the volume slider's exact level to a media player (only volume up/down and mute get through), while an amplifier receives it. The speaker is hidden from the Navigators once when the driver starts, and stays as you set it in Composer after that.
-- **Playback and now playing (Echo Device):** with **Control Mode** set to *Volume and Playback*, the Navigator's transport bar shows play, pause, next and previous (only the buttons the music service allows at that moment), and the title, artist, album and cover art of what the Echo is playing. *Volume Only* leaves these out and makes no now-playing requests to Amazon.
+- **Playback and now playing (Echo Device):** with **Control Mode** set to *Volume and Playback*, the Navigator's transport bar shows play, pause, next and previous (only the buttons the music service allows at that moment), and the Now Playing screen shows the title, artist and cover art of what the Echo is playing. *Volume Only* leaves these out and makes no now-playing requests to Amazon.
+- **For You (Echo Device):** the same suggestions as the Alexa app (Recently Played, local radio, recommendations from linked music services), started on the Echo with one tap. The first row shows what is playing and opens Now Playing. Sections with nothing in them are left out. Rows without a cover from Amazon get a default picture for their music service.
+- **Room behaviour (Echo Device):** *Room Follows Echo* turns the room on when music starts on the Echo by voice or in the Alexa app. *When Room Turns Off* pauses the music (the whole speaker group) and sends the Echo to its home screen. *When Room Turns On* resumes the last music. *Set Volume When Room Turns On* and *Night Mode* (its own volume between a start and end time) set the Echo's volume before the music resumes.
+- **One now-playing check for all Echos:** the agent asks Amazon about every 8 seconds for every Echo at once and passes the answer to each Echo Device.
 - **Keypads (both Echo drivers):** button links for Do Not Disturb, Mute, Volume Up and Volume Down, with LEDs for Do Not Disturb and Mute.
 - **One Amazon sign-in:** the Alexa Account Agent signs in from its own tab. Every Echo driver uses it, and all their requests to Amazon go out one at a time from the agent. An Echo Show with FireTV that signed in by itself in an earlier version keeps working, hands its sign-in to the agent, and clears its own copy once the agent is connected.
 - **Programming:** Launch App, Open Fire TV, Open Fire TV Settings, Send Text, Sleep, Set Volume, Do Not Disturb, Mute, Volume Up, Volume Down, Send Key. Events for pairing and Do Not Disturb.
@@ -47,12 +50,19 @@ Each driver updates itself from this repo on its own. A release can change one d
 
 Built from the published `.c4z` files with `python3 tools/icon_sheet.py`. Run it again after changing any icon.
 
+### Default pictures for For You and Now Playing
+
+![Default pictures for music services and sections](docs/browse-icons.png)
+
+Echo Device shows these when Amazon gives no cover: one per music service (drawn for this driver in the service's colours with its name, not the services' own logos), a general one for other services, and ones for Recently Played, radio, books, lists and Now Playing. They are in `src/device/www/icons/browse/` and are loaded from this repo.
+
 ## Tested equipment
 
 Only what was confirmed on real hardware is listed here.
 
 | Model | Type | Firmware | Driver version | Verified | Notes |
 |---|---|---|---|---|---|
+| Echo Show 10 (generation not recorded) | Smart display without Fire TV, used with Echo Device | Not recorded | Echo Device 2026.12.30.27 to 2026.12.31.4 (test builds), Alexa Account Agent 2026.12.30.27 to 2026.12.31.2 | Media service source (delete and re-add from 2026.12.30.23): For You browsing with cover art and starting items on the Echo; picking an item opens Now Playing; title, artist and cover art on the Now Playing screen; room off stops the music; room on resumes it; the room turns on by itself when music starts on the Echo; the Now Playing row; Update Driver keeps settings and room connections | Room off sending the Echo home, room-on volume, Night Mode and the default pictures not confirmed yet. The Navigator shows these screens as lists |
 | Echo Show 10 (generation not recorded) | Smart display without Fire TV, used with Echo Device | Not recorded | 2026.12.30.17 | Delete and re-add: Echo Device plus Echo Device Speaker (one input, one speaker output, one room output); the room's volume slider sets the Echo's level; Composer's device controls open without errors for both devices; the speaker is hidden from the Navigators | Mute, holds, Do Not Disturb and keypad links on this version not confirmed yet |
 | Echo Show 10 (generation not recorded) | Smart display without Fire TV, used with Echo Device | Not recorded | 2026.12.30.9 | Adding the driver: it connected itself to the room's Audio End-Point and Audio Volume, linked to the Alexa Account Agent, and read the Echo's volume; Composer's device controls open without errors | Room volume, mute, holds and Do Not Disturb not confirmed yet |
 | Echo Show 15 (1st generation) | Smart display with Fire TV | Fire OS 7575.1 | 2026.12.30.3 | Updater install from 2026.12.30.1 (pairing and Alexa sign-in kept), then adding the Alexa Account Agent: the agent took over the Echo Show's sign-in by itself, connected and listed the account's Echos, and the Echo Show read its volume and Do Not Disturb through the agent | Setting Do Not Disturb and the keypad links not confirmed yet |
@@ -67,7 +77,8 @@ Now playing and transport depend on what the music service reports to Amazon. On
 
 | Service | Now playing read from Amazon | Shown in the Navigator | Play / pause / next / previous | Driver version |
 |---|---|---|---|---|
-| Amazon Music | Title, artist, album, cover art, playing state, track length and position | Transport buttons shown, only those Amazon allows at the moment; song information not shown yet | Play, pause, next and previous confirmed from the Navigator's transport bar and the Composer actions, including while the Echo plays in a speaker group (Amazon accepts a command in under a second; the group takes 2-3 s to react) | Echo Device 2026.12.30.22, Alexa Account Agent 2026.12.30.22 |
+| Amazon Music | Title, artist, album, cover art, playing state, track length and position | Title, artist and cover art on the Now Playing screen (from Echo Device 2026.12.31.1); transport buttons, only those Amazon allows at the moment; starting items from For You | Play, pause, next and previous confirmed from the Navigator's transport bar and the Composer actions, including while the Echo plays in a speaker group (Amazon accepts a command in under a second; the group takes 2-3 s to react) | Echo Device 2026.12.30.22 to 2026.12.31.4, Alexa Account Agent 2026.12.30.22 to 2026.12.31.2 |
+| iHeartRadio | Station name, station logo, playing state | Station name as the title and the service as the artist (from Echo Device 2026.12.30.30); starting stations from For You | Next and previous are not offered by the service for live stations | Echo Device 2026.12.30.30, Alexa Account Agent 2026.12.30.30 |
 
 ## Untested or partly tested
 
@@ -122,6 +133,8 @@ Each driver's Documentation tab has the full property, action and troubleshootin
 ## Updates
 
 The driver checks this repo for new releases. **Current Version** and **Server Version** (newest stable) are shown in Properties. **Available Versions** lists every newer release with its status (beta, stable...). Pick one and run **Install Selected Version**, or run **Update to Latest Stable**. **Automatic Updates** (off by default) installs stable releases once they have been stable for **Stable Days** days. Updates keep the driver's pairing, Amazon sign-in, bindings and programming. Release notes are in [`releases.json`](releases.json).
+
+**Echo Device 2026.12.30.23 or earlier:** do not update to 2026.12.31.5 or later. Those versions use a media player source, and later versions use a media service source, which Control4 only creates when the driver is added. Delete the Echo Device and add it again with the newest file instead; it connects itself to the room again on the first add.
 
 ## Driver Hub
 
