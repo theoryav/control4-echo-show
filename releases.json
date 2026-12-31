@@ -7,12 +7,12 @@
       "critical": false,
       "published": "2026-12-31",
       "stable_since": null,
-      "notes": "Alexa Account Agent 2026.12.31.22 + Echo Device 2026.12.31.27: one move straight to the matching saved group or C4 group (no detour through one Echo); controller named by id as the Alexa app does; saved groups read every 10 minutes and before making a C4 group; report shows the move request and Amazon's answer. Install the agent first.",
+      "notes": "Alexa Account Agent 2026.12.31.22 + Echo Device 2026.12.31.27: one move straight to the matching saved group or C4 group (no detour through one Echo); controller named by id as the Alexa app does; saved groups read when music starts on a group and every 10 minutes while it plays; report shows the move request and Amazon's answer. Install the agent first.",
       "files": {
         "alexa_account_agent.c4z": {
           "version": "2026.12.31.22",
           "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.40/alexa_account_agent.c4z",
-          "sha256": "8cf9fdd18dd2d0ffe92acb6623a73d620cb07ca67b8999c158f4db805ee744e9"
+          "sha256": "f248c00ca499aafc4fe1c650f09bbf6904f5c25c3534149bc973cf387bc4c201"
         },
         "echo_device.c4z": {
           "version": "2026.12.31.27",

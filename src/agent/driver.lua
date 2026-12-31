@@ -766,16 +766,6 @@ function Agent.moveToRoomsOn(leaderId, on)
 	end
 	local leader = Agent.consumers[leaderId]
 	local dev = leader and leader.label and Agent.devs[leader.label]
-	if (target.create and not Agent.moveRefreshed) then
-		-- no saved group matched: read the groups again first (one made in the app since)
-		Alexa.refreshDevices(function()
-			Agent.moveRefreshed = true
-			local ok, err = pcall(Agent.moveToRoomsOn, leaderId, on)
-			Agent.moveRefreshed = nil
-			if (not ok) then dbg('move after refresh: %s', tostring(err)) end
-		end)
-		return
-	end
 	if (target.create) then
 		if (Properties['Make C4 Groups'] == 'Off') then
 			Agent.lastLinkNote = os.date('%H:%M:%S') .. ' one room off, ' .. on .. ' linked room(s) still on, no single Echo or saved group matches and Make C4 Groups is Off: every Echo keeps playing'
@@ -1021,7 +1011,13 @@ local function npCheck()
 			Agent.np.code, Agent.np.at = code, os.time()
 			if (data) then
 				Agent.np.fails, Agent.np.retryMs = 0, nil
+				local wasPlaying = false
+				for _, cl in pairs(Agent.clusters or {}) do if (LINK_STATES[cl.state]) then wasPlaying = true end end
 				Agent.clusters = Agent.readClusters(data)
+				local nowPlaying = false
+				for _, cl in pairs(Agent.clusters) do if (LINK_STATES[cl.state]) then nowPlaying = true end end
+				-- a group session started: read the saved groups again (changed in the app?)
+				if (nowPlaying and not wasPlaying and Alexa.refreshDevices) then pcall(Alexa.refreshDevices) end
 				for serial, cl in pairs(Agent.clusters) do if (LINK_STATES[cl.state]) then C4Groups.used(serial) end end
 				if (C4Groups.days() < 0) then
 					for serial, e in pairs(C4Groups.all()) do
@@ -1530,7 +1526,7 @@ function AgentReport()
 			((Agent.np.fails > 0) and (', ' .. Agent.np.fails .. ' failure(s), backing off') or ''),
 		'Speaker groups  : ' .. Agent.linkReport(),
 		'Last room off   : ' .. tostring(Agent.lastLinkNote or 'none'),
-		'Groups read     : ' .. (Alexa.devicesRead and os.date('%H:%M:%S', Alexa.devicesRead) or 'at sign-in') .. ' (every 10 min, and before making a C4 group)',
+		'Groups read     : ' .. (Alexa.devicesRead and os.date('%H:%M:%S', Alexa.devicesRead) or 'at sign-in') .. ' (when a group session starts, then every 10 min while one plays)',
 		'Move check      : ' .. tostring(Agent.lastMoveCheck or 'none'),
 		'Move request    : ' .. (AlexaApi.lastCast and string.sub(maskIds(tostring(AlexaApi.lastCast.body2 or AlexaApi.lastCast.body)), 1, 600) or 'none'),
 		'Move answer     : ' .. (AlexaApi.lastCast and (tostring(AlexaApi.lastCast.code) .. ' ' .. string.sub(maskIds(tostring(AlexaApi.lastCast.answer or '')), 1, 300)) or 'none'),
@@ -1684,7 +1680,11 @@ function OnDriverLateInit()
 	Agent.purgeTimer = C4:SetTimer(6 * 3600 * 1000, function() pcall(C4Groups.purge, false) end, true)
 	-- saved Alexa groups change in the app: read them again every 10 minutes
 	if (Agent.groupsTimer) then pcall(function() Agent.groupsTimer:Cancel() end) end
-	Agent.groupsTimer = C4:SetTimer(10 * 60 * 1000, function() pcall(Alexa.refreshDevices) end, true)
+	Agent.groupsTimer = C4:SetTimer(10 * 60 * 1000, function()
+		local playing = false
+		for _, cl in pairs(Agent.clusters or {}) do if (LINK_STATES[cl.state]) then playing = true end end
+		if (playing) then pcall(Alexa.refreshDevices) end
+	end, true)
 	updateCounts()
 	AgentStartPoll()
 	if (AlexaRefreshToken()) then
