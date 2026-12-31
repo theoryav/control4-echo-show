@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.3'
+DRIVER_VERSION = '2026.12.31.4'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -123,7 +123,8 @@ AlexaHost.onDevices = function(list)
 	for _, d in ipairs(list) do
 		labels[#labels + 1] = d.label
 		local keep = Agent.devs[d.label]
-		Agent.devs[d.label] = { deviceType = d.deviceType, serial = d.serial,
+		Agent.devs[d.label] = { deviceType = d.deviceType, serial = d.serial, family = d.family,
+			group = d.group, members = d.members, label = d.label,
 			directRefused = keep and keep.serial == d.serial and keep.directRefused or nil }
 	end
 	C4:UpdateProperty('Echo Devices', (#labels > 0) and table.concat(labels, ', ') or 'none')
@@ -148,11 +149,26 @@ local function withDevice(label, callback)
 	end)
 end
 
+-- A saved speaker group's state: the members' average volume, muted when
+-- every member is, Do Not Disturb when every member has it on.
+local function groupState(dev, vols, dnds)
+	local sum, n, muted, dnd, dn = 0, 0, true, true, 0
+	for _, m in ipairs(dev.members or {}) do
+		local v = vols and vols[m.serial]
+		if (v) then sum, n = sum + v.volume, n + 1 muted = muted and v.muted end
+		local d = dnds and dnds[m.serial]
+		if (d ~= nil) then dn = dn + 1 dnd = dnd and d end
+	end
+	return (n > 0) and { volume = math.floor(sum / n + 0.5), muted = muted } or nil, (dn > 0) and dnd or nil
+end
+Agent.groupState = groupState
+
 local function stateFor(label, vols, dnds)
 	local dev = Agent.devs[label]
 	if (dev == nil) then return nil end
 	local v = vols and vols[dev.serial]
 	local d = dnds and dnds[dev.serial]
+	if (dev.group) then v, d = groupState(dev, vols, dnds) end
 	return {
 		LABEL = label,
 		VOLUME = v and tostring(v.volume) or '',
@@ -174,11 +190,91 @@ local function handleSend(p)
 			tell(id, 'ALEXA_RESULT', { REQ = req, CODE = AlexaRefreshToken() and '404' or '', METHOD = '' })
 			return
 		end
-		AlexaApi.send(dev, kind, value, p.PREF or 'Auto', function(code, retryMs, method)
+		local function answer(code, retryMs, method)
 			tell(id, 'ALEXA_RESULT', { REQ = req, CODE = code and tostring(code) or '',
 				RETRY_MS = retryMs and tostring(retryMs) or '', METHOD = method or '' })
-		end)
+		end
+		local targets, base = Agent.volumeTargets(dev, id, p.GROUP_VOL == 'Yes', kind)
+		if (targets) then Agent.sendEach(targets, base, kind, value, p.PREF or 'Auto', answer) return end
+		AlexaApi.send(dev, kind, value, p.PREF or 'Auto', answer)
 	end)
+end
+
+--[[
+	Volume, mute and Do Not Disturb for more than one Echo:
+	  - an Echo Device set to a saved speaker group: every member;
+	  - an Echo playing in a speaker group with "Volume in a Speaker Group" set
+	    to Whole Speaker Group: this Echo and the group's other members that no
+	    other Echo Device covers (volume and mute only; Do Not Disturb stays on
+	    this Echo).
+	A level moves every target by the same amount (from the group's average,
+	or from this Echo's level), so a louder Echo stays louder.
+	Returns targets, base level, or nil to send to the Echo alone.
+]]
+local function coveredElsewhere(serial, me)
+	for cid, c in pairs(Agent.consumers) do
+		local d = (cid ~= me and c.label) and Agent.devs[c.label]
+		if (d) then
+			if (d.serial == serial) then return true end
+			for _, m in ipairs(d.members or {}) do if (m.serial == serial) then return true end end
+		end
+	end
+	return false
+end
+Agent.coveredElsewhere = coveredElsewhere
+
+function Agent.volumeTargets(dev, me, wholeGroup, kind)
+	local vols = Agent.lastVols or {}
+	if (dev.group) then
+		local avg = groupState(dev, vols, nil)
+		return dev.members, avg and avg.volume
+	end
+	if (not wholeGroup or kind == 'dnd' or dev.npTarget == nil) then return nil end
+	local cl = (Agent.clusters or {})[dev.npTarget.serial]
+	if (cl == nil) then return nil end
+	local list = { { serial = dev.serial, deviceType = dev.deviceType } }
+	for _, m in ipairs(cl.members) do
+		if (m.serial ~= dev.serial and not coveredElsewhere(m.serial, me)) then list[#list + 1] = m end
+	end
+	if (#list < 2) then return nil end
+	local mine = vols[dev.serial]
+	return list, mine and mine.volume
+end
+
+-- One request per target, one after the other; answer(code, retryMs, method)
+-- with the first failure, or the last answer.
+function Agent.sendEach(targets, base, kind, value, pref, answer)
+	local vols = Agent.lastVols or {}
+	local i, firstBad = 0, nil
+	local function nextOne(lastCode, lastRetry, lastMethod)
+		i = i + 1
+		local m = targets[i]
+		if (m == nil) then
+			if (firstBad) then answer(firstBad[1], firstBad[2], firstBad[3]) else answer(lastCode, lastRetry, lastMethod) end
+			return
+		end
+		local dev = Agent.memberDev(m)
+		local v = value
+		if (kind == 'level' and base) then
+			local cur = vols[m.serial] and vols[m.serial].volume
+			v = math.max(0, math.min(100, cur and (cur + value - base) or value))
+		end
+		AlexaApi.send(dev, kind, v, pref, function(code, retryMs, method)
+			if (vols[m.serial] and kind == 'level' and code and code >= 200 and code < 300) then vols[m.serial].volume = v end
+			if (firstBad == nil and not (code and code >= 200 and code < 300)) then firstBad = { code, retryMs, method } end
+			nextOne(code, retryMs, method)
+		end)
+	end
+	nextOne()
+end
+
+-- The account device for a member (keeps its "direct refused" memory), or a
+-- plain one.
+function Agent.memberDev(m)
+	for _, d in pairs(Agent.devs) do
+		if (d.serial == m.serial and not d.group) then return d end
+	end
+	return { serial = m.serial, deviceType = m.deviceType }
 end
 
 local function npMessage(m, np)
@@ -216,6 +312,164 @@ end
 	each Echo Device that asked for it (ALEXA_HELLO NP=Yes). Backs off on errors
 	and when Amazon asks to wait.
 ]]
+--[[
+	Speaker groups as linked rooms. From the same shared check: each session
+	playing on a speaker group (an endpoint with members). The Echo Devices
+	whose Echo is a member are linked: one is the leader, whose source the
+	other rooms play (they stay on their own Echo Device Speaker, so each room
+	keeps its own volume).
+	  - An Echo Device set to the saved group itself is always the leader, and
+	    is never split into its members' rooms.
+	  - Otherwise the leader stays the same while the group plays; a new one is
+	    the Echo Device whose room is on with its own source, else the lowest
+	    device id.
+	The link goes with every push (LINK_ROLE leader|follower|'', LINK_SRC =
+	the leader's source device, LINK_LEADER, LINK_GROUP_DEVICE).
+	Room off: a linked Echo Device sends ALEXA_ROOM_OFF instead of stopping.
+	2 s later, when no linked room is still on (with the leader's source or its
+	own), the leader gets ALEXA_GROUP_STOP; otherwise the group keeps playing.
+	An Echo Device set to a saved group stops at once when its own room turns off.
+]]
+Agent.links = Agent.links or {}
+Agent.clusters = Agent.clusters or {}
+local LINK_STATES = { PLAYING = true, PAUSED = true }
+local ROOM_OFF_WAIT_MS = 2000
+
+function Agent.readClusters(data)
+	local out = {}
+	for _, sess in ipairs((type(data) == 'table' and data.mediaSessionList) or {}) do
+		local npd = type(sess.nowPlayingData) == 'table' and sess.nowPlayingData or {}
+		for _, ep in ipairs(sess.endpointList or {}) do
+			local id = ep.id or {}
+			if (id.deviceSerialNumber and type(ep.memberList) == 'table' and #ep.memberList > 0) then
+				local members = {}
+				for _, m in ipairs(ep.memberList) do
+					if (m.deviceSerialNumber) then members[#members + 1] = { serial = m.deviceSerialNumber, deviceType = m.deviceType } end
+				end
+				out[id.deviceSerialNumber] = { serial = id.deviceSerialNumber, deviceType = id.deviceType,
+					members = members, state = tostring(npd.playerState or '') }
+			end
+		end
+	end
+	return out
+end
+
+local function roomSource(room)
+	local v
+	pcall(function() v = tonumber(C4:GetDeviceVariable(room, 1000)) end)
+	return v
+end
+Agent.roomSource = roomSource
+
+function Agent.computeLinks(clusters)
+	local links = {}
+	local function devOf(c) return c.label and Agent.devs[c.label] end
+	for serial, cl in pairs(clusters) do
+		if (LINK_STATES[cl.state]) then
+			local inCluster = {}
+			for _, m in ipairs(cl.members) do inCluster[m.serial] = true end
+			local groupLeader, members = nil, {}
+			for cid, c in pairs(Agent.consumers) do
+				local d = devOf(c)
+				if (d and c.np and c.src) then
+					if (d.group and d.serial == serial) then
+						if (groupLeader == nil or cid < groupLeader) then groupLeader = cid end
+					elseif (not d.group and inCluster[d.serial]) then
+						members[#members + 1] = cid
+					end
+				end
+			end
+			table.sort(members)
+			local leader = groupLeader
+			if (leader == nil and #members >= 2) then
+				for _, cid in ipairs(members) do
+					local old = Agent.links[cid]
+					if (old and old.role == 'leader' and old.cluster == serial) then leader = cid break end
+				end
+				if (leader == nil) then
+					for _, cid in ipairs(members) do
+						local c = Agent.consumers[cid]
+						if (c.room and roomSource(c.room) == c.src) then leader = cid break end
+					end
+				end
+				leader = leader or members[1]
+			end
+			if (leader and (groupLeader or #members >= 2)) then
+				links[leader] = { role = 'leader', leader = leader, cluster = serial, groupDevice = groupLeader ~= nil }
+				for _, cid in ipairs(members) do
+					if (cid ~= leader) then links[cid] = { role = 'follower', leader = leader, cluster = serial, groupDevice = groupLeader ~= nil } end
+				end
+			end
+		end
+	end
+	return links
+end
+
+-- The link fields for one Echo Device's push.
+function Agent.linkFields(m, cid)
+	local l = Agent.links[cid]
+	local leader = l and Agent.consumers[l.leader]
+	m.LINK_ROLE = l and l.role or ''
+	m.LINK_SRC = (l and leader and leader.src) and tostring(leader.src) or ''
+	m.LINK_LEADER = l and tostring(l.leader) or ''
+	m.LINK_GROUP_DEVICE = (l and l.groupDevice) and 'Yes' or 'No'
+	return m
+end
+
+-- How many rooms of a linked set are still on (with the leader's source or
+-- their own Echo Device).
+function Agent.linkedRoomsOn(leaderId)
+	local leader = Agent.consumers[leaderId]
+	local n = 0
+	for cid, l in pairs(Agent.links) do
+		local c = Agent.consumers[cid]
+		if (l.leader == leaderId and c and c.room) then
+			local sel = roomSource(c.room)
+			if (sel and sel ~= 0 and (sel == c.src or (leader and sel == leader.src))) then n = n + 1 end
+		end
+	end
+	return n
+end
+
+Agent.roomOffTimers = Agent.roomOffTimers or {}
+function Agent.roomOff(id)
+	local l = Agent.links[id]
+	local leaderId = l and l.leader or id
+	if (l == nil or (l.groupDevice and id == leaderId)) then
+		Agent.lastLinkNote = os.date('%H:%M:%S') .. ' room off on ' .. tostring(id) .. ': stop'
+		tell(leaderId, 'ALEXA_GROUP_STOP', {})
+		return
+	end
+	if (Agent.roomOffTimers[leaderId]) then return end -- already waiting for this group
+	Agent.roomOffTimers[leaderId] = C4:SetTimer(ROOM_OFF_WAIT_MS, function()
+		Agent.roomOffTimers[leaderId] = nil
+		local on = Agent.linkedRoomsOn(leaderId)
+		if (on == 0) then
+			Agent.lastLinkNote = os.date('%H:%M:%S') .. ' every linked room off: stop the group'
+			tell(leaderId, 'ALEXA_GROUP_STOP', {})
+		else
+			Agent.lastLinkNote = os.date('%H:%M:%S') .. ' one room off, ' .. on .. ' linked room(s) still on: group keeps playing'
+		end
+		dbg('%s', Agent.lastLinkNote)
+	end)
+end
+
+-- Every Echo Device's source and speaker, so each can connect the others to
+-- its speaker's Group In connections: "deviceId:source:speaker;..."
+function Agent.broadcastPeers()
+	local list = {}
+	for cid, c in pairs(Agent.consumers) do
+		if (c.src and c.spk) then list[#list + 1] = string.format('%d:%d:%d', cid, c.src, c.spk) end
+	end
+	table.sort(list)
+	local text = table.concat(list, ';')
+	if (text == Agent.peersSent) then return end
+	Agent.peersSent = text
+	for cid, c in pairs(Agent.consumers) do
+		if (c.src) then tell(cid, 'ALEXA_PEERS', { LIST = text }) end
+	end
+end
+
 local NP_MS, NP_MAX_MS = 8000, 120000
 Agent.np = Agent.np or { fails = 0 }
 
@@ -237,12 +491,14 @@ local function npCheck()
 			Agent.np.code, Agent.np.at = code, os.time()
 			if (data) then
 				Agent.np.fails, Agent.np.retryMs = 0, nil
+				Agent.clusters = Agent.readClusters(data)
+				Agent.links = Agent.computeLinks(Agent.clusters)
 				for _, w in ipairs(watchers) do
 					local d = Agent.devs[w.label]
 					if (d) then
 						local np = AlexaApi.npPick(data, d)
 						if (np) then d.npTarget, d.npMediaId = np.target, np.mediaId end -- where transport commands go
-						tell(w.id, 'ALEXA_NP', npMessage({ PUSH = 'Yes', LABEL = w.label, CODE = np and '200' or '500' }, np))
+						tell(w.id, 'ALEXA_NP', Agent.linkFields(npMessage({ PUSH = 'Yes', LABEL = w.label, CODE = np and '200' or '500' }, np), w.id))
 					end
 				end
 			else
@@ -287,6 +543,19 @@ local function handleNpCommand(p)
 						METHOD = 'echo', WAIT_MS = '', AMAZON_MS = tostring(math.floor(AlexaNowMs() - t0)),
 						HOME = homeCode and tostring(homeCode) or '' })
 				end)
+			end
+			if (dev.group) then
+				-- a saved group: send its screen Echos home, a few seconds apart
+				local shows = {}
+				for _, m in ipairs(dev.members or {}) do
+					if (m.family == 'KNIGHT' or m.family == 'ROOK') then shows[#shows + 1] = Agent.memberDev(m) end
+				end
+				for i, m in ipairs(shows) do
+					C4:SetTimer(1500 + (i - 1) * 3000, function() AlexaApi.textCommand(m, 'go home', function() end) end)
+				end
+				tell(id, 'ALEXA_RESULT', { REQ = req, CODE = '200', RETRY_MS = '', METHOD = 'group', WAIT_MS = '', AMAZON_MS = '',
+					HOME = (#shows > 0) and 'sent' or 'none' })
+				return
 			end
 			C4:SetTimer(1500, function() home(1) end)
 			return
@@ -348,6 +617,7 @@ local function handleRead(p)
 	if (id == nil) then return end
 	local label, req = p.LABEL, p.REQ
 	AlexaApi.readVolumes(function(vols)
+		if (vols) then Agent.lastVols = vols end
 		AlexaApi.readDnd(function(dnds)
 			local st = stateFor(label, vols, dnds) or { LABEL = label, VOLUME = '', MUTED = '', DND = '' }
 			st.REQ = req
@@ -361,6 +631,7 @@ end
 local function poll()
 	if (next(Agent.consumers) == nil or not AlexaRefreshToken() or AlexaSigningIn()) then return end
 	AlexaApi.readVolumes(function(vols)
+		if (vols) then Agent.lastVols = vols end
 		AlexaApi.readDnd(function(dnds)
 			for id, c in pairs(Agent.consumers) do
 				local st = c.label and stateFor(c.label, vols, dnds)
@@ -539,7 +810,29 @@ function AgentReport()
 		'Now playing     : ' .. tostring(#npWatchers()) .. ' Echo Device(s) get the shared check every ' .. (NP_MS / 1000) .. ' s' ..
 			(Agent.np.at and (', last ' .. os.date('%H:%M:%S', Agent.np.at) .. ' (HTTP ' .. tostring(Agent.np.code) .. ')') or '') ..
 			((Agent.np.fails > 0) and (', ' .. Agent.np.fails .. ' failure(s), backing off') or ''),
+		'Speaker groups  : ' .. Agent.linkReport(),
+		'Last room off   : ' .. tostring(Agent.lastLinkNote or 'none'),
+		'Saved groups    : ' .. (function()
+			local g = {}
+			for label, d in pairs(Agent.devs) do if (d.group) then g[#g + 1] = label .. ' (' .. #(d.members or {}) .. ' Echos)' end end
+			table.sort(g)
+			return (#g > 0) and table.concat(g, ', ') or 'none'
+		end)(),
 	}, '\n')
+end
+
+function Agent.linkReport()
+	local playing, out = 0, {}
+	for _, cl in pairs(Agent.clusters or {}) do if (LINK_STATES[cl.state]) then playing = playing + 1 end end
+	local ids = {}
+	for cid in pairs(Agent.links) do ids[#ids + 1] = cid end
+	table.sort(ids)
+	for _, cid in ipairs(ids) do
+		local l = Agent.links[cid]
+		local c = Agent.consumers[cid] or {}
+		out[#out + 1] = string.format('%s %s%s', tostring(c.label or cid), l.role, l.role == 'follower' and (' of ' .. tostring((Agent.consumers[l.leader] or {}).label or l.leader)) or '')
+	end
+	return string.format('%d playing%s', playing, (#out > 0) and (': ' .. table.concat(out, ', ')) or ', no Echo Devices linked')
 end
 
 --------------------------------------------------------------------------------
@@ -555,8 +848,11 @@ function ExecuteCommand(strCommand, tParams)
 			if (id == nil) then return end
 			local label = tParams.LABEL
 			if (label == '' or label == 'none') then label = nil end
-			Agent.consumers[id] = { label = label, seen = os.time(), np = (tParams.NP == 'Yes') }
+			Agent.consumers[id] = { label = label, seen = os.time(), np = (tParams.NP == 'Yes'),
+				src = tonumber(tParams.SRC), spk = tonumber(tParams.SPK), room = tonumber(tParams.ROOM) }
 			updateCounts()
+			Agent.peersSent = nil
+			Agent.broadcastPeers()
 			AgentNpSchedule()
 			tell(id, 'ALEXA_DEVICES', devicesMessage())
 			if (AlexaRefreshToken()) then
@@ -568,7 +864,10 @@ function ExecuteCommand(strCommand, tParams)
 			end
 		elseif (strCommand == 'ALEXA_BYE') then
 			local id = tonumber(tParams.DEVICE_ID)
-			if (id) then Agent.consumers[id] = nil updateCounts() end
+			if (id) then Agent.consumers[id] = nil Agent.links[id] = nil updateCounts() Agent.broadcastPeers() end
+		elseif (strCommand == 'ALEXA_ROOM_OFF') then
+			local id = tonumber(tParams.DEVICE_ID)
+			if (id) then Agent.roomOff(id) end
 		elseif (strCommand == 'ALEXA_SEND') then handleSend(tParams)
 		elseif (strCommand == 'ALEXA_READ') then handleRead(tParams)
 		elseif (strCommand == 'ALEXA_NP_READ') then handleNpRead(tParams)

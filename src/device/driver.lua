@@ -22,7 +22,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.11'
+DRIVER_VERSION = '2026.12.31.12'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -178,8 +178,16 @@ AlexaLink.setup({
 		if (entry) then EV.applyReading(entry, false) end
 		if (dnd ~= nil) then EV.applyDnd(dnd, false) end
 	end,
-	helloExtra = function() return { NP = EchoPlayback.playbackOn() and 'Yes' or 'No' } end,
+	helloExtra = function()
+		local src, spk = RoomConnect.proxies()
+		local room = spk and roomOf(spk)
+		return { NP = EchoPlayback.playbackOn() and 'Yes' or 'No', SRC = src and tostring(src) or '',
+			SPK = spk and tostring(spk) or '', ROOM = room and tostring(room) or '' }
+	end,
 	onNp = function(p) EchoPlayback.pushed(p) end,
+	groupVolume = function() return Properties['Volume Controls'] == 'All Echos Playing Together' end,
+	onPeers = function(list) GroupConnect.peers = list GroupConnect.run(false) end,
+	onGroupStop = function() EchoPlayback.groupStop() end,
 	log = function(m) dbg('%s', m) end,
 })
 
@@ -210,6 +218,7 @@ function ReceivedFromProxy(idBinding, strCommand, tParams)
 	recordCommand(strCommand, tParams)
 	pcall(VolumeTest.note, strCommand, tParams)
 	if (EchoControls.received(idBinding, strCommand, tParams)) then return end
+	if (EchoPlayback.keypad(idBinding, strCommand)) then return end
 	if (idBinding == BINDING_SOURCE) then
 		-- source proxy: power state, playback control and Navigator requests
 		if (strCommand == 'ON' or strCommand == 'OFF') then
@@ -226,7 +235,11 @@ function ReceivedFromProxy(idBinding, strCommand, tParams)
 		if (EV.handle(strCommand, tParams, function(level)
 			C4:SendToProxy(BINDING_PROXY, 'VOLUME_LEVEL_CHANGED', { LEVEL = level, OUTPUT = Link.output or DEFAULT_OUTPUT }, 'NOTIFY')
 		end)) then return end
-		if (strCommand == 'ON') then
+		if (strCommand == 'SET_INPUT') then
+			-- a room playing another Echo Device's source through a Group In: nothing to switch
+			Link.input = tonumber(tParams.INPUT)
+			pcall(function() C4:SendToProxy(BINDING_PROXY, 'INPUT_OUTPUT_CHANGED', { INPUT = tParams.INPUT, OUTPUT = tParams.OUTPUT }, 'NOTIFY') end)
+		elseif (strCommand == 'ON') then
 			pcall(function() C4:SendToProxy(BINDING_PROXY, 'ON', {}, 'NOTIFY') end)
 		elseif (strCommand == 'OFF') then
 			pcall(function() C4:SendToProxy(BINDING_PROXY, 'OFF', {}, 'NOTIFY') end)
@@ -252,6 +265,7 @@ function ExecuteCommand(strCommand, tParams)
 		elseif (strCommand == 'DIAGNOSTICS') then print(EchoDeviceReport())
 		elseif (strCommand == 'ROOM_CONNECT') then RoomConnect.run()
 		elseif (strCommand == 'HIDE_SPEAKER') then SpeakerHide.run(true)
+		elseif (strCommand == 'GROUP_CONNECT') then GroupConnect.run(true)
 		elseif (strCommand == 'NP_READ') then EchoPlayback.read(function() print(EchoPlayback.report()) end)
 		elseif (strCommand == 'NP_PLAY') then EchoPlayback.command('Play')
 		elseif (strCommand == 'NP_PAUSE') then EchoPlayback.command('Pause')
@@ -492,6 +506,80 @@ function RoomConnect.firstInit()
 end
 
 --------------------------------------------------------------------------------
+-- Group connections: so a room can play another Echo Device's source (rooms
+-- linked when Echos play together), every other Echo Device's source feeds
+-- this speaker:
+--   their Group Out (4101-4107) -> this speaker's Group In (3001-3007)
+-- Each Echo Device connects its own Group In connections, once per other
+-- Echo Device (PersistData.groupLinked), from the list the agent sends. A
+-- connection that already has a device is never replaced; one removed in
+-- Composer is not made again.
+--------------------------------------------------------------------------------
+GroupConnect = GroupConnect or { status = 'Waiting for the Alexa Account Agent', peers = {} }
+local GROUP_OUT, GROUP_IN, GROUP_SLOTS = 4100, 3000, 7
+
+local function consumersOf(dev, binding)
+	local found = {}
+	pcall(function()
+		local t = C4:GetBoundConsumerDevices(dev, binding)
+		if (type(t) == 'table') then for k in pairs(t) do found[tonumber(k)] = true end end
+	end)
+	return found
+end
+
+function GroupConnect.run(manual)
+	local src, spk = RoomConnect.proxies()
+	if (spk == nil) then GroupConnect.status = 'This driver\'s speaker was not found' return end
+	PersistData = PersistData or {}
+	PersistData.groupLinked = PersistData.groupLinked or {}
+	local mine = myId and myId()
+	local others = {}
+	for _, p in ipairs(GroupConnect.peers or {}) do
+		if (p.src ~= src and p.spk ~= spk and p.id ~= mine) then others[#others + 1] = p end
+	end
+	table.sort(others, function(a, b) return a.id < b.id end)
+	local made, have, notes = 0, 0, {}
+	for _, p in ipairs(others) do
+		-- already fed by this source?
+		local slot
+		for k = 1, GROUP_SLOTS do
+			if (providerOf(spk, GROUP_IN + k) == p.src) then slot = k break end
+		end
+		if (slot) then
+			have = have + 1
+			PersistData.groupLinked[tostring(p.id)] = true
+		elseif (manual or not PersistData.groupLinked[tostring(p.id)]) then
+			local inSlot
+			for k = 1, GROUP_SLOTS do
+				if (providerOf(spk, GROUP_IN + k) == false) then inSlot = k break end
+			end
+			-- their output: try the slot matching this driver's place among
+			-- their peers first, so two drivers connecting at once don't pick the same one
+			local outSlot
+			local function free(k) return next(consumersOf(p.src, GROUP_OUT + k)) == nil end
+			local pref = 1
+			for _, q in ipairs(GroupConnect.peers or {}) do if (q.id ~= p.id and q.id < (mine or 0)) then pref = pref + 1 end end
+			if (pref <= GROUP_SLOTS and free(pref)) then outSlot = pref
+			else for k = 1, GROUP_SLOTS do if (free(k)) then outSlot = k break end end end
+			if (inSlot == nil or outSlot == nil) then
+				notes[#notes + 1] = 'no free Group connection for device ' .. tostring(p.id)
+			else
+				local ok, err = pcall(function() C4:Bind(p.src, GROUP_OUT + outSlot, spk, GROUP_IN + inSlot, 'STEREO') end)
+				if (ok) then
+					made = made + 1
+					PersistData.groupLinked[tostring(p.id)] = true
+				else
+					notes[#notes + 1] = 'device ' .. tostring(p.id) .. ': ' .. tostring(err)
+				end
+			end
+		end
+	end
+	GroupConnect.status = string.format('%d other Echo Device(s): %d connected before, %d now%s', #others, have, made,
+		(#notes > 0) and ('; ' .. table.concat(notes, '; ')) or '')
+	dbg('group connections: %s', GroupConnect.status)
+end
+
+--------------------------------------------------------------------------------
 -- Echo Device Speaker is only the room's volume target: hide it from the
 -- Navigators once (every room, every menu). Echo Device stays visible as the
 -- source. PersistData.speakerHidden keeps a speaker someone unhid in Composer
@@ -643,6 +731,7 @@ function EchoDeviceReport()
 		'Do Not Disturb  : ' .. tostring(Properties['Do Not Disturb']),
 		'Waiting to send : ' .. tostring(Echo.target) .. (Echo.setting and ' (sending)' or '') .. (Echo.cooling and ' (pausing)' or ''),
 		'Speaker hidden  : ' .. tostring(SpeakerHide and SpeakerHide.status),
+		'Group links     : ' .. tostring(GroupConnect and GroupConnect.status) .. ' | Volume Controls: ' .. tostring(Properties['Volume Controls']),
 		EchoPlayback.report(),
 		'Last commands   : ' .. tostring(Properties['Last Commands Received']),
 	}, '\n')
@@ -738,6 +827,7 @@ end
 
 function OnBindingChanged(idBinding, strClass, bIsBound)
 	EchoControls.onBindingChanged(idBinding, bIsBound)
+	if (bIsBound and EchoPlayback.KEYS[idBinding]) then pcall(EchoPlayback.keypadLeds, true) end
 	pcall(EchoPlayback.roomWatch)
 end
 

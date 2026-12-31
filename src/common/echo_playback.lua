@@ -60,6 +60,13 @@ end
 
 local function ok2xx(code) return code ~= nil and code >= 200 and code < 300 end
 
+-- The device a room has selected for listening (room variable 1000).
+local function roomSelected(room)
+	local v
+	pcall(function() v = tonumber(C4:GetDeviceVariable(room, 1000)) end)
+	return v
+end
+
 function P.playbackOn()
 	return P.cfg ~= nil and P.cfg.mode() == 'Volume and Playback'
 end
@@ -217,7 +224,60 @@ function P.updateQueue()
 	sendEvent('QueueChanged', '<List>' .. list .. '</List><NowPlayingIndex>0</NowPlayingIndex><NowPlaying>' .. P.nowPlayingTags() .. '</NowPlaying>')
 end
 
+--[[
+	Keypad button links for playback (LED behaviour "Follow Connection"):
+	  304 Play/Pause    LED on while playing
+	  305 Next
+	  306 Previous
+	  307 Thumbs Up     LED on while given
+	  308 Thumbs Down   LED on while given
+	  309 Shuffle       LED on while on
+	  310 Repeat        LED on while on
+	A press acts once (DO_PUSH, or a release with no press seen).
+]]
+P.KEYS = { [304] = 'playpause', [305] = 'next', [306] = 'previous', [307] = 'up', [308] = 'down', [309] = 'shuffle', [310] = 'repeat' }
+local keyPressed = {}
+
+function P.keypad(binding, cmd)
+	local what = P.KEYS[binding]
+	if (what == nil) then return false end
+	if (cmd == 'REQUEST_BUTTON_COLORS') then
+		pcall(EchoControls.sendColors, binding)
+		P.keypadLeds(true)
+		return true
+	end
+	local act = false
+	if (cmd == 'DO_PUSH') then keyPressed[binding] = true act = true
+	elseif (cmd == 'DO_RELEASE' or cmd == 'DO_CLICK') then
+		act = not keyPressed[binding]
+		keyPressed[binding] = nil
+	end
+	if (not act) then return true end
+	if (not P.playbackOn()) then log('keypad: playback buttons need Control Mode Volume and Playback') return true end
+	if (what == 'playpause') then P.command((P.np and P.np.state == 'PLAYING') and 'Pause' or 'Play')
+	elseif (what == 'next') then P.command('Next')
+	elseif (what == 'previous') then P.command('Previous')
+	else P.modeCommand(what) end
+	return true
+end
+
+-- LED states for the playback buttons; sent when they change (or all, forced).
+function P.keypadLeds(force)
+	local np = (P.playbackOn() and P.np) or {}
+	local want = { [304] = np.state == 'PLAYING', [307] = np.thumbUp == true, [308] = np.thumbDown == true,
+		[309] = np.shuffleOn == true, [310] = np.repeatOn == true }
+	P.leds = P.leds or {}
+	for b, lit in pairs(want) do
+		if (force or P.leds[b] ~= lit) then
+			P.leds[b] = lit
+			if (force) then pcall(EchoControls.sendColors, b) end
+			pcall(EchoControls.sendLed, b, lit)
+		end
+	end
+end
+
 function P.refreshUi(force)
+	pcall(P.keypadLeds, false)
 	local before = P.media
 	P.updateMedia(force)
 	local npTags = P.nowPlayingTags()
@@ -304,6 +364,7 @@ function P.modeCommand(which)
 		end
 		P.updateQueue()
 		P.updateDashboard(true)
+		pcall(P.keypadLeds, false)
 	end
 	local after = { shuffle = before.shuffle, ['repeat'] = before['repeat'], thumb = before.thumb }
 	if (which == 'shuffle') then after.shuffle = (cmd == 'ShuffleOn')
@@ -352,6 +413,48 @@ function P.pushed(p)
 	P.pushAt = os.time()
 	P.lastCode = 200
 	P.apply(p)
+	pcall(P.setLink, p.LINK_ROLE, tonumber(p.LINK_SRC), p.LINK_GROUP_DEVICE == 'Yes', tonumber(p.LINK_LEADER))
+end
+
+--[[
+	Speaker group link, from the agent's pushes:
+	  leader     other rooms play this Echo Device's source; its room off waits
+	             for the agent (the group stops only when every linked room is off).
+	  follower   this Echo plays in the leader's group: with Room Follows Echo
+	             On, the room (off, or on this Echo Device) is put on the
+	             leader's source. Its own room-follow waits while linked.
+	A room put on the leader's source is never treated as this Echo Device's
+	room turning off, and turning it off never stops the group by itself.
+]]
+function P.setLink(role, src, groupDevice, leaderId)
+	role = (role == 'leader' or role == 'follower') and role or nil
+	local old = P.link
+	if (role == nil) then
+		if (old) then P.lastLinkSrc = old.src P.note('speaker group link ended') end
+		P.link = nil
+		return
+	end
+	P.link = { role = role, src = src, groupDevice = groupDevice, leader = leaderId, since = (old and old.role == role and old.src == src) and old.since or os.time() }
+	if (old == nil or old.role ~= role or old.src ~= src) then
+		P.note(role == 'leader' and 'speaker group: other rooms join this Echo Device' or ('speaker group: following source ' .. tostring(src)))
+		if (role == 'follower') then P.linkRoom() end
+	end
+end
+
+function P.linkRoom()
+	local l = P.link
+	if (l == nil or l.role ~= 'follower' or l.src == nil) then return end
+	if (setting('Room Follows Echo') ~= 'On') then return end
+	local room = P.cfg.room and P.cfg.room()
+	local own = P.cfg.source and P.cfg.source()
+	if (room == nil) then return end
+	local sel = roomSelected(room)
+	if (sel == l.src) then return end
+	if (sel ~= nil and sel ~= 0 and sel ~= own) then P.note('speaker group: room is on another source, left alone') return end
+	if (P.stoppedAt and os.time() - P.stoppedAt < QUIET_AFTER_STOP_S) then return end
+	P.linkedAt = os.time()
+	C4:SendToDevice(room, 'SELECT_AUDIO_DEVICE', { deviceid = tostring(l.src) })
+	P.note('speaker group: room linked to the group\'s source')
 end
 
 function P.pushActive()
@@ -426,11 +529,6 @@ end
 -- Room behaviour
 --------------------------------------------------------------------------------
 
-local function roomSelected(room)
-	local v
-	pcall(function() v = tonumber(C4:GetDeviceVariable(room, 1000)) end)
-	return v
-end
 
 -- Watch the driver's room's selected device (called at start-up and when
 -- bindings change). OnWatchedVariableChanged goes to P.roomVariable.
@@ -458,6 +556,22 @@ function P.roomVariable(idDevice, idVariable, value)
 	local before, now = P.roomSel, tonumber(value)
 	P.roomSel = now
 	if (src == nil) then return true end
+	local l = P.link
+	local linkSrc = (l and l.role == 'follower') and l.src or P.lastLinkSrc
+	if (linkSrc and now == linkSrc) then
+		-- the room joined the group's source (from this Echo Device or not): not a room off
+		P.rooms = P.rooms or {}
+		P.rooms[P.watchedRoom] = nil
+		return true
+	end
+	if (linkSrc and before == linkSrc and now ~= linkSrc) then
+		if (now == src) then pcall(P.roomOn, P.watchedRoom) return true end
+		if (l and l.role == 'follower') then
+			P.note('room off (linked to a speaker group): the agent decides')
+			AlexaLink.roomOff()
+		end
+		return true
+	end
 	if (now == src and before ~= src) then
 		pcall(P.roomOn, P.watchedRoom)
 	elseif (before == src and now ~= src) then
@@ -474,9 +588,11 @@ function P.follow()
 	local room = P.cfg.room and P.cfg.room()
 	local src = P.cfg.source and P.cfg.source()
 	if (room == nil or src == nil) then return end
+	if (P.link and P.link.role == 'follower') then P.linkRoom() return end
 	local sel = roomSelected(room)
 	if (sel == src) then return end
-	if (sel ~= nil and sel ~= 0) then P.note('Echo playing; room is on another source, left alone') return end
+	local fromGroup = P.lastLinkSrc ~= nil and sel == P.lastLinkSrc
+	if (sel ~= nil and sel ~= 0 and not fromGroup) then P.note('Echo playing; room is on another source, left alone') return end
 	P.followedAt = os.time()
 	C4:SendToDevice(room, 'SELECT_AUDIO_DEVICE', { deviceid = tostring(src) })
 	P.note('Echo started playing; room turned on with Echo Device')
@@ -573,11 +689,27 @@ function P.roomOff(room, now)
 	if (P.rooms) then P.rooms[room] = nil end
 	if (not P.playbackOn()) then return end
 	if (setting('When Room Turns Off') ~= 'Stop Music (Whole Speaker Group)') then return end
-	if (P.np == nil or P.np.state ~= 'PLAYING') then P.note('room off; nothing playing') return end
+	if (P.link and P.link.role == 'leader' and not P.link.groupDevice) then
+		P.note('room off (other rooms linked): the agent decides')
+		AlexaLink.roomOff()
+		return
+	end
+	P.stopMusic('room off')
+end
+
+-- Every linked room is off (agent), or this room turned off on its own.
+function P.groupStop()
+	if (not P.playbackOn()) then return end
+	if (setting('When Room Turns Off') ~= 'Stop Music (Whole Speaker Group)') then P.note('every linked room off; When Room Turns Off leaves the music') return end
+	P.stopMusic('every linked room off')
+end
+
+function P.stopMusic(why)
+	if (P.np == nil or P.np.state ~= 'PLAYING') then P.note(why .. '; nothing playing') return end
 	P.stoppedAt = os.time()
 	P.command('Pause', function(code)
 		AlexaLink.npCommand('Stop', function(code2, _, info)
-			P.note(string.format('room off; paused (HTTP %s), stop (HTTP %s), go home (HTTP %s)', tostring(code), tostring(code2),
+			P.note(string.format('%s; paused (HTTP %s), stop (HTTP %s), go home (HTTP %s)', why, tostring(code), tostring(code2),
 				tostring(info and info.home)))
 			P.schedule(2000)
 		end)
@@ -755,6 +887,8 @@ function P.report()
 		'Room on volume  : ' .. (function() local v, w = P.onVolume() return v and (tostring(v) .. ' (' .. w .. ')') or 'leave as is' end)() ..
 			' | Night Mode ' .. tostring(setting('Night Mode')) .. ' ' .. tostring(setting('Night Mode Start')) .. '-' .. tostring(setting('Night Mode End')) ..
 			(P.isNight() and ' (night now)' or ''),
+		'Speaker group   : ' .. (P.link and string.format('%s%s (source %s, since %s)', P.link.role, P.link.groupDevice and ' (saved group device)' or '',
+			tostring(P.link.src), os.date('%H:%M:%S', P.link.since)) or 'not linked'),
 		'Room events     : ' .. ((P.roomLog and #P.roomLog > 0) and table.concat(P.roomLog, ' | ') or 'none'),
 	}
 	return table.concat(lines, '\n')

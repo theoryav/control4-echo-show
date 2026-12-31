@@ -518,7 +518,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.3' and dot.DRIVER_VERSION == '2026.12.31.11' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.3, Show .24, Echo Device 2026.12.31.11)')
+check(agent.DRIVER_VERSION == '2026.12.31.4' and dot.DRIVER_VERSION == '2026.12.31.12' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.4, Show .24, Echo Device 2026.12.31.12)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1331,6 +1331,193 @@ do
 	check(r == nil and res and res.ok and string.find(res.text, 'G0911234567890AB', 1, true) == nil and string.find(res.text, 'CUSTOMER12345', 1, true) == nil and string.find(res.text, 'Song', 1, true) ~= nil, 'agent: now playing probe masks identifiers: ' .. tostring(res and res.text))
 	check(gotPath and string.find(gotPath, '/api/np/player?deviceSerialNumber=', 1, true) == 1, 'agent: probe path ' .. tostring(gotPath))
 	agent.AlexaApi.get = realGet
+end
+
+-------------------------------------------------------------------------------
+-- Speaker groups: saved groups in the Echo list, linked rooms, room off rules,
+-- group volume, group connections between Echo Devices
+-------------------------------------------------------------------------------
+do
+	local A = agent
+	-- device list: a saved group with members that are Echos here
+	local list = A.AlexaApi.deviceList(A.AlexaJsonDecode('{"devices":[' ..
+		'{"deviceFamily":"ECHO","serialNumber":"E1","deviceType":"T1","accountName":"Echo One"},' ..
+		'{"deviceFamily":"KNIGHT","serialNumber":"E2","deviceType":"T2","accountName":"Echo Two"},' ..
+		'{"deviceFamily":"WHA","serialNumber":"G1","deviceType":"TG","accountName":"Pair","clusterMembers":["E1","E2","NOTHERE"]},' ..
+		'{"deviceFamily":"WHA","serialNumber":"G2","deviceType":"TG","accountName":"Empty","clusterMembers":["NOTHERE"]}]}'))
+	local g
+	for _, d in ipairs(list) do if (d.group) then g = d end end
+	check(#list == 3 and g and g.label == 'Pair (group)' and #g.members == 2 and g.members[2].family == 'KNIGHT', 'groups: saved group listed with its members, empty one left out')
+
+	-- state and volume for a saved group
+	local savedDevs, savedCons, savedVols = A.Agent.devs, A.Agent.consumers, A.Agent.lastVols
+	A.Agent.devs = {
+		['Echo One'] = { label = 'Echo One', serial = 'E1', deviceType = 'T1' },
+		['Echo Two'] = { label = 'Echo Two', serial = 'E2', deviceType = 'T2', family = 'KNIGHT' },
+		['Echo Three'] = { label = 'Echo Three', serial = 'E3', deviceType = 'T3' },
+		['Pair (group)'] = { label = 'Pair (group)', serial = 'G1', deviceType = 'TG', group = true,
+			members = { { serial = 'E1', deviceType = 'T1' }, { serial = 'E2', deviceType = 'T2', family = 'KNIGHT' } } },
+	}
+	A.Agent.lastVols = { E1 = { volume = 20, muted = false }, E2 = { volume = 40, muted = true }, E3 = { volume = 10, muted = false } }
+	local st = A.Agent.groupState(A.Agent.devs['Pair (group)'], A.Agent.lastVols, { E1 = true, E2 = false })
+	check(st.volume == 30 and st.muted == false, 'groups: group volume is the members\' average, muted only when all are')
+	local sent = {}
+	local realSend = A.AlexaApi.send
+	A.AlexaApi.send = function(dev, kind, v, pref, done) sent[#sent + 1] = { dev.serial, kind, v } done(200, nil, 'direct') end
+	A.Agent.consumers = { [501] = { label = 'Pair (group)', np = true, src = 601, spk = 602, room = 701 } }
+	local t, base = A.Agent.volumeTargets(A.Agent.devs['Pair (group)'], 501, false, 'level')
+	local ans
+	A.Agent.sendEach(t, base, 'level', 40, 'Auto', function(c) ans = c end)
+	check(ans == 200 and #sent == 2 and sent[1][3] == 30 and sent[2][3] == 50, 'groups: group slider moves every member by the same amount (30, 50)')
+	-- one Echo playing together with others: only with Volume Controls = All Echos Playing Together
+	A.Agent.clusters = { G1 = { serial = 'G1', members = { { serial = 'E1', deviceType = 'T1' }, { serial = 'E2', deviceType = 'T2' }, { serial = 'E3', deviceType = 'T3' } }, state = 'PLAYING' } }
+	local one = A.Agent.devs['Echo One']
+	one.npTarget = { serial = 'G1', deviceType = 'TG' }
+	A.Agent.consumers = { [501] = { label = 'Echo One', np = true }, [502] = { label = 'Echo Three', np = true } }
+	check(A.Agent.volumeTargets(one, 501, false, 'level') == nil, 'groups: This Echo Only -> just this Echo')
+	t, base = A.Agent.volumeTargets(one, 501, true, 'level')
+	check(t and #t == 2 and t[2].serial == 'E2' and base == 30, 'groups: All Echos Playing Together -> this Echo and members without their own Echo Device')
+	check(A.Agent.volumeTargets(one, 501, true, 'dnd') == nil, 'groups: Do Not Disturb stays on this Echo')
+	one.npTarget = nil
+	A.AlexaApi.send = realSend
+
+	-- links: two Echo Devices whose Echos play together; one set to the saved group
+	A.Agent.links = {}
+	A.Agent.consumers = { [501] = { label = 'Echo One', np = true, src = 611, room = 711 }, [502] = { label = 'Echo Two', np = true, src = 612, room = 712 } }
+	local roomSrc = { [711] = 0, [712] = 612 }
+	function A.C4:GetDeviceVariable(dev, var) if (var == 1000) then return tostring(roomSrc[dev] or 0) end end
+	local links = A.Agent.computeLinks(A.Agent.clusters)
+	check(links[502] and links[502].role == 'leader' and links[501] and links[501].role == 'follower' and links[501].leader == 502, 'links: the Echo Device whose room is on leads, the other follows')
+	A.Agent.links = links
+	roomSrc[712] = 0 roomSrc[711] = 611
+	links = A.Agent.computeLinks(A.Agent.clusters)
+	check(links[502].role == 'leader', 'links: the leader stays the same while the group plays')
+	A.Agent.consumers[503] = { label = 'Pair (group)', np = true, src = 613, room = 713 }
+	links = A.Agent.computeLinks(A.Agent.clusters)
+	check(links[503] and links[503].role == 'leader' and links[503].groupDevice and links[501].role == 'follower' and links[502].role == 'follower', 'links: an Echo Device set to the saved group always leads and is never split')
+	A.Agent.consumers[503] = nil
+	A.Agent.clusters.G1.state = 'IDLE'
+	check(next(A.Agent.computeLinks(A.Agent.clusters)) == nil, 'links: no links when the group is not playing')
+	A.Agent.clusters.G1.state = 'PLAYING'
+	A.Agent.links = A.Agent.computeLinks(A.Agent.clusters)
+	local m = A.Agent.linkFields({}, 501)
+	check(m.LINK_ROLE == 'follower' and m.LINK_SRC == '612' and m.LINK_LEADER == '502' and m.LINK_GROUP_DEVICE == 'No', 'links: push carries the link')
+	local clusters = A.Agent.readClusters(A.AlexaJsonDecode('{"mediaSessionList":[{"endpointList":[{"id":{"deviceSerialNumber":"G9","deviceType":"TG"},"memberList":[{"deviceSerialNumber":"E1","deviceType":"T1"},{"deviceSerialNumber":"E2","deviceType":"T2"}]}],"nowPlayingData":{"playerState":"PLAYING"}},{"endpointList":[{"id":{"deviceSerialNumber":"E3","deviceType":"T3"}}],"nowPlayingData":{"playerState":"PLAYING"}}]}'))
+	check(clusters.G9 and #clusters.G9.members == 2 and clusters.G9.state == 'PLAYING' and clusters.E3 == nil, 'links: groups read from the sessions')
+
+	-- room off: one linked room off keeps the group playing, all off stops it
+	local told = {}
+	local realTell = A.C4.SendToDevice
+	function A.C4:SendToDevice(target, cmd, params) told[#told + 1] = { target, cmd } end
+	roomSrc[711], roomSrc[712] = 0, 612
+	A.Agent.roomOff(501)
+	advance(2100)
+	check(#told == 0 and string.find(A.Agent.lastLinkNote or '', 'keeps playing', 1, true), 'room off: one room off, the other still on -> group keeps playing')
+	roomSrc[712] = 0
+	A.Agent.roomOff(502)
+	A.Agent.roomOff(501)
+	advance(2100)
+	check(#told == 1 and told[1][1] == 502 and told[1][2] == 'ALEXA_GROUP_STOP', 'room off: every linked room off -> the leader stops the group')
+	A.C4.SendToDevice = realTell
+	A.Agent.devs, A.Agent.consumers, A.Agent.lastVols, A.Agent.links, A.Agent.clusters = savedDevs, savedCons, savedVols, {}, {}
+	A.C4.GetDeviceVariable = function() return nil end
+end
+
+-- Echo Device side: following a group, room off rules, group connections
+do
+	local w = roomWorld()
+	local P = w.EchoPlayback
+	w.Properties['Control Mode'] = 'Volume and Playback'
+	w.Properties['Room Follows Echo'] = 'On'
+	w.Properties['When Room Turns Off'] = 'Stop Music (Whole Speaker Group)'
+	local roomSel = 0
+	local sent = {}
+	function w.C4:GetDeviceVariable(dev, var) if (dev == 70 and var == 1000) then return tostring(roomSel) end end
+	function w.C4:SendToDevice(target, cmd, params) sent[#sent + 1] = { target = target, cmd = cmd, params = params } end
+	local cmds = {}
+	w.AlexaLink.npCommand = function(cmd, done) cmds[#cmds + 1] = cmd done(200) end
+	w.AlexaLink.agentId = function() return 30 end
+	P.watchedRoom = nil
+	P.roomWatch()
+	P.np = { state = 'PLAYING' }
+	-- follower: room off -> put on the leader's source
+	P.setLink('follower', 77, false, 500)
+	check(sent[#sent] and sent[#sent].cmd == 'SELECT_AUDIO_DEVICE' and sent[#sent].params.deviceid == '77', 'follower: room joins the leader\'s source')
+	roomSel = 77 w.OnWatchedVariableChanged(70, 1000, '77') advance(50)
+	check(#cmds == 0, 'follower: joining the group is not a room on or off')
+	-- room turned off: the agent decides, nothing stopped here
+	sent = {}
+	roomSel = 0 w.OnWatchedVariableChanged(70, 1000, '0') advance(50)
+	check(#cmds == 0 and sent[1] and sent[1].cmd == 'ALEXA_ROOM_OFF', 'follower: room off goes to the agent, music not stopped')
+	-- own room-follow waits while linked: puts the room on the group's source instead
+	sent = {}
+	P.follow()
+	check(sent[1] and sent[1].params.deviceid == '77', 'follower: room follow uses the group\'s source')
+	-- room on this Echo Device's own source switched to the group: not a room off
+	roomSel = 41 P.roomSel = 41
+	cmds = {}
+	roomSel = 77 w.OnWatchedVariableChanged(70, 1000, '77') advance(50)
+	check(#cmds == 0, 'follower: own source -> group source is not a room off')
+	-- leader: room off goes to the agent
+	P.setLink('leader', 41, false, 40)
+	roomSel = 41 P.roomSel = 41
+	sent, cmds = {}, {}
+	roomSel = 0 w.OnWatchedVariableChanged(70, 1000, '0') advance(50)
+	check(#cmds == 0 and sent[1] and sent[1].cmd == 'ALEXA_ROOM_OFF', 'leader: room off with linked rooms goes to the agent')
+	w.AlexaLink.handle('ALEXA_GROUP_STOP', {})
+	advance(50)
+	check(cmds[1] == 'Pause' and cmds[2] == 'Stop', 'leader: every linked room off -> pause and stop')
+	-- a saved group device stops at once
+	P.setLink('leader', 41, true, 40)
+	roomSel = 41 P.roomSel = 41
+	cmds = {}
+	P.stoppedAt = nil
+	P.np = { state = 'PLAYING' }
+	roomSel = 0 w.OnWatchedVariableChanged(70, 1000, '0') advance(50)
+	check(cmds[1] == 'Pause', 'group device: room off stops the whole group')
+	-- link ended: a room left on the old group's source can follow this Echo again
+	P.setLink('', nil, false, nil)
+	check(P.link == nil and P.lastLinkSrc == 41, 'link ended')
+	-- group connections
+	local bound = {}
+	function w.C4:GetBoundProviderDevice(dev, b)
+		if (dev == 42 and b == 3001) then return 0 end
+		if (dev == 42 and b == 3002) then return 0 end
+		return 0
+	end
+	function w.C4:GetBoundConsumerDevices(dev, b)
+		if (dev == 0 and b == 5001) then return { [41] = 'Echo Device' } end
+		if (dev == 0 and b == 5002) then return { [42] = 'Echo Device Speaker' } end
+		return {}
+	end
+	w.binds = {}
+	function w.C4:Bind(pd, pb, cd, cb, cls) w.binds[#w.binds + 1] = { pd, pb, cd, cb, cls } end
+	w.PersistData.groupLinked = nil
+	w.AlexaLink.handle('ALEXA_PEERS', { LIST = '40:41:42;50:51:52;60:61:62' })
+	check(#w.binds == 2 and w.binds[1][1] == 51 and w.binds[1][3] == 42 and w.binds[1][4] == 3001 and w.binds[1][5] == 'STEREO'
+		and w.binds[2][1] == 61, 'group connections: each other Echo Device\'s Group Out to this speaker\'s Group In')
+	w.binds = {}
+	w.AlexaLink.handle('ALEXA_PEERS', { LIST = '40:41:42;50:51:52;60:61:62' })
+	check(#w.binds == 0, 'group connections: made once per Echo Device (a removed one stays removed)')
+	local hello = w.AlexaLink.cfg.helloExtra()
+	check(hello.SRC == '41' and hello.SPK == '42' and hello.ROOM == '70', 'hello carries source, speaker and room')
+	-- playback keypad buttons
+	local kc = {}
+	w.AlexaLink.npCommand = function(cmd, done) kc[#kc + 1] = cmd done(200) end
+	P.np = { state = 'PLAYING', can_thumbs = true }
+	w.notes = {}
+	w.ReceivedFromProxy(304, 'DO_PUSH', {}) w.ReceivedFromProxy(304, 'DO_RELEASE', {})
+	w.ReceivedFromProxy(305, 'DO_CLICK', {})
+	w.ReceivedFromProxy(307, 'DO_PUSH', {})
+	check(kc[1] == 'Pause' and kc[2] == 'Next' and kc[3] == 'ThumbsUp' and #kc == 3, 'keypad: play/pause, next (release only), thumbs up, one action per press: ' .. table.concat(kc, ','))
+	local led307
+	for _, n in ipairs(w.notes) do if (n.b == 307 and n.cmd == 'MATCH_LED_STATE') then led307 = n.params.STATE end end
+	check(led307 == '1', 'keypad: thumbs up LED follows')
+	w.notes = {}
+	w.ReceivedFromProxy(309, 'REQUEST_BUTTON_COLORS', {})
+	check(lastNote(w, 'BUTTON_COLORS', 309) ~= nil, 'keypad: colours on request')
+	w.Properties['Volume Controls'] = 'All Echos Playing Together'
+	check(w.AlexaLink.cfg.groupVolume() == true, 'Volume Controls: All Echos Playing Together')
 end
 
 io.write(string.format('%d passed, %d failed\n', passed, failed))

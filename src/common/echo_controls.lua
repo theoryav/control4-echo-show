@@ -47,6 +47,8 @@ local function sendLed(binding, lit)
 	pcall(function() C4:SendToProxy(binding, 'MATCH_LED_STATE', { STATE = lit and '1' or '0' }) end)
 end
 
+C.sendColors, C.sendLed = sendColors, sendLed
+
 function C.refreshLeds()
 	local S = C.cfg and C.cfg.state or {}
 	for _, b in ipairs({ LINK_DND, LINK_MUTE }) do sendColors(b) end
@@ -164,6 +166,7 @@ end
 function C.onPropertyChanged(name)
 	if (name == 'Keypad LED On Color' or name == 'Keypad LED Off Color') then
 		C.refreshLeds()
+		if (EchoPlayback and EchoPlayback.keypadLeds) then pcall(EchoPlayback.keypadLeds, true) end
 		return true
 	end
 	return false

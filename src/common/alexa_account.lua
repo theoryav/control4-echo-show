@@ -311,6 +311,42 @@ local alexaBase = AlexaBase
 -- Every device with a speaker the Alexa volume calls can set.
 local SPEAKERS = { ECHO = true, KNIGHT = true, ROOK = true }
 
+AlexaApi = AlexaApi or {}
+
+-- The Echos on the account, then the saved speaker groups (multi-room music
+-- groups, family WHA) with their members' serial numbers. A group is listed
+-- as "<name> (group)" and only when it has members that are Echos here.
+function AlexaApi.deviceList(data)
+	local list, seen, bySerial = {}, {}, {}
+	local function add(d, suffix)
+		-- labels go in a comma-separated list, so no commas
+		local label = tostring(d.accountName or d.serialNumber):gsub(',', ' ') .. (suffix or '')
+		if (seen[label]) then label = label .. ' (' .. tostring(d.serialNumber):sub(-4) .. ')' end
+		seen[label] = true
+		local e = { label = label, deviceType = d.deviceType, serial = d.serialNumber, family = d.deviceFamily, name = d.accountName }
+		list[#list + 1] = e
+		return e
+	end
+	local devices = (type(data) == 'table' and data.devices) or {}
+	for _, d in ipairs(devices) do
+		if (SPEAKERS[d.deviceFamily] and d.serialNumber) then bySerial[d.serialNumber] = add(d) end
+	end
+	for _, d in ipairs(devices) do
+		if (d.deviceFamily == 'WHA' and d.serialNumber and type(d.clusterMembers) == 'table') then
+			local members = {}
+			for _, s in ipairs(d.clusterMembers) do
+				local m = bySerial[s]
+				if (m) then members[#members + 1] = { serial = m.serial, deviceType = m.deviceType, family = m.family } end
+			end
+			if (#members > 0) then
+				local e = add(d, ' (group)')
+				e.group, e.members = true, members
+			end
+		end
+	end
+	return list
+end
+
 -- Step 1-4: build a session and list the devices. callback(ok)
 local function alexaConnect(callback)
 	local token = refreshToken()
@@ -360,17 +396,7 @@ local function alexaConnect(callback)
 					end
 					alexaRequest('GET', alexaBase() .. '/api/devices-v2/device?cached=false', '', webHeaders(true), function(c3, b3)
 						local data3 = jsonDecode(b3 or '')
-						local list, seen = {}, {}
-						for _, d in ipairs((data3 and data3.devices) or {}) do
-							if (SPEAKERS[d.deviceFamily] and d.serialNumber) then
-								-- labels go in a comma-separated list, so no commas
-								local label = tostring(d.accountName or d.serialNumber):gsub(',', ' ')
-								if (seen[label]) then label = label .. ' (' .. tostring(d.serialNumber):sub(-4) .. ')' end
-								seen[label] = true
-								list[#list + 1] = { label = label, deviceType = d.deviceType, serial = d.serialNumber,
-									family = d.deviceFamily, name = d.accountName }
-							end
-						end
+						local list = AlexaApi.deviceList(data3)
 						Alexa.devices = list
 						if (#list == 0) then
 							alexaStatus('No Echo devices found on this Amazon account')

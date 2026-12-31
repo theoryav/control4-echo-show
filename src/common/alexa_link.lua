@@ -11,7 +11,9 @@
 	                   ALEXA_NP_COMMAND {DEVICE_ID, REQ, LABEL, CMD = Play|Pause|Next|Previous|Stop|ShuffleOn|ShuffleOff|RepeatOn|RepeatOff|ThumbsUp|ThumbsDown}
 	                   ALEXA_BROWSE  {DEVICE_ID, REQ, LABEL, ID}  ('' = For You sections)
 	                   ALEXA_PLAY_ITEM {DEVICE_ID, REQ, LABEL, ID}
+	                   ALEXA_ROOM_OFF {DEVICE_ID}  (Echo Device linked to a speaker group: its room turned off)
 	                   ALEXA_BYE     {DEVICE_ID}
+	                   (ALEXA_HELLO from Echo Device adds NP, SRC, SPK, ROOM; ALEXA_SEND adds GROUP_VOL)
 	  agent -> driver  ALEXA_DEVICES {LIST, STATUS, SIGNED_IN, CONNECTED, AGENT_ID}
 	                   ALEXA_AGENT_HELLO (same fields; the agent started)
 	                   ALEXA_RESULT  {REQ, CODE, RETRY_MS, METHOD} (browse adds ITEMS, COUNT)
@@ -19,7 +21,10 @@
 	                   ALEXA_NP      {REQ, LABEL, CODE, RETRY_MS, STATE, TITLE, ARTIST, ALBUM, ART,
 	                                  PROVIDER, LENGTH, POSITION, NEXT, PREVIOUS, PLAYPAUSE,
 		                                  SHUFFLE, REPEAT, THUMBS_UP, THUMBS_DOWN (Amazon's ENABLED/SELECTED/...)}
-	                                 (PUSH = Yes and no REQ: the agent's shared check, about every 8 s)
+	                                 (PUSH = Yes and no REQ: the agent's shared check, about every 8 s;
+	                                  adds LINK_ROLE, LINK_SRC, LINK_LEADER, LINK_GROUP_DEVICE)
+	                   ALEXA_PEERS   {LIST = "deviceId:source:speaker;..."} every Echo Device
+	                   ALEXA_GROUP_STOP {}  every linked room is off: stop the music
 
 	cfg for AlexaLink.setup:
 	  label()            the Echo this driver controls (agent's label), or nil
@@ -27,6 +32,9 @@
 	  onDevices(p)       the agent sent its device list / status
 	  onState(entry, dnd) a reading pushed by the agent for this driver's Echo
 	  onNp(p)            optional: now playing pushed by the agent (ALEXA_NP with PUSH = Yes)
+	  groupVolume()      optional: true to move every Echo playing together (Volume Controls)
+	  onPeers(list)      optional: ALEXA_PEERS, list of { id, src, spk }
+	  onGroupStop()      optional: ALEXA_GROUP_STOP
 	  log(msg)
 ]]
 
@@ -153,7 +161,8 @@ function L.transport(pref, S)
 	function T.send(kind, value, done)
 		if (not L.linked()) then done(nil) return end
 		local v = (kind == 'level') and tostring(value) or (value and 'True' or 'False')
-		L.request('ALEXA_SEND', { LABEL = L.cfg.label(), KIND = kind, VALUE = v, PREF = pref() }, function(p)
+		local groupVol = (L.cfg.groupVolume and L.cfg.groupVolume()) and 'Yes' or 'No'
+		L.request('ALEXA_SEND', { LABEL = L.cfg.label(), KIND = kind, VALUE = v, PREF = pref(), GROUP_VOL = groupVol }, function(p)
 			if (p == nil) then done(nil) return end
 			if (p.METHOD == 'routine' and pref() == 'Auto') then S.directRefused = true end
 			done(tonumber(p.CODE), tonumber(p.RETRY_MS), (p.METHOD ~= '' and p.METHOD) or nil)
@@ -255,6 +264,21 @@ function L.handle(cmd, p)
 		finish(p.REQ, p)
 		return true
 	end
+	if (cmd == 'ALEXA_PEERS') then
+		local list = {}
+		for id, src, spk in string.gmatch(p.LIST or '', '(%d+):(%d+):(%d+)') do
+			list[#list + 1] = { id = tonumber(id), src = tonumber(src), spk = tonumber(spk) }
+		end
+		if (L.cfg and L.cfg.onPeers) then
+			local ok, err = pcall(L.cfg.onPeers, list)
+			if (not ok) then log('peers error: %s', tostring(err)) end
+		end
+		return true
+	end
+	if (cmd == 'ALEXA_GROUP_STOP') then
+		if (L.cfg and L.cfg.onGroupStop) then pcall(L.cfg.onGroupStop) end
+		return true
+	end
 	if (cmd == 'ALEXA_STATE') then
 		if (finish(p.REQ, p)) then return true end
 		local label = L.cfg and L.cfg.label and L.cfg.label()
@@ -268,6 +292,10 @@ end
 
 function L.setup(cfg)
 	L.cfg = cfg
+end
+
+function L.roomOff()
+	return L.toAgent('ALEXA_ROOM_OFF', {})
 end
 
 function L.bye()

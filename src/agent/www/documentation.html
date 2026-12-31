@@ -15,12 +15,14 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Alexa Account Agent</h1>
-<p>Version 2026.12.31.3 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.31.4 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>Holds the Amazon sign-in for every Echo driver in the project: <strong>Echo Show with FireTV</strong> and <strong>Echo Device</strong>. Add one agent, sign in once, and each Echo driver picks its Echo from a list.</p>
 <ul>
 <li>Every request to Amazon from the Echo drivers goes through the agent one at a time, so they are paced in one place.</li>
 <li>The agent reads the volume, mute and Do Not Disturb state of every linked Echo with one request each, every <em>Feedback Refresh</em> seconds, and passes each driver its own Echo's state.</li>
+<li>Saved Alexa speaker groups are listed too, as "<em>name</em> (group)", so an Echo Device can stand for a whole group (volume, mute and Do Not Disturb go to every member).</li>
+<li>When the Echos of several Echo Devices play together in a speaker group, the agent links their rooms (one Echo Device leads, the others play its source) and decides what a room turning off does: the music stops only when every linked room is off.</li>
 <li>An Echo Show with FireTV that signed in by itself in an earlier version hands its sign-in to the agent, and clears its copy once the agent is connected.</li>
 </ul>
 <div class="note">This uses Amazon's Alexa web service, which Amazon does not publish. An Amazon change can stop it working.</div>
@@ -61,11 +63,13 @@ th { background: #f5f5f5; }
 <ul>
 <li>Sign-in and requests: see the Echo Show with FireTV documentation (same code, <code>alexa_account.lua</code>).</li>
 <li>Driver messages (<code>C4:SendToDevice</code>): from drivers <code>ALEXA_HELLO</code> {DEVICE_ID, LABEL, HAS_SIGNIN}, <code>ALEXA_SEND</code> {DEVICE_ID, REQ, LABEL, KIND level|mute|dnd, VALUE, PREF}, <code>ALEXA_READ</code> {DEVICE_ID, REQ, LABEL}, <code>ALEXA_BYE</code>; to drivers <code>ALEXA_DEVICES</code> {LIST, STATUS, SIGNED_IN, CONNECTED}, <code>ALEXA_RESULT</code> {REQ, CODE, RETRY_MS, METHOD}, <code>ALEXA_STATE</code> {LABEL, VOLUME, MUTED, DND}, <code>ALEXA_AGENT_HELLO</code> after the agent starts.</li>
+<li>Speaker groups: <code>ALEXA_HELLO</code> from Echo Device adds NP, SRC, SPK, ROOM; now-playing pushes add LINK_ROLE (leader|follower), LINK_SRC, LINK_LEADER, LINK_GROUP_DEVICE; <code>ALEXA_PEERS</code> {LIST} gives every Echo Device's source and speaker; <code>ALEXA_ROOM_OFF</code> from a linked Echo Device, answered after 2 s with <code>ALEXA_GROUP_STOP</code> to the leader when no linked room is still on. <code>ALEXA_SEND</code> adds GROUP_VOL (Yes = all Echos playing together).</li>
 <li>Sign-in sharing: <code>ALEXA_SHARE_REQUEST</code> {AGENT_ID} to Echo Show with FireTV drivers, answered with <code>ALEXA_SHARE_TOKEN</code> {TOKEN, REGION}. Accepted only within 60 seconds of asking, and never over a sign-in made in the agent unless the action asked for it.</li>
 </ul>
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.31.4 - Saved Alexa speaker groups in the Echo list (volume, mute and Do Not Disturb to every member). Rooms of Echo Devices whose Echos play together are linked; the music stops only when every linked room is off. Volume for every Echo playing together when an Echo Device asks for it. Every Echo Device gets the others' source and speaker so they can connect to each other.</li>
 <li>2026.12.31.3 - Shuffle, repeat and thumbs up/down for the Echo Device (sent to the speaker group when the Echo plays in one); now playing reports which of them the music service offers.</li>
 <li>2026.12.31.2 - For You leaves out sections that have nothing in them (for example a music service that is not linked).</li>
 <li>2026.12.31.1 - One shared now-playing check about every 8 s for all Echo Devices (one request answers for every Echo), pushed to each Echo Device set to Volume and Playback; backs off when Amazon asks to wait.</li>
