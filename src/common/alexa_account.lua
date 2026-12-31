@@ -747,6 +747,22 @@ function AlexaApi.castBody(task, target)
 	end
 	return string.format('{"taskSessionId":"%s","targetEndpointList":[%s]}', jsonEscape(tostring(task)), ep)
 end
+-- Speaker groups (Alexa "multi-room music" groups).
+AlexaApi.GROUP_TYPE = 'A3C9PE6TNYLTCH'
+function AlexaApi.groupBody(name, members)
+	local list = {}
+	for _, m in ipairs(members) do
+		list[#list + 1] = string.format('{"dsn":"%s","deviceType":"%s","speakerChannel":"all"}', jsonEscape(tostring(m.serial)), jsonEscape(tostring(m.deviceType)))
+	end
+	return string.format('{"groupType":"%s","name":"%s","members":[%s]}', AlexaApi.GROUP_TYPE, jsonEscape(tostring(name)), table.concat(list, ','))
+end
+function AlexaApi.raw(method, path, body, done)
+	withSession(function(ok)
+		if (not ok) then done(nil, nil) return end
+		alexaRequest(method, alexaBase() .. path, body or '', webHeaders(true), function(code, rbody) done(code, rbody) end, true)
+	end)
+end
+
 -- The JSON object that starts at position i of text (strings and nesting respected).
 local function jsonObjectAt(text, i)
 	local depth, inStr, esc = 0, false, false
@@ -783,8 +799,44 @@ function AlexaApi.targetEndpoint(body, serial)
 	end
 end
 
-function AlexaApi.castRaw(task, endpointJson)
+function AlexaApi.castRaw(task, endpointJson, controllerJson)
+	if (controllerJson) then
+		return string.format('{"taskSessionId":"%s","controllerEndpoint":%s,"targetEndpointList":[%s]}', jsonEscape(tostring(task)), controllerJson, endpointJson)
+	end
 	return string.format('{"taskSessionId":"%s","targetEndpointList":[%s]}', jsonEscape(tostring(task)), endpointJson)
+end
+
+-- From a list-media-sessions answer: the endpoint that controls the session
+-- (its speaker group when it plays on one, else the Echo), as Amazon wrote it.
+function AlexaApi.controllerEndpoint(body, task, serial)
+	body = tostring(body or '')
+	local from = 1
+	local single
+	while (true) do
+		local s = string.find(body, '"endpointList"%s*:%s*%[', from)
+		if (s == nil) then break end
+		local i = string.find(body, '[', s, true) + 1
+		local eps = {}
+		while (true) do
+			local open = string.find(body, '[{%]]', i)
+			if (open == nil or string.sub(body, open, open) == ']') then i = open or #body break end
+			local ep = jsonObjectAt(body, open)
+			if (ep == nil) then break end
+			eps[#eps + 1] = ep
+			i = open + #ep
+		end
+		-- the session this list belongs to: the task id follows or precedes it
+		local near = string.sub(body, math.max(1, s - 3000), math.min(#body, i + 6000))
+		local mine = (task == nil) or string.find(near, tostring(task), 1, true)
+		if (mine) then
+			for _, ep in ipairs(eps) do if (string.find(ep, 'NPClusterEndpoint', 1, true)) then return ep end end
+			for _, ep in ipairs(eps) do
+				if (serial and string.find(ep, '"' .. tostring(serial) .. '"', 1, true)) then single = single or ep end
+			end
+		end
+		from = i
+	end
+	return single
 end
 
 -- Move a playing session. dev = an Echo in the session (asks Amazon for the
@@ -805,7 +857,10 @@ function AlexaApi.cast(task, target, done, dev)
 		if (code == 200) then ep, class = AlexaApi.targetEndpoint(body, target.serial) end
 		if (ep == nil) then send(AlexaApi.castBody(task, target), 'built (not in targets, HTTP ' .. tostring(code) .. ')') return end
 		if (class == 'DISALLOWED') then done(nil, 'Amazon does not allow moving there now') return end
-		send(AlexaApi.castRaw(task, ep), 'listed' .. (class and (' ' .. class) or ''))
+		AlexaApi.get('/api/np/list-media-sessions?deviceSerialNumber=' .. dev.serial .. '&deviceType=' .. dev.deviceType, function(c2, b2)
+			local ctl = (c2 == 200) and AlexaApi.controllerEndpoint(b2, task, dev.serial) or nil
+			send(AlexaApi.castRaw(task, ep, ctl), 'listed' .. (class and (' ' .. class) or '') .. (ctl and ', from the playing group' or ', no controller found'))
+		end)
 	end)
 end
 

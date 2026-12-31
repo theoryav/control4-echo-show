@@ -519,7 +519,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.8' and dot.DRIVER_VERSION == '2026.12.31.26' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.8, Show .24, Echo Device 2026.12.31.26)')
+check(agent.DRIVER_VERSION == '2026.12.31.10' and dot.DRIVER_VERSION == '2026.12.31.26' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.10, Show .24, Echo Device 2026.12.31.26)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1468,6 +1468,12 @@ do
 	local ep2, cls2 = A.AlexaApi.targetEndpoint(tl, 'E2')
 	check(ep2 and string.find(ep2, '"E2"', 1, true) and cls2 == 'DISALLOWED', 'cast: a singleton endpoint and its eligibility are found')
 	check(A.AlexaApi.targetEndpoint(tl, 'ZZ') == nil, 'cast: an Echo not in the targets list is not found')
+	local ms = '{"mediaSessionList":[{"castEligibility":{},"endpointList":[{"__type":"NPSingletonEndpoint:x","id":{"deviceSerialNumber":"E1","deviceType":"T1"}},{"__type":"NPClusterEndpoint:x","clusterType":"CUSTOMER_MRM","id":{"deviceSerialNumber":"C9","deviceType":"TG"},"memberList":[{"deviceSerialNumber":"E1"}]}],"taskSessionId":"TS1"}]}'
+	local ctl = A.AlexaApi.controllerEndpoint(ms, 'TS1', 'E1')
+	check(ctl and string.find(ctl, '"C9"', 1, true) and string.sub(ctl, 1, 1) == '{', 'cast: the playing group is the controller endpoint')
+	local ms1 = '{"mediaSessionList":[{"endpointList":[{"__type":"NPSingletonEndpoint:x","id":{"deviceSerialNumber":"E1","deviceType":"T1"}}],"taskSessionId":"TS2"}]}'
+	check(string.find(A.AlexaApi.controllerEndpoint(ms1, 'TS2', 'E1') or '', '"E1"', 1, true), 'cast: a single Echo is the controller when no group plays')
+	check(string.find(A.AlexaApi.castRaw('TS1', '{"a":1}', '{"b":2}'), '"controllerEndpoint":{"b":2},"targetEndpointList":[{"a":1}]', 1, true), 'cast: request carries the controller and the target')
 	A.AlexaApi.cast = realCast
 	A.Agent.consumers[503] = nil
 	A.C4.SendToDevice = realTell

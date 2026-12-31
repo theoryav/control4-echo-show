@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.9'
+DRIVER_VERSION = '2026.12.31.10'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -845,6 +845,88 @@ function AgentNowPlayingProbe(args, ctx)
 	return nil
 end
 
+-- Group timing test: create "C4 - Test" from the Echos of two linked Echo
+-- Devices, time until Amazon offers it as a place to move the playing music,
+-- then delete it. Only ever touches the group it made.
+Agent.groupTest = Agent.groupTest or { lines = {} }
+local function gtNote(fmt, ...)
+	local g = Agent.groupTest
+	local line = string.format('%s +%.1fs ', os.date('%H:%M:%S'), (AlexaNowMs() - (g.t0 or AlexaNowMs())) / 1000) .. string.format(fmt, ...)
+	g.lines[#g.lines + 1] = line
+	while (#g.lines > 12) do table.remove(g.lines, 1) end
+	dbg('group test: %s', line)
+end
+local function gtShort(body) return string.sub(maskIds(tostring(body or '')), 1, 200) end
+
+function AgentGroupTest()
+	local g = Agent.groupTest
+	if (g.running) then return 'already running' end
+	local picks, task, leader = {}, nil, nil
+	local labels = {}
+	for _, c in pairs(Agent.consumers) do if (c.label) then labels[#labels + 1] = c.label end end
+	table.sort(labels)
+	for _, label in ipairs(labels) do
+		local d = Agent.devs[label]
+		if (d and not d.group and #picks < 2) then
+			picks[#picks + 1] = d
+			if (d.npTask and task == nil) then task, leader = d.npTask, d end
+		end
+	end
+	g.lines, g.t0, g.running = {}, AlexaNowMs(), true
+	if (#picks < 2) then gtNote('needs two linked Echos, found %d', #picks) g.running = false return 'needs two linked Echos' end
+	local name = 'C4 - Test'
+	for _, d in pairs(Agent.devs) do
+		if (d.group and d.label and string.find(d.label, name, 1, true)) then gtNote('a group named %s already exists: not created again', name) g.running = false return 'exists' end
+	end
+	local want = {}
+	for _, d in ipairs(picks) do want[d.serial] = true end
+	gtNote('creating %s with %s + %s', name, tostring(picks[1].label), tostring(picks[2].label))
+	local function finish() g.running = false gtNote('done') end
+	local function delete(id, ctype)
+		if (id == nil) then gtNote('no group id to delete: remove %s in the Alexa app', name) return finish() end
+		AlexaApi.raw('DELETE', '/api/lemur/tail/' .. id, string.format('{"clusterType":"%s"}', tostring(ctype or 'CUSTOMER_MRM')), function(code, body)
+			gtNote('delete: HTTP %s %s', tostring(code), (code and code < 300) and '' or gtShort(body))
+			if (code and code >= 200 and code < 300) then return finish() end
+			AlexaApi.raw('DELETE', '/api/wholeHomeAudio/v1/groups/' .. id, '', function(code2, body2)
+				gtNote('delete (second way): HTTP %s %s', tostring(code2), (code2 and code2 < 300) and '' or gtShort(body2))
+				if (not (code2 and code2 < 300)) then gtNote('could not delete: remove %s in the Alexa app', name) end
+				finish()
+			end)
+		end)
+	end
+	AlexaApi.raw('POST', '/api/wholeHomeAudio/v2/groups/', AlexaApi.groupBody(name, picks), function(code, body)
+		gtNote('create: HTTP %s %s', tostring(code), gtShort(body))
+		if (not (code and code >= 200 and code < 300)) then return finish() end
+		local data = AlexaJsonDecode(body or '') or {}
+		local id = type(data) == 'table' and (data.groupId or data.id or data.clusterId) or nil
+		if (task == nil or leader == nil) then gtNote('nothing playing on these Echos: move timing skipped') return delete(id) end
+		local tries = 0
+		local function poll()
+			tries = tries + 1
+			AlexaApi.get('/api/np/list-targets?deviceSerialNumber=' .. leader.serial .. '&deviceType=' .. leader.deviceType .. '&taskSessionId=' .. probeEncode(task), function(c2, b2)
+				local found, ctype, class = nil, nil, nil
+				local t = (c2 == 200) and AlexaJsonDecode(b2 or '') or nil
+				for _, e in ipairs(type(t) == 'table' and type(t.targetList) == 'table' and t.targetList or {}) do
+					local ep = type(e) == 'table' and e.endpoint
+					if (type(ep) == 'table' and type(ep.memberList) == 'table' and #ep.memberList == 2) then
+						local all = true
+						for _, m in ipairs(ep.memberList) do if (not want[m.deviceSerialNumber]) then all = false end end
+						if (all and type(ep.id) == 'table') then found, ctype = ep.id.deviceSerialNumber, ep.clusterType class = type(e.castEligibility) == 'table' and e.castEligibility.classification end
+					end
+				end
+				if (found) then
+					gtNote('listed as a place to move music after %d check(s) (%s)', tries, tostring(class))
+					return delete(id or found, ctype)
+				end
+				if (tries >= 30) then gtNote('not listed after 30 checks') return delete(id, ctype) end
+				C4:SetTimer(1000, poll)
+			end)
+		end
+		poll()
+	end)
+	return 'started: see Group test in the agent report'
+end
+
 function AgentReport()
 	local list = {}
 	for id, c in pairs(Agent.consumers) do list[#list + 1] = tostring(c.label or '(no Echo chosen)') end
@@ -868,6 +950,7 @@ function AgentReport()
 			((Agent.np.fails > 0) and (', ' .. Agent.np.fails .. ' failure(s), backing off') or ''),
 		'Speaker groups  : ' .. Agent.linkReport(),
 		'Last room off   : ' .. tostring(Agent.lastLinkNote or 'none'),
+		'Group test      : ' .. ((#Agent.groupTest.lines > 0) and ('\n  ' .. table.concat(Agent.groupTest.lines, '\n  ')) or 'not run'),
 		'Saved groups    : ' .. (function()
 			local g = {}
 			for label, d in pairs(Agent.devs) do if (d.group) then g[#g + 1] = label .. ' (' .. #(d.members or {}) .. ' Echos)' end end
@@ -941,6 +1024,16 @@ function ExecuteCommand(strCommand, tParams)
 		elseif (strCommand == 'REFRESH_DEVICES') then AgentReset()
 		elseif (strCommand == 'SIGN_OUT') then AgentSignOut()
 		elseif (strCommand == 'DIAGNOSTICS') then print(AgentReport())
+		elseif (strCommand == 'GROUP_TIMING_TEST') then print(AgentGroupTest())
+		elseif (strCommand == 'MOVE_MUSIC') then
+			local done = {}
+			for _, l in pairs(Agent.links) do
+				if (l.leader and not done[l.leader]) then
+					done[l.leader] = true
+					local on = Agent.linkedRoomsOn(l.leader)
+					if (on > 0) then Agent.moveToRoomsOn(l.leader, on) end
+				end
+			end
 		else
 			dbg('unhandled command: %s', tostring(strCommand))
 		end

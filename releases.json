@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.28",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.10: moving the music also names the speaker group now playing it, which Amazon requires. New actions: Move Music to the Rooms Still On, and Speaker Group Timing Test.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.10",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.28/alexa_account_agent.c4z",
+          "sha256": "6255dbc804898b655b8d488169611974ebeaf9d8bc042f2815a8453b8743aca4"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.27",
       "status": "beta",
       "critical": false,

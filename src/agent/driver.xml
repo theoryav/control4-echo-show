@@ -4,8 +4,8 @@
 	<model>Amazon Alexa account</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/30/2026 19:00</created>
-	<modified>12/31/2026 11:30</modified>
-	<version>2026123109</version>
+	<modified>12/31/2026 11:40</modified>
+	<version>2026123110</version>
 	<control>lua_gen</control>
 	<controlmethod>IP</controlmethod>
 	<driver>DriverWorks</driver>
@@ -172,6 +172,14 @@
 			<action>
 				<name>Print Diagnostics</name>
 				<command>DIAGNOSTICS</command>
+			</action>
+			<action>
+				<name>Move Music to the Rooms Still On</name>
+				<command>MOVE_MUSIC</command>
+			</action>
+			<action>
+				<name>Speaker Group Timing Test</name>
+				<command>GROUP_TIMING_TEST</command>
 			</action>
 			<action>
 				<name>Check for Updates</name>
