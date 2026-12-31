@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.30.10",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device: declares up/down volume and toggle mute alongside discrete volume and mute (as the Echo Show with FireTV does), to try to get the room's volume slider level passed on. Install over 2026.12.30.9; no re-add.",
+      "files": {
+        "echo_device.c4z": {
+          "version": "2026.12.30.10",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.10/echo_device.c4z",
+          "sha256": "7ddda060e934cc5a30dabc84e7a50ccd48bc25bd8136daee2d7512e7eb45ee7c"
+        }
+      }
+    },
+    {
       "version": "2026.12.30.9",
       "status": "beta",
       "critical": false,
