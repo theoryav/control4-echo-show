@@ -75,6 +75,8 @@ What we saw, with a three-Echo room group ("Upstairs") playing and two-Echo grou
 - Moving the music in the Alexa app to a multi-room music group with the same two Echos worked: the third Echo stopped and the session listed only the new group.
 - Whenever a group plays, Amazon lists with its session every other group whose Echos are all playing, of either kind. The Alexa app can then show the music as playing on one of those smaller groups, even when the bigger group was asked for. Whether a multi-room music group alone causes this label is still being tested.
 
+To make your own group of the right kind in the Alexa app: Devices, then Combine speakers, then Multi-room music. Those groups are listed under Speaker Groups (labelled Multi-Room Music), below the room groups in All Groups. The agent also moves music to a saved group whose Echos match the rooms still on; if that saved group is a room speaker group, the half-done move above can happen, so a multi-room music group is the better choice for rooms that drop out of a bigger group.
+
 So the agent makes only multi-room music groups, and checks the session after each move. The agent's own create and move with this kind are still being tested.
 
 ### Measured timings

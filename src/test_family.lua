@@ -1487,6 +1487,17 @@ do
 	A.Agent.roomOff(503)
 	advance(8100)
 	check(#casts == 2 and string.find(A.Agent.lastLinkNote or '', 'keeps playing', 1, true), 'room off: one Echo refused too -> stops trying, every Echo keeps playing')
+	-- a session Amazon lists with several groups (the big one asked for plus smaller ones of the same Echos)
+	local function sgl(id, members) local ml = {} for _, m in ipairs(members) do ml[#ml + 1] = { deviceSerialNumber = m } end return { id = { deviceSerialNumber = id, deviceType = 'TG' }, memberList = ml } end
+	local function sone(id) return { id = { deviceSerialNumber = id, deviceType = 'T' } } end
+	local big = { mediaSessionList = { { taskSessionId = 'TS9', nowPlayingData = { playerState = 'PLAYING' }, endpointList = {
+		sone('E1'), sone('E2'), sone('E3'), sgl('S1', { 'E1', 'E2' }), sgl('S2', { 'E1', 'E2' }), sgl('BIG', { 'E1', 'E2', 'E3' }), sgl('S3', { 'E2', 'E1' }) } } } }
+	local rc = A.Agent.readClusters(big)
+	local nrc = 0 for _ in pairs(rc) do nrc = nrc + 1 end
+	check(nrc == 1 and rc.BIG and #rc.BIG.members == 3, 'sessions: one session listed with several groups is one linked set with every Echo playing')
+	local moved = { mediaSessionList = { { taskSessionId = 'TS9', nowPlayingData = { playerState = 'PLAYING' }, endpointList = { sone('E1'), sone('E2'), sgl('S3', { 'E1', 'E2' }) } } } }
+	rc = A.Agent.readClusters(moved)
+	check(rc.S3 and #rc.S3.members == 2 and rc.BIG == nil, 'sessions: after a move to the smaller group, the Echo left out is no longer in the set')
 	local sg = A.Agent.sessionGroups('{"mediaSessionList":[{"taskSessionId":"TS1","endpointList":[{"id":{"deviceSerialNumber":"E1"}},{"id":{"deviceSerialNumber":"C9"},"memberList":[{"deviceSerialNumber":"E1"}]},{"id":{"deviceSerialNumber":"G5"},"memberList":[]}]}]}', 'TS1')
 	check(#sg == 2 and sg[1] == 'C9' and sg[2] == 'G5', 'move read back: the groups the session is on are found')
 	local gb = A.AlexaApi.groupBody('C4 - A + B', { { serial = 'E1', deviceType = 'T1' } }, nil)

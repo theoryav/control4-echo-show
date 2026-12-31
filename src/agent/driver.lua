@@ -340,20 +340,53 @@ Agent.clusters = Agent.clusters or {}
 local LINK_STATES = { PLAYING = true, PAUSED = true }
 local ROOM_OFF_WAIT_MS = 2000
 
+-- One entry per playing session, never per listed group: Amazon lists with a
+-- session every group whose Echos are all in it (a smaller saved group, a C4
+-- group, the group that was asked for), and the Alexa app may show any one of
+-- them. The Echos playing are the single Echos listed with the session; the
+-- session's group is the listed group holding exactly those Echos, else the
+-- biggest one listed.
 function Agent.readClusters(data)
 	local out = {}
 	for _, sess in ipairs((type(data) == 'table' and data.mediaSessionList) or {}) do
 		local npd = type(sess.nowPlayingData) == 'table' and sess.nowPlayingData or {}
+		local singles, groups = {}, {}
 		for _, ep in ipairs(sess.endpointList or {}) do
-			local id = ep.id or {}
-			if (id.deviceSerialNumber and type(ep.memberList) == 'table' and #ep.memberList > 0) then
-				local members = {}
+			local id = type(ep) == 'table' and ep.id or {}
+			if (id.deviceSerialNumber) then
+				if (type(ep.memberList) == 'table' and #ep.memberList > 0) then
+					groups[#groups + 1] = ep
+				else
+					singles[#singles + 1] = { serial = id.deviceSerialNumber, deviceType = id.deviceType }
+				end
+			end
+		end
+		if (#groups > 0) then
+			local playing = {}
+			for _, m in ipairs(singles) do playing[m.serial] = true end
+			local best, exact
+			for _, ep in ipairs(groups) do
+				local all, n = true, 0
+				for _, m in ipairs(ep.memberList) do
+					n = n + 1
+					if (not playing[m.deviceSerialNumber]) then all = false end
+				end
+				if (all and n == #singles and exact == nil) then exact = ep end
+				if (best == nil or #ep.memberList > #best.memberList) then best = ep end
+			end
+			local ep = exact or best
+			local members = {}
+			if (#singles >= 2) then
+				members = singles
+			else
 				for _, m in ipairs(ep.memberList) do
 					if (m.deviceSerialNumber) then members[#members + 1] = { serial = m.deviceSerialNumber, deviceType = m.deviceType } end
 				end
-				out[id.deviceSerialNumber] = { serial = id.deviceSerialNumber, deviceType = id.deviceType,
-					members = members, state = tostring(npd.playerState or '') }
 			end
+			local listed = {}
+			for _, g in ipairs(groups) do listed[tostring(g.id.deviceSerialNumber)] = true end
+			out[ep.id.deviceSerialNumber] = { serial = ep.id.deviceSerialNumber, deviceType = ep.id.deviceType,
+				members = members, state = tostring(npd.playerState or ''), task = sess.taskSessionId, listed = listed }
 		end
 	end
 	return out
@@ -465,8 +498,11 @@ function C4Groups.used(serial)
 	if (e) then e.last = os.time() end
 end
 function C4Groups.isPlaying(serial)
-	local cl = (Agent.clusters or {})[serial]
-	return cl ~= nil and LINK_STATES[cl.state] and true or false
+	-- playing when it is a session's group, or listed with a playing session
+	for key, cl in pairs(Agent.clusters or {}) do
+		if (LINK_STATES[cl.state] and (key == serial or (cl.listed and cl.listed[tostring(serial)]))) then return true end
+	end
+	return false
 end
 -- Groups named "C4 - ..." on the account but not in the list (after a reinstall):
 -- start counting their idle time now.
