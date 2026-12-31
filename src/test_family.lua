@@ -518,7 +518,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.30.27' and dot.DRIVER_VERSION == '2026.12.30.27' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent .27, Show .24, Echo Device .27)')
+check(agent.DRIVER_VERSION == '2026.12.30.27' and dot.DRIVER_VERSION == '2026.12.30.28' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent .27, Show .24, Echo Device .28)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -907,8 +907,12 @@ do
 	w.AlexaLink.npRead = function(done) done({ CODE = '200', STATE = 'PLAYING', TITLE = 'Song', ARTIST = 'Artist', ALBUM = 'Album', ART = 'https://img/a.jpg', NEXT = 'True', PREVIOUS = 'True', PLAYPAUSE = 'True' }) end
 	w.ReceivedFromProxy(5001, 'DEVICE_SELECTED', { ROOM_ID = '95' })
 	advance(1000)
-	local last = sent[#sent]
-	check(last and last.room == 95 and last.p.TITLE == 'Song' and last.p.LINE2 == 'Artist' and last.p.IMAGEURL == 'https://img/a.jpg', 'playback: now playing sent to the room where the Echo is selected')
+	local m = lastNote(w, 'UPDATE_MEDIA_INFO', 5001)
+	check(#sent == 0 and m and m.TITLE == 'Song' and m.IMAGEURL == 'https://img/a.jpg', 'playback: now playing goes to the media service only (not to rooms)')
+	w.AlexaLink.npRead = function(done) done({ CODE = '200', STATE = 'PLAYING', TITLE = 'Song 2', ART = 'https://m.media-amazon.com/images/I/81sD+kAZ.jpg', NEXT = 'True', PREVIOUS = 'True', PLAYPAUSE = 'True' }) end
+	w.EchoPlayback.read()
+	m = lastNote(w, 'UPDATE_MEDIA_INFO', 5001)
+	check(m and m.IMAGEURL == 'https://m.media-amazon.com/images/I/81sD%2BkAZ.jpg', 'playback: cover art address with + is percent-encoded: ' .. tostring(m and m.IMAGEURL))
 	w.ReceivedFromProxy(5001, 'DEVICE_DESELECTED', { ROOM_ID = '95' })
 	check(w.EchoPlayback.selectedRooms()[95] == nil, 'playback: deselected')
 	w.ReceivedFromProxy(5001, 'SELECT_SOURCE', { ROOM_ID = '96', MEDIA_ID = '0' })

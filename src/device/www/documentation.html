@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Echo Device</h1>
-<p>Version 2026.12.30.27 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.30.28 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>An Amazon Echo without Fire TV (Echo, Echo Dot, Echo Studio, Echo Show...) as a listen source in its Control4 room, with volume, mute and Do Not Disturb. Selecting the Echo turns the room's audio on, and the room's volume slider, buttons and mute then control the Echo. Playback control is not included yet. It uses Amazon's Alexa web service through the <strong>Alexa Account Agent</strong>, which holds the Amazon sign-in.</p>
 <div class="note">This uses Amazon's Alexa web service, which Amazon does not publish. An Amazon change can stop it working.</div>
@@ -108,6 +108,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.30.28 (test) - Cover art while playing: image addresses with a + sign are sent percent-encoded. Now playing goes only to the media service. Installs over 2026.12.30.27 (Update Driver).</li>
 <li>2026.12.30.27 (test) - The source is now a media service, so the Navigators show the title, artist and cover art. New For You tab: Recently Played, radio stations and recommendations from the Alexa app, started on the Echo with one tap. New room settings: Room Follows Echo, When Room Turns Off and When Room Turns On. Needs Alexa Account Agent 2026.12.30.27. Delete and re-add the driver (the source type changed).</li>
 <li>2026.12.30.23 - Now playing also goes to a room that selects the Echo with SELECT_SOURCE; room off stops it.</li>
 <li>2026.12.30.22 - The report shows how long the last playback command took (queue and Amazon). Use with Alexa Account Agent 2026.12.30.22.</li>

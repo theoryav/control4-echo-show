@@ -13,7 +13,6 @@
 	  GetDashboard            -> SEND_EVENT DashboardChanged {Items}
 	  PLAY, PAUSE, PLAYPAUSE, SKIP_FWD, SKIP_REV, STOP -> Alexa transport command
 	  now playing             -> UPDATE_MEDIA_INFO {TITLE, ARTIST, ALBUM, IMAGEURL} to the proxy,
-	                             and to each room where the Echo is the selected source
 	                             and SEND_EVENT ProgressChanged {length, offset, label}
 	  every request with NAVID and SEQ gets a DATA_RECEIVED answer.
 
@@ -87,6 +86,15 @@ local function tags(list)
 	return table.concat(out)
 end
 
+-- Image addresses: Amazon's can hold '+' (and rarely spaces), which a
+-- Navigator may read as a space; send them percent-encoded.
+function P.safeUrl(u)
+	u = tostring(u or '')
+	u = string.gsub(u, '%+', '%%2B')
+	u = string.gsub(u, ' ', '%%20')
+	return u
+end
+
 local function sendEvent(name, data)
 	pcall(function()
 		C4:SendToProxy(P.cfg.binding, 'SEND_EVENT', { NAME = name, EVTARGS = data }, 'COMMAND')
@@ -126,21 +134,12 @@ function P.updateMedia(force)
 		ARTIST = playing and (np.artist or '') or '',
 		ALBUM = playing and (np.album or '') or '',
 		GENRE = '',
-		IMAGEURL = playing and (np.art or '') or '',
+		IMAGEURL = playing and P.safeUrl(np.art) or '',
 	}
 	local key = m.TITLE .. '\1' .. m.ARTIST .. '\1' .. m.ALBUM .. '\1' .. m.IMAGEURL
 	if (not force and key == P.media) then return end
 	P.media = key
 	pcall(function() C4:SendToProxy(P.cfg.binding, 'UPDATE_MEDIA_INFO', m, 'COMMAND', true) end)
-	-- the room's media bar, in each room where the Echo is the selected source
-	local r = {
-		LINE1 = m.TITLE, LINE2 = m.ARTIST, LINE3 = m.ALBUM, LINE4 = '',
-		TITLE = m.TITLE, ARTIST = m.ARTIST, ALBUM = m.ALBUM, IMAGEURL = m.IMAGEURL,
-		MEDIATYPE = 'song', MERGE = 'False',
-	}
-	for roomId in pairs(P.selectedRooms()) do
-		pcall(function() C4:SendToDevice(roomId, 'UPDATE_MEDIA_INFO', r) end)
-	end
 end
 
 -- Rooms where this Echo is the selected source: from DEVICE_SELECTED, and the
@@ -177,7 +176,7 @@ function P.updateQueue()
 	if (np and np.state and np.state ~= '' and np.title) then
 		local item = { { 'title', np.title }, { 'subtitle', np.artist or '' } }
 		list = '<item>' .. tags(item) .. ((np.art and np.art ~= '') and
-			('<image_list width="300" height="300">' .. xmlEscape(np.art) .. '</image_list>') or '') .. '</item>'
+			('<image_list width="300" height="300">' .. xmlEscape(P.safeUrl(np.art)) .. '</image_list>') or '') .. '</item>'
 	end
 	sendEvent('QueueChanged', '<List>' .. list .. '</List><NowPlayingIndex>0</NowPlayingIndex><NowPlaying></NowPlaying>')
 end
@@ -420,7 +419,7 @@ function P.browseXml(items)
 		if (it.kind == 'folder') then x[#x + 1] = { 'isLink', 'true' } end
 		local img = ''
 		if (it.image and it.image ~= '') then
-			img = '<image_list width="300" height="300">' .. xmlEscape(it.image) .. '</image_list>'
+			img = '<image_list width="300" height="300">' .. xmlEscape(P.safeUrl(it.image)) .. '</image_list>'
 		end
 		out[#out + 1] = '<item>' .. tags(x) .. img .. '</item>'
 	end
@@ -496,7 +495,7 @@ function P.report()
 		'Now playing     : ' .. ((np and np.state and np.state ~= '') and string.format('%s - %s / %s / %s (%s)',
 			np.state, tostring(np.title), tostring(np.artist), tostring(np.album), tostring(np.provider)) or 'nothing'),
 		'Buttons shown   : ' .. tostring(P.items or ''),
-		'Cover art       : ' .. ((np and np.art and np.art ~= '') and 'yes' or 'no'),
+		'Cover art       : ' .. ((np and np.art and np.art ~= '') and P.safeUrl(np.art) or 'none'),
 		'Last read       : ' .. (P.readAt and os.date('%H:%M:%S', P.readAt) or 'never') .. ' (HTTP ' .. tostring(P.lastCode) .. ')',
 		'Read failures   : ' .. tostring(P.failures or 0),
 		'Last command    : ' .. tostring(P.lastCommand or 'none'),
