@@ -33,7 +33,7 @@
     },
     {
       "version": "2026.12.30.15",
-      "status": "beta",
+      "status": "withdrawn",
       "critical": false,
       "published": "2026-12-31",
       "stable_since": null,
@@ -48,7 +48,7 @@
     },
     {
       "version": "2026.12.30.14",
-      "status": "beta",
+      "status": "withdrawn",
       "critical": false,
       "published": "2026-12-31",
       "stable_since": null,
@@ -93,7 +93,7 @@
     },
     {
       "version": "2026.12.30.11",
-      "status": "beta",
+      "status": "withdrawn",
       "critical": false,
       "published": "2026-12-31",
       "stable_since": null,

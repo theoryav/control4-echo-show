@@ -44,7 +44,7 @@ Only what was confirmed on real hardware is listed here.
 
 | Model | Type | Firmware | Driver version | Verified | Notes |
 |---|---|---|---|---|---|
-| Echo Show 10 (generation not recorded) | Smart display without Fire TV, used with Echo Device | Not recorded | 2026.12.30.14 | Added as Echo Device plus Echo Device Speaker: the room's volume slider sets the Echo's level; Composer's device controls for Echo Device open without errors | Composer's device controls for Echo Device Speaker show a video output count error (volume works); mute, holds and Do Not Disturb on this version not confirmed yet |
+| Echo Show 10 (generation not recorded) | Smart display without Fire TV, used with Echo Device | Not recorded | 2026.12.30.17 | Delete and re-add: Echo Device plus Echo Device Speaker (one input, one speaker output, one room output); the room's volume slider sets the Echo's level; Composer's device controls open without errors for both devices; the speaker is hidden from the Navigators | Mute, holds, Do Not Disturb and keypad links on this version not confirmed yet |
 | Echo Show 10 (generation not recorded) | Smart display without Fire TV, used with Echo Device | Not recorded | 2026.12.30.9 | Adding the driver: it connected itself to the room's Audio End-Point and Audio Volume, linked to the Alexa Account Agent, and read the Echo's volume; Composer's device controls open without errors | Room volume, mute, holds and Do Not Disturb not confirmed yet |
 | Echo Show 15 (1st generation) | Smart display with Fire TV | Fire OS 7575.1 | 2026.12.30.3 | Updater install from 2026.12.30.1 (pairing and Alexa sign-in kept), then adding the Alexa Account Agent: the agent took over the Echo Show's sign-in by itself, connected and listed the account's Echos, and the Echo Show read its volume and Do Not Disturb through the agent | Setting Do Not Disturb and the keypad links not confirmed yet |
 | Echo Show 15 (1st generation) | Smart display with Fire TV | Fire OS 7575.1 | 2026.12.30.1 | Update Driver from the earlier build (pairing and Alexa sign-in kept), cloud volume by the direct speaker-volume call: setting levels from the Control4 volume slider, with Control4 and the Echo staying in step | Mute, volume up/down holds and feedback from voice changes not confirmed yet |
@@ -60,7 +60,7 @@ These have not been confirmed on an Echo yet. Reports are welcome.
 |---|---|---|
 | Do Not Disturb, and the Do Not Disturb / Mute / Volume keypad links (2026.12.30.3) | Untested | Simulated tests pass |
 | Echo Device mute, holds and Do Not Disturb (2026.12.30.9) | Untested | Simulated tests pass. The room volume slider is confirmed (see above) |
-| Selecting Echo Device as a room source, and hiding Echo Device Speaker from the Navigators (2026.12.30.15) | Untested | Automatic room connections and the volume slider are confirmed (see above) |
+| Selecting Echo Device as a room source | Untested | Automatic room connections, the volume slider and hiding the speaker are confirmed (see above) |
 | The Echo's own mute (2026.12.30.1) | Untested | Direct volume levels are confirmed (see above) |
 | Volume up/down holds and Volume Refresh feedback from voice changes (2026.12.30.1) | Untested | Simulated tests pass |
 | Remote tile with Remote / Search / Apps tabs | Untested | The earlier single Search page was confirmed |
