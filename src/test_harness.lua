@@ -67,11 +67,12 @@ function autoAnswer()
 		local hit
 		for i = #pending, 1, -1 do
 			local r = pending[i]
-			if r.url:find('/api/dnd/device-status-list', 1, true) then hit = r break end
+			if r.url:find('/api/dnd/device-status-list', 1, true) or r.url:find('/api/wholeHomeAudio/v1/groups', 1, true) then hit = r break end
 		end
 		if not hit then return end
 		for i, r in ipairs(pending) do if r == hit then table.remove(pending, i) break end end
-		hit.done(hit, { { code = 200, headers = {}, body = '{"doNotDisturbDeviceStatusList":[{"deviceSerialNumber":"G0TEST0001","deviceType":"A4ZXE0RM7LQ7A","enabled":' .. tostring(DND_STATE) .. '}]}' } }, 0, nil)
+		if hit.url:find('/api/wholeHomeAudio/v1/groups', 1, true) then hit.done(hit, { { code = 200, headers = {}, body = '{"groups":[]}' } }, 0, nil) else
+		hit.done(hit, { { code = 200, headers = {}, body = '{"doNotDisturbDeviceStatusList":[{"deviceSerialNumber":"G0TEST0001","deviceType":"A4ZXE0RM7LQ7A","enabled":' .. tostring(DND_STATE) .. '}]}' } }, 0, nil) end
 	end
 end
 -- Newest match: an older unanswered request may already have been given up
