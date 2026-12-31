@@ -518,7 +518,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.30.30' and dot.DRIVER_VERSION == '2026.12.30.30' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent .30, Show .24, Echo Device .30)')
+check(agent.DRIVER_VERSION == '2026.12.30.31' and dot.DRIVER_VERSION == '2026.12.30.31' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent .31, Show .24, Echo Device .31)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -992,6 +992,21 @@ do
 	check(w.EchoPlayback.safeUrl('https://i.x.com/v3/url/aGR0?ops=fit(256,256)') == 'https://i.x.com/v3/url/aGR0?ops=fit%28256%2C256%29', 'art: commas and brackets percent-encoded')
 	local radio = agent.AlexaApi.npPick(agent.AlexaJsonDecode('{"mediaSessionList":[{"endpointList":[{"id":{"deviceSerialNumber":"SER1","deviceType":"T1"}}],"nowPlayingData":{"playerState":"PLAYING","infoText":{"title":"Station 1","subText1":null},"mainArt":{"fullUrl":"https://f","largeUrl":"https://l"},"provider":{"providerName":"iHeartRadio"}}}]}'), { serial = 'SER1' })
 	check(radio.title == 'Station 1' and radio.artist == 'iHeartRadio' and radio.art == 'https://l', 'radio: station name, service as artist, 256 px art')
+
+	-- album art test: display only, six titled forms, then back to normal
+	do
+		local cmds0 = 0
+		w.AlexaLink.npCommand = function() cmds0 = cmds0 + 1 end
+		local finished
+		w.EchoPlayback.artTest(function(t) finished = t end)
+		local titles = {}
+		for _ = 1, 7 do
+			local m = lastNote(w, 'UPDATE_MEDIA_INFO', 5001)
+			if (m and titles[#titles] ~= m.TITLE) then titles[#titles + 1] = m.TITLE end
+			advance(20000)
+		end
+		check(titles[1] == 'Art test A' and titles[6] == 'Art test F' and finished and cmds0 == 0 and not w.EchoPlayback.artTesting, 'art test: A to F shown, nothing sent to the Echo: ' .. table.concat(titles, ','))
+	end
 
 	-- room behaviour
 	local roomSel = 0

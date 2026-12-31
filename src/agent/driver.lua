@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.30'
+DRIVER_VERSION = '2026.12.30.31'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -212,16 +212,21 @@ local function handleNpCommand(p)
 		if (dev == nil) then tell(id, 'ALEXA_RESULT', { REQ = req, CODE = '404', METHOD = '' }) return end
 		if (p.CMD == 'Stop') then
 			local t0 = AlexaNowMs()
-			-- stop, then "go home" so a screen Echo leaves the music screen
-			AlexaApi.stopDevice(dev, function(code, retryMs)
-				C4:SetTimer(1500, function()
-					AlexaApi.textCommand(dev, 'go home', function(homeCode)
-						tell(id, 'ALEXA_RESULT', { REQ = req, CODE = code and tostring(code) or '', RETRY_MS = retryMs and tostring(retryMs) or '',
-							METHOD = 'echo', WAIT_MS = '', AMAZON_MS = tostring(math.floor(AlexaNowMs() - t0)),
-							HOME = homeCode and tostring(homeCode) or '' })
-					end)
+			-- "go home" so a screen Echo leaves the music screen (the music is
+			-- already paused by the driver). Amazon limits routines sent close
+			-- together: on 429 try once more after the wait it asks for.
+			local function home(tries)
+				AlexaApi.textCommand(dev, 'go home', function(homeCode, retryMs)
+					if (homeCode == 429 and tries < 2) then
+						C4:SetTimer(math.max(3000, math.min(15000, tonumber(retryMs) or 5000)), function() home(tries + 1) end)
+						return
+					end
+					tell(id, 'ALEXA_RESULT', { REQ = req, CODE = homeCode and tostring(homeCode) or '', RETRY_MS = '',
+						METHOD = 'echo', WAIT_MS = '', AMAZON_MS = tostring(math.floor(AlexaNowMs() - t0)),
+						HOME = homeCode and tostring(homeCode) or '' })
 				end)
-			end)
+			end
+			C4:SetTimer(1500, function() home(1) end)
 			return
 		end
 		local function go()

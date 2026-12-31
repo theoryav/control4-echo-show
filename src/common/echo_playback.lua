@@ -125,6 +125,7 @@ function P.updateDashboard(force)
 end
 
 function P.updateMedia(force)
+	if (P.artTesting) then return end
 	local np = P.playbackOn() and P.np or nil
 	local playing = np and np.state ~= nil and np.state ~= ''
 	local m = {
@@ -169,6 +170,7 @@ end
 
 -- Now Playing screen: the current track as a one-item queue.
 function P.updateQueue()
+	if (P.artTesting) then return end
 	local np = P.playbackOn() and P.np or nil
 	local list = ''
 	if (np and np.state and np.state ~= '' and np.title) then
@@ -492,6 +494,46 @@ function P.received(cmd, params)
 	end
 	if (params.NAVID and params.SEQ) then reply(params, '') end
 	return handled
+end
+
+-- Album art test: shows several forms of the cover on the Now Playing screen,
+-- one after another, each titled "Art test A", "Art test B"..., so someone
+-- watching can say which one shows a picture. Display only: nothing is sent
+-- to the Echo. done(text) when finished.
+P.ART_STEP_MS = 20000
+function P.artTest(done)
+	local np = P.np or {}
+	local u = tostring(np.art or '')
+	if (u == '') then u = 'https://m.media-amazon.com/images/I/81H0otOQLOL._UL256_.jpg' end
+	local enc = P.safeUrl(u)
+	local plain = string.gsub(u, '%?.*$', '')
+	local b64 = enc
+	pcall(function() b64 = C4:Base64Encode(enc) end)
+	local variants = {
+		{ 'A', 'address as sent now', { IMAGEURL = enc } },
+		{ 'B', 'http instead of https', { IMAGEURL = (string.gsub(enc, '^https:', 'http:')) } },
+		{ 'C', 'picture stored in the driver', { IMAGEURL = 'controller://driver/echo_device/icons/device/device_300.png' } },
+		{ 'D', 'room style fields', { IMAGEURL = enc, LINE1 = 'Art test D', LINE2 = 'room style fields', LINE3 = '', LINE4 = '', MEDIATYPE = 'secondary', MERGE = 'False' } },
+		{ 'E', 'address Base64 encoded', { IMAGEURL = b64 } },
+		{ 'F', 'address without settings after ?', { IMAGEURL = plain } },
+	}
+	P.artTesting = true
+	local i = 0
+	local function step()
+		i = i + 1
+		local v = variants[i]
+		if (v == nil) then
+			P.artTesting = false
+			P.refreshUi(true)
+			if (done) then pcall(done, 'Art test finished: A to F shown ' .. (P.ART_STEP_MS / 1000) .. ' s each') end
+			return
+		end
+		local m = { TITLE = 'Art test ' .. v[1], ARTIST = v[2], ALBUM = '', GENRE = '' }
+		for k, val in pairs(v[3]) do m[k] = val end
+		pcall(function() C4:SendToProxy(P.cfg.binding, 'UPDATE_MEDIA_INFO', m, 'COMMAND', true) end)
+		P.artTimer = C4:SetTimer(P.ART_STEP_MS, function() P.artTimer = nil step() end)
+	end
+	step()
 end
 
 function P.report()

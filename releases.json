@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.30.31",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent: Stop on one Echo is now just \"go home\" (the driver pauses first), retried once when Amazon asks to wait.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.30.31",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.31/alexa_account_agent.c4z",
+          "sha256": "e14dfcd3431d204da17b6ea93383f0728f543e5d402848056308312bfac48dd9"
+        }
+      }
+    },
+    {
       "version": "2026.12.30.30",
       "status": "beta",
       "critical": false,

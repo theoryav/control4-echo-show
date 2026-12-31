@@ -5,7 +5,7 @@
 	<creator>Steven Stogrin</creator>
 	<created>12/30/2026 19:00</created>
 	<modified>12/30/2026 23:20</modified>
-	<version>2026123030</version>
+	<version>2026123031</version>
 	<control>lua_gen</control>
 	<controlmethod>ip</controlmethod>
 	<driver>DriverWorks</driver>
@@ -216,6 +216,10 @@
 			</property>
 		</properties>
 		<actions>
+			<action>
+				<name>Album Art Test (A to F, 20 s each)</name>
+				<command>ART_TEST</command>
+			</action>
 			<action>
 				<name>Read Now Playing</name>
 				<command>NP_READ</command>
