@@ -6,12 +6,10 @@
 	through the Alexa cloud, by way of the Alexa Account Agent, which holds the
 	one Amazon sign-in for the project.
 
-	Proxies: media_player (5001) makes the Echo a listen source in the room;
-	amplifier (5002) is the Echo's own speaker. Inside the driver, the media
-	player's Audio Out (4000) feeds the speaker's Audio In (3000), and the
-	speaker's room connection (7000) is the room's audio end point and volume.
-	Selecting the Echo turns the room's audio on, and the room's volume and
-	mute reach the Echo. Once, after the first init, the driver makes the
+	Proxy: media_player (5001), with its own room connection (7000, Audio
+	End-Point and Audio Volume): the Echo is a listen source that is also its
+	own speaker. Selecting it turns the room's audio on, and the room's volume
+	and mute reach the Echo through the same proxy. Once, after the first init, the driver makes the
 	connections that are still empty (RoomConnect below); it never replaces
 	one. Keypad button links, variables, events and
 	programming commands for Do Not Disturb and mute come from echo_controls.lua.
@@ -19,7 +17,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.12'
+DRIVER_VERSION = '2026.12.30.13'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -28,10 +26,7 @@ require('echo_volume')
 require('echo_controls')
 require('alexa_link')
 
-local BINDING_SOURCE = 5001   -- media_player proxy
-local BINDING_PROXY = 5002    -- amplifier proxy (speaker, volume)
-local BINDING_OUT = 4000      -- media player Audio Out
-local BINDING_IN = 3000       -- speaker Audio In
+local BINDING_PROXY = 5001    -- media_player proxy (source, volume, mute)
 local DEFAULT_OUTPUT = 7000
 local BINDING_ROOM = 7000
 local DEBUG_TIMEOUT_MS = 10 * 60 * 1000
@@ -187,15 +182,6 @@ function ReceivedFromProxy(idBinding, strCommand, tParams)
 	recordCommand(strCommand, tParams)
 	pcall(VolumeTest.note, strCommand, tParams)
 	if (EchoControls.received(idBinding, strCommand, tParams)) then return end
-	if (idBinding == BINDING_SOURCE) then
-		-- source proxy: no playback control yet; only power state
-		if (strCommand == 'ON' or strCommand == 'OFF') then
-			pcall(function() C4:SendToProxy(BINDING_SOURCE, strCommand, {}, 'NOTIFY') end)
-		else
-			dbg('source command not used yet: %s', strCommand)
-		end
-		return
-	end
 	if (idBinding ~= BINDING_PROXY) then return end
 	if (tonumber(tParams.OUTPUT)) then Link.output = tonumber(tParams.OUTPUT) end
 	local ok, err = pcall(function()
@@ -257,9 +243,8 @@ end
 --------------------------------------------------------------------------------
 -- Room connections. Once, at the end of the first OnDriverLateInit (and on
 -- demand with 'Connect to Room'), make the connections that are still empty:
---   media player Audio Out (4000) -> speaker Audio In (3000)
---   speaker Room Selection (7000) -> room Audio End-Point (AUDIO_SELECTION)
---   speaker Room Selection (7000) -> room Audio Volume (AUDIO_VOLUME)
+--   Room Selection - Output (7000) -> room Audio End-Point (AUDIO_SELECTION)
+--   Room Selection - Output (7000) -> room Audio Volume (AUDIO_VOLUME)
 -- A connection that already has a device is never replaced.
 --------------------------------------------------------------------------------
 
@@ -337,20 +322,17 @@ function RoomConnect.findTarget(list, kind)
 	return best
 end
 
--- Device ids of this driver's two proxies.
-function RoomConnect.proxies()
-	local function bound(b)
-		local id
-		pcall(function()
-			local t = C4:GetBoundConsumerDevices(0, b)
-			if (type(t) == 'table') then for k in pairs(t) do id = tonumber(k) break end end
-		end)
-		return id
-	end
-	return bound(BINDING_SOURCE), bound(BINDING_PROXY)
+-- Device id of this driver's proxy.
+function RoomConnect.proxy()
+	local id
+	pcall(function()
+		local t = C4:GetBoundConsumerDevices(0, BINDING_PROXY)
+		if (type(t) == 'table') then for k in pairs(t) do id = tonumber(k) break end end
+	end)
+	return id
 end
 
-function roomOf(proxy)
+local function roomOf(proxy)
 	local id
 	pcall(function() if (C4.GetRoomID and proxy) then id = tonumber(C4:GetRoomID(proxy)) end end)
 	if (not id or id == 0) then pcall(function() id = tonumber(C4:RoomGetId()) end) end
@@ -359,7 +341,7 @@ function roomOf(proxy)
 end
 
 function RoomConnect.room()
-	local _, spk = RoomConnect.proxies()
+	local spk = RoomConnect.proxy()
 	return spk and roomOf(spk), spk
 end
 
@@ -384,19 +366,9 @@ local function show(text)
 end
 
 function RoomConnect.run()
-	local src, spk = RoomConnect.proxies()
+	local spk = RoomConnect.proxy()
 	if (spk == nil) then show('Not connected - could not find this driver in the project') return false end
 	local done, notes = {}, {}
-	-- 1. inside the driver: Audio Out -> Audio In
-	if (src) then
-		local p = providerOf(spk, BINDING_IN)
-		if (p == false) then
-			local ok = pcall(function() C4:Bind(src, BINDING_OUT, spk, BINDING_IN, 'STEREO') end)
-			if (ok) then done[#done + 1] = 'source to speaker' else notes[#notes + 1] = 'source to speaker failed' end
-		elseif (p == nil) then notes[#notes + 1] = 'source to speaker: check Connections'
-		end
-	end
-	-- 2. the room
 	local room = roomOf(spk)
 	if (room == nil) then
 		show('Not connected to the room - could not find the room. Run Connect to Room, or connect it in Connections')

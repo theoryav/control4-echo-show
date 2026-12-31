@@ -2,8 +2,23 @@
   "family": "echo-show",
   "releases": [
     {
-      "version": "2026.12.30.12",
+      "version": "2026.12.30.13",
       "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device: single device again (2026.12.30.12 withdrawn). Test build for the room's volume slider: adds a speaker-level output (Speaker Out, class SPEAKER, not line level) beside the line-level Audio Out, and marks the room output as not line level. Current Version shows the release status. Installs over 2026.12.30.11; if the room still sends no levels, delete and re-add.",
+      "files": {
+        "echo_device.c4z": {
+          "version": "2026.12.30.13",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.13/echo_device.c4z",
+          "sha256": "85c47499721e7a3131d5a543f04c4e1cac13e9a19f0dcd255c3a14d18dcc3798"
+        }
+      }
+    },
+    {
+      "version": "2026.12.30.12",
+      "status": "withdrawn",
       "critical": false,
       "published": "2026-12-31",
       "stable_since": null,

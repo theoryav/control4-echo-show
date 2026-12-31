@@ -343,7 +343,7 @@ run(1000)
 check(dot.PersistData.alexaDevice == 'Test Dot', 'volume: choice stored')
 check(dot.Properties['Status'] == 'Connected', 'volume: Connected')
 check(dot.Echo.shown == 20, 'volume: shows the Dot volume (20)')
-check(lastNote(dot, 'VOLUME_LEVEL_CHANGED', 5002).LEVEL == 20, 'volume: proxy told 20')
+check(lastNote(dot, 'VOLUME_LEVEL_CHANGED', 5001).LEVEL == 20, 'volume: proxy told 20')
 check(dot.Properties['Do Not Disturb'] == 'Off', 'volume: Do Not Disturb Off')
 setProp(studio, 'Alexa Device', 'Test Studio')
 run(1000)
@@ -352,36 +352,36 @@ check(studio.Echo.shown == 40, 'second volume driver: Studio at 40')
 -------------------------------------------------------------------------------
 -- 3. Volume and mute through the agent
 -------------------------------------------------------------------------------
-dot.ReceivedFromProxy(5002, 'PULSE_VOL_UP', { OUTPUT = 7000 })
+dot.ReceivedFromProxy(5001, 'PULSE_VOL_UP', { OUTPUT = 7000 })
 check(dot.Echo.shown == 25, 'volume: tap shows 25 at once')
 run(1000)
 check(vol.DOT00001 == 25, 'volume: Dot set to 25 through the agent')
 check(vol.STUDIO01 == 40, 'volume: Studio untouched')
-dot.ReceivedFromProxy(5002, 'SET_VOLUME_LEVEL', { LEVEL = 55, OUTPUT = 7000 })
+dot.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = 55, OUTPUT = 7000 })
 run(1000)
 check(vol.DOT00001 == 55, 'volume: slider 55')
-dot.ReceivedFromProxy(5002, 'MUTE_ON', { OUTPUT = 7000 })
-check(lastNote(dot, 'MUTE_CHANGED', 5002).MUTE == 'True', 'volume: mute shown at once')
+dot.ReceivedFromProxy(5001, 'MUTE_ON', { OUTPUT = 7000 })
+check(lastNote(dot, 'MUTE_CHANGED', 5001).MUTE == 'True', 'volume: mute shown at once')
 run(1000)
 check(muted.DOT00001 == true, 'volume: Dot muted (real mute)')
 check(dot.vars.MUTED == '1', 'volume: MUTED variable')
-dot.ReceivedFromProxy(5002, 'MUTE_OFF', {})
+dot.ReceivedFromProxy(5001, 'MUTE_OFF', {})
 run(1000)
 check(muted.DOT00001 == false, 'volume: unmuted')
 
 -- Hold ramps and stops
 dot.Properties['Volume Step'] = '2'
-dot.ReceivedFromProxy(5002, 'START_VOL_DOWN', {})
+dot.ReceivedFromProxy(5001, 'START_VOL_DOWN', {})
 for _ = 1, 4 do advance(350) amazon() end
-dot.ReceivedFromProxy(5002, 'STOP_VOL_DOWN', {})
+dot.ReceivedFromProxy(5001, 'STOP_VOL_DOWN', {})
 local released = dot.Echo.shown
 run(3000)
 check(released < 55 and vol.DOT00001 == released, 'volume: hold ramps down and the Echo ends at the released level')
 dot.Properties['Volume Step'] = '5'
 
 -- Requests from two drivers go to Amazon one at a time
-dot.ReceivedFromProxy(5002, 'SET_VOLUME_LEVEL', { LEVEL = 33 })
-studio.ReceivedFromProxy(5002, 'SET_VOLUME_LEVEL', { LEVEL = 44 })
+dot.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = 33 })
+studio.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = 44 })
 advance(10)
 check(count('/speakerVolume') == 1, 'agent: one request with Amazon at a time')
 run(2000)
@@ -402,7 +402,7 @@ local polls = countSeen(seen, 'allDeviceVolumes')
 check(polls >= 1 and polls <= 4, 'feedback: one volume read per poll for every Echo (' .. polls .. ' in 35 s)')
 
 -- A push can't undo a press
-dot.ReceivedFromProxy(5002, 'SET_VOLUME_LEVEL', { LEVEL = 70 })
+dot.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = 70 })
 dot.ExecuteCommand('ALEXA_STATE', { LABEL = 'Test Dot', VOLUME = '61', MUTED = 'False', DND = 'True' })
 check(dot.Echo.shown == 70, 'feedback: a stale push does not pull the level back')
 run(2000)
@@ -473,13 +473,13 @@ check(show.EchoReport():find('Do Not Disturb  : Off', 1, true) ~= nil, 'show: re
 -------------------------------------------------------------------------------
 run(10000)
 refuseDirect = true
-studio.ReceivedFromProxy(5002, 'SET_VOLUME_LEVEL', { LEVEL = 12 })
+studio.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = 12 })
 run(2000)
 check(vol.STUDIO01 == 12, 'fallback: refused direct call retried as a routine')
 check(studio.EchoDeviceReport():find('routine', 1, true) ~= nil, 'fallback: driver reports routine')
 refuseDirect = false
 run(10000)
-dot.ReceivedFromProxy(5002, 'SET_VOLUME_LEVEL', { LEVEL = 50 })
+dot.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = 50 })
 advance(10)
 local q = find('/speakerVolume')
 check(q ~= nil, 'direct still used for the Dot')
@@ -496,19 +496,19 @@ check(vol.DOT00001 == 50, '429: sent after Retry-After')
 -------------------------------------------------------------------------------
 run(10000)
 byFile['alexa_account_agent.c4z'] = {}
-dot.ReceivedFromProxy(5002, 'SET_VOLUME_LEVEL', { LEVEL = 10 })
+dot.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = 10 })
 run(1000)
 check(vol.DOT00001 == 50, 'no agent: nothing sent')
 check(dot.Echo.setting ~= true, 'no agent: nothing left hanging')
 byFile['alexa_account_agent.c4z'] = { [30] = 'alexa_account_agent.c4z' }
 dot.ExecuteCommand('RECONNECT', {})
 run(12000)
-dot.ReceivedFromProxy(5002, 'SET_VOLUME_LEVEL', { LEVEL = 15 })
+dot.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = 15 })
 run(2000)
 check(vol.DOT00001 == 15, 'agent back: volume works again')
 -- The agent never answers (e.g. it is reloading): the request times out
 drivers[30] = nil
-dot.ReceivedFromProxy(5002, 'SET_VOLUME_LEVEL', { LEVEL = 18 })
+dot.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = 18 })
 advance(34000) -- up to 3 s of slow gap (after the 429), then the 30 s timeout
 check(dot.Echo.setting ~= true, 'agent silent: request times out after 30 s')
 drivers[30] = agent
@@ -518,7 +518,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.30.9' and dot.DRIVER_VERSION == '2026.12.30.12' and show.DRIVER_VERSION == '2026.12.30.4', 'versions (agent .9, Show .4, Echo Device .12)')
+check(agent.DRIVER_VERSION == '2026.12.30.9' and dot.DRIVER_VERSION == '2026.12.30.13' and show.DRIVER_VERSION == '2026.12.30.4', 'versions (agent .9, Show .4, Echo Device .11)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -653,7 +653,7 @@ start(sh) advance(50) amazon() advance(50)
 check(sh.Properties['Alexa Refresh Token'] == 'Atnr|show-token', 'other account: Show keeps its own sign-in')
 check(sh.AccountMode() == 'own', 'other account: Show stays on its own sign-in')
 
--- 11. Room connections (Echo Device: media player + speaker).
+-- 11. Room connections (Echo Device: one media player proxy).
 resetWorld()
 local function roomWorld(opts)
 	opts = opts or {}
@@ -664,10 +664,9 @@ local function roomWorld(opts)
 	if (opts.volumeTaken) then providers[4013] = 98 end
 	function v.C4:GetBoundConsumerDevices(dev, b)
 		if (dev == 0 and b == 5001) then return { [41] = 'Echo Device' } end
-		if (dev == 0 and b == 5002) then return { [42] = 'Echo Device Speaker' } end
 		return {}
 	end
-	function v.C4:GetRoomID(p) return (p == 42) and 70 or 0 end
+	function v.C4:GetRoomID(p) return (p == 41) and 70 or 0 end
 	function v.C4:GetBindingsByDevice(room)
 		if (room ~= 70 or opts.unreadable) then return nil end
 		return { bindings = {
@@ -680,13 +679,12 @@ local function roomWorld(opts)
 		} }
 	end
 	function v.C4:GetBoundProviderDevice(dev, b)
-		if (dev == 42 and b == 3000) then return providers.internal or 0 end
 		if (dev == 70) then return providers[b] or 0 end
 		return 0
 	end
 	function v.C4:Bind(pd, pb, cd, cb, cls)
 		binds[#binds + 1] = { pd, pb, cd, cb, cls }
-		if (cd == 70) then providers[cb] = pd elseif (cd == 42) then providers.internal = pd end
+		if (cd == 70) then providers[cb] = pd end
 	end
 	return v
 end
@@ -698,34 +696,32 @@ local function hasBind(v, pd, pb, cd, cb, cls)
 end
 local rv = roomWorld()
 start(rv) advance(100)
-check(hasBind(rv, 41, 4000, 42, 3000, 'STEREO'), 'room: source Audio Out connected to speaker Audio In')
-check(hasBind(rv, 42, 7000, 70, 4011, 'AUDIO_SELECTION'), 'room: speaker is the room Audio End-Point 1')
-check(hasBind(rv, 42, 7000, 70, 4013, 'AUDIO_VOLUME'), 'room: speaker is the room Audio Volume 1')
-check(#rv.binds == 3, 'room: nothing else connected (not End-Point 2 or video)')
+check(hasBind(rv, 41, 7000, 70, 4011, 'AUDIO_SELECTION'), 'room: Echo is the room Audio End-Point 1')
+check(hasBind(rv, 41, 7000, 70, 4013, 'AUDIO_VOLUME'), 'room: Echo is the room Audio Volume 1')
+check(#rv.binds == 2, 'room: nothing else connected (not End-Point 2 or video)')
 check(string.find(rv.Properties['Room Connections'] or '', 'Connected:', 1, true) == 1 and not string.find(rv.Properties['Room Connections'], ';', 1, true), 'room: status lists what was connected: ' .. tostring(rv.Properties['Room Connections']))
 check(rv.PersistData.roomConnectDone == true, 'room: runs once (remembered)')
--- reboot after a connection was removed: not made again; the action does it
 local again = roomWorld()
 again.PersistData = { roomConnectDone = true }
 start(again) advance(100)
 check(#again.binds == 0, 'room: not reconnected after a reboot')
 again.ExecuteCommand('ROOM_CONNECT', {})
-check(#again.binds == 3, 'room: Connect to Room action makes the empty connections')
--- room already has an audio end point and volume device: left alone
+check(#again.binds == 2, 'room: Connect to Room action makes the empty connections')
 local taken = roomWorld({ endpointTaken = true, volumeTaken = true })
 start(taken) advance(100)
-check(not hasBind(taken, 42, 7000, 70, 4011, 'AUDIO_SELECTION') and not hasBind(taken, 42, 7000, 70, 4013, 'AUDIO_VOLUME'), 'room: never replaces existing room devices')
+check(#taken.binds == 0, 'room: never replaces existing room devices')
 check(string.find(taken.Properties['Room Connections'] or '', 'already has', 1, true) ~= nil, 'room: status says the room already has a device')
--- room bindings unreadable: no guess
+local half = roomWorld({ endpointTaken = true })
+start(half) advance(100)
+check(#half.binds == 1 and hasBind(half, 41, 7000, 70, 4013, 'AUDIO_VOLUME'), 'room: fills only the empty one (volume) when the end point is taken')
 local blind = roomWorld({ unreadable = true })
 start(blind) advance(100)
-check(not hasBind(blind, 42, 7000, 70, 4011, 'AUDIO_SELECTION') and string.find(blind.Properties['Room Connections'] or '', 'Connections', 1, true) ~= nil, 'room: unreadable room -> asks to connect by hand')
--- volume on the speaker proxy, feedback to the room output; source proxy only does power
-rv.ReceivedFromProxy(5002, 'SET_VOLUME_LEVEL', { LEVEL = '20', OUTPUT = '7000' })
-check(rv.Link.output == 7000, 'room: speaker OUTPUT tracked (7000)')
+check(#blind.binds == 0 and string.find(blind.Properties['Room Connections'] or '', 'Connections', 1, true) ~= nil, 'room: unreadable room -> asks to connect by hand')
+rv.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = '20', OUTPUT = '7000' })
+check(rv.Link.output == 7000, 'room: OUTPUT tracked (7000)')
 local n0 = #rv.notes
 rv.ReceivedFromProxy(5001, 'ON', {})
-check(rv.notes[#rv.notes] and rv.notes[#rv.notes].b == 5001 and rv.notes[#rv.notes].cmd == 'ON', 'room: source ON acknowledged')
+check(rv.notes[#rv.notes] and rv.notes[#rv.notes].b == 5001 and rv.notes[#rv.notes].cmd == 'ON', 'room: ON acknowledged')
 rv.ReceivedFromProxy(5001, 'PLAY', {})
 check(#rv.notes == n0 + 1, 'room: no fake playback handling')
 
@@ -745,7 +741,7 @@ do
 	function rv.C4:SendToDevice(target, cmd, params)
 		if (target == 70 and cmd == 'SET_VOLUME_LEVEL') then
 			sent = params.LEVEL
-			rv.ReceivedFromProxy(5002, 'SET_VOLUME_LEVEL', { LEVEL = params.LEVEL, OUTPUT = '7000' })
+			rv.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = params.LEVEL, OUTPUT = '7000' })
 		end
 	end
 	results = {}
