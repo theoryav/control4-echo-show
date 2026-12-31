@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Echo Device</h1>
-<p>Version 2026.12.31.32 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.31.33 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>An Amazon Echo without Fire TV (Echo, Echo Dot, Echo Studio, Echo Show...) as a listen source in its Control4 room, with volume, mute and Do Not Disturb. Selecting the Echo turns the room's audio on, and the room's volume slider, buttons and mute then control the Echo. With Control Mode set to Volume and Playback it also shows and controls what the Echo plays. It uses Amazon's Alexa web service through the <strong>Alexa Account Agent</strong>, which holds the Amazon sign-in.</p>
 <div class="note">This uses Amazon's Alexa web service, which Amazon does not publish. An Amazon change can stop it working.</div>
@@ -124,6 +124,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.31.33 - The 30 s wait after a stop only holds back the music that was stopped: a different Amazon session (new music by voice or in the app) turns the room on straight away. Report line "Session". Needs Alexa Account Agent 2026.12.31.47.</li>
 <li>2026.12.31.32 - After an init, update or reboot, an Echo already playing turns its room on at the first read (Room Follows Echo).</li>
 <li>2026.12.31.31 - Fixed: music started by voice or in the app within 30 s after the room was turned off never turned the room back on (Room Follows Echo waited out the quiet time and then forgot). The room now follows on the first read after the quiet time if the Echo is still playing.</li>
 <li>2026.12.31.30 - Documentation: every property and action named in full.</li>

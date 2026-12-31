@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.67",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.47 + Echo Device 2026.12.31.33: a new Amazon session right after a stop turns the room on straight away.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.47",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.67/alexa_account_agent.c4z",
+          "sha256": "d76163024ea517de243b90fb42495e02f457ce52b848d78a8dc44424a0645ad8"
+        },
+        "echo_device.c4z": {
+          "version": "2026.12.31.33",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.67/echo_device.c4z",
+          "sha256": "6ba5521eb690b26a5862fedd4f7ee5dde2d3e5580a09de7d2d879a66692ef549"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.66",
       "status": "beta",
       "critical": false,

@@ -333,6 +333,7 @@ function P.apply(p)
 	local np = { state = p.STATE or '' }
 	if (np.state ~= '') then
 		np.title, np.artist, np.album = p.TITLE, p.ARTIST, p.ALBUM
+		np.task = (p.TASK ~= nil and p.TASK ~= '') and p.TASK or nil
 		np.art, np.provider = p.ART, p.PROVIDER
 		np.length, np.position, np.at = tonumber(p.LENGTH), tonumber(p.POSITION), os.time()
 		np.next, np.previous = (p.NEXT == 'True'), (p.PREVIOUS == 'True')
@@ -651,8 +652,12 @@ function P.follow()
 	if (not P.playbackOn() or setting('Room Follows Echo') ~= 'On') then return end
 	-- music seen playing always brings the room back: if it starts during the
 	-- quiet time after a stop, the room follows on the first read after it
-	if (P.stoppedAt and os.time() - P.stoppedAt < QUIET_AFTER_STOP_S) then P.followPending = true return end
+	-- the wait only holds back the music that was stopped: a different Amazon
+	-- session (new music by voice or in the app) follows straight away
+	local newSession = P.np and P.np.task and P.stoppedTask and P.np.task ~= P.stoppedTask
+	if (P.stoppedAt and os.time() - P.stoppedAt < QUIET_AFTER_STOP_S and not newSession) then P.followPending = true return end
 	P.followPending = nil
+	local why = newSession and (P.stoppedAt and os.time() - P.stoppedAt < QUIET_AFTER_STOP_S) and ' (new session right after a stop)' or ''
 	local room = P.cfg.room and P.cfg.room()
 	local src = P.cfg.source and P.cfg.source()
 	if (room == nil or src == nil) then return end
@@ -663,7 +668,7 @@ function P.follow()
 	if (sel ~= nil and sel ~= 0 and not fromGroup) then P.note('Echo playing; room is on another source, left alone') return end
 	P.followedAt = os.time()
 	C4:SendToDevice(room, 'SELECT_AUDIO_DEVICE', { deviceid = tostring(src) })
-	P.note('Echo started playing; room turned on with Echo Device')
+	P.note('Echo started playing; room turned on with Echo Device' .. why)
 end
 
 -- Start the first Recently Played item. done(code)
@@ -777,6 +782,7 @@ end
 function P.stopMusic(why)
 	if (P.np == nil or P.np.state ~= 'PLAYING') then P.note(why .. '; nothing playing') return end
 	P.stoppedAt = os.time()
+	P.stoppedTask = P.np.task
 	P.command('Pause', function(code)
 		AlexaLink.npCommand('Stop', function(code2, _, info)
 			P.note(string.format('%s; paused (HTTP %s), stop (HTTP %s), go home (HTTP %s)', why, tostring(code), tostring(code2),
@@ -952,6 +958,10 @@ function P.report()
 		'Agent pushes    : ' .. tostring(P.pushes or 0) .. (P.pushAt and (' (last ' .. os.date('%H:%M:%S', P.pushAt) .. ')') or ''),
 		'Last command    : ' .. tostring(P.lastCommand or 'none'),
 		'Last mode press : ' .. tostring(P.lastMode or 'none'),
+		'Session         : ' .. (function()
+			local function tail(t) t = tostring(t or '') return (#t > 4) and ('...' .. t:sub(-4)) or (t ~= '' and t or 'none') end
+			return tail(P.np and P.np.task) .. ' | stopped: ' .. tail(P.stoppedTask)
+		end)(),
 		'Room watched    : ' .. tostring(P.watchedRoom ~= nil) .. ' (follows: ' .. tostring(setting('Room Follows Echo')) ..
 			', off: ' .. tostring(setting('When Room Turns Off')) .. ', on: ' .. tostring(setting('When Room Turns On')) .. ')',
 		'Room on volume  : ' .. (function() local v, w = P.onVolume() return v and (tostring(v) .. ' (' .. w .. ')') or 'leave as is' end)() ..

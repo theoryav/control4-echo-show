@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.46'
+DRIVER_VERSION = '2026.12.31.47'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -303,6 +303,7 @@ local function npMessage(m, np)
 		m.PLAYPAUSE = np.playPause and 'True' or 'False'
 		m.SHUFFLE, m.REPEAT = tostring(np.shuffle or ''), tostring(np['repeat'] or '')
 		m.THUMBS_UP, m.THUMBS_DOWN = tostring(np.thumbsUp or ''), tostring(np.thumbsDown or '')
+		m.TASK = tostring(np.task or '') -- Amazon's session id: new music gets a new one
 	end
 	return m
 end
