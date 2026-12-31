@@ -524,7 +524,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.30' and dot.DRIVER_VERSION == '2026.12.31.27' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.30, Show .24, Echo Device 2026.12.31.27)')
+check(agent.DRIVER_VERSION == '2026.12.31.31' and dot.DRIVER_VERSION == '2026.12.31.27' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.31, Show .24, Echo Device 2026.12.31.27)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1539,6 +1539,8 @@ do
 	check(#sel == 0, 'room put back: a room just turned off waits (a move may still be under way)')
 	A.Agent.relinkRooms(nil, nil, 1013)
 	check(#sel == 1, 'room put back: still off 12 s later with its Echo playing -> put back')
+	local m = A.Agent.maskIds('{"id":{"deviceSerialNumber":"858572aabbccdd00e6","deviceType":"A2IVLV5VM2W81"}}')
+	check(not string.find(m, '858572', 1, true) and string.find(m, 'e6', 1, true), 'report: an app sign-in serial is masked to its last 2 characters')
 	A.C4.SendToDevice, A.AlexaApi.cast = tellWas, castWas
 	A.Agent.links, A.Agent.clusters = {}, {}
 	A.C4Groups.create = realCreate

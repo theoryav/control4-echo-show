@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.30'
+DRIVER_VERSION = '2026.12.31.31'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -1434,8 +1434,19 @@ maskIds = function(text)
 	if (Alexa.customerId and #tostring(Alexa.customerId) > 4) then
 		text = string.gsub(text, plain(tostring(Alexa.customerId)), '<customer>')
 	end
+	-- the Alexa app sign-ins (this agent's own included) and anything else that
+	-- still looks like a serial
+	for _, a in ipairs(AlexaApi.appIdentities or {}) do
+		if (a.serial and #tostring(a.serial) > 4) then
+			text = string.gsub(text, plain(tostring(a.serial)), '<app ' .. string.sub(tostring(a.serial), -2) .. '>')
+		end
+	end
+	local saved = PersistData and PersistData.alexaAppSerial
+	if (saved and #tostring(saved) > 4) then text = string.gsub(text, plain(tostring(saved)), '<app ' .. string.sub(tostring(saved), -2) .. '>') end
+	text = string.gsub(text, '("deviceSerialNumber":")(%w+)(%w%w)"', function(a, _, b) return a .. '<serial ' .. b .. '>"' end)
 	return text
 end
+Agent.maskIds = maskIds
 
 local function probeEncode(v)
 	return (tostring(v):gsub('[^%w%-%._~]', function(c) return string.format('%%%02X', string.byte(c)) end))

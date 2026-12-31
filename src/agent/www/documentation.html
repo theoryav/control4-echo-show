@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Alexa Account Agent</h1>
-<p>Version 2026.12.31.30 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.31.31 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>Holds the Amazon sign-in for every Echo driver in the project: <strong>Echo Show with FireTV</strong> and <strong>Echo Device</strong>. Add one agent, sign in once, and each Echo driver picks its Echo from a list.</p>
 <ul>
@@ -69,6 +69,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.31.31 - Reports now hide every serial number in move requests, including the agent's own Alexa app sign-in.</li>
 <li>2026.12.31.30 - A room follows whether its Echo really plays: when a room in a speaker group is turned off but its Echo cannot be dropped from the music (no move possible, refused or failed), the room is put back on the group's source within a few seconds. Only the Control4 room selection changes; nothing is sent to Amazon. Report line "Room put back".</li>
 <li>2026.12.31.29 - Fixed: making a C4 group was refused by Amazon (wrong value in the request's category field).</li>
 <li>2026.12.31.28 - New read-only Signed In Since: the date and time of the sign-in (unknown for a sign-in made before this version or a token entered by hand) and when it last connected; also shown in the Alexa Sign-in tab and the report. After Sign Out, an Echo Show with FireTV's own sign-in is no longer taken over automatically (use the action Use Sign-in From Echo Show with FireTV to do it by hand).</li>
