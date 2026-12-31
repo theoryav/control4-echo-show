@@ -64,6 +64,11 @@ local function ok2xx(code) return code ~= nil and code >= 200 and code < 300 end
 local function roomSelected(room)
 	local v
 	pcall(function() v = tonumber(C4:GetDeviceVariable(room, 1000)) end)
+	-- a source that was deleted from the project still shows here: count the room as free
+	if (v and v ~= 0 and C4.GetDeviceDisplayName) then
+		local ok, name = pcall(C4.GetDeviceDisplayName, C4, v)
+		if (ok and (name == nil or name == '')) then return 0 end
+	end
 	return v
 end
 

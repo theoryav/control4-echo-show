@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.24",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device: a room whose selected source was deleted from the project counts as free, so it can follow its Echo or join a speaker group. Same layout as 2026.12.31.23 (no re-add). Needs Alexa Account Agent 2026.12.31.7.",
+      "files": {
+        "echo_device.c4z": {
+          "version": "2026.12.31.24",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.24/echo_device.c4z",
+          "sha256": "941ca6de55f392a03c69d8e8841da6a28468af0ae9db64a8516e0288879beb8a"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.23",
       "status": "beta",
       "critical": false,
