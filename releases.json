@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.27",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.9: when a room turns off, the music is moved to the Echo or saved group exactly as Amazon lists it for the playing music (the shorter request was refused). The agent report shows Amazon's answer when a move fails.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.9",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.27/alexa_account_agent.c4z",
+          "sha256": "fa25afe4ec8183452eb17e5ebd9c3dc75efae6233a0cf74db34f139e13693455"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.26",
       "status": "beta",
       "critical": false,

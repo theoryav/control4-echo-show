@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.8'
+DRIVER_VERSION = '2026.12.31.9'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -465,6 +465,7 @@ function Agent.moveTarget(leaderId)
 	return nil, task
 end
 
+local maskIds
 function Agent.moveToRoomsOn(leaderId, on)
 	local target, task = Agent.moveTarget(leaderId)
 	if (target == nil) then
@@ -472,11 +473,17 @@ function Agent.moveToRoomsOn(leaderId, on)
 		dbg('%s', Agent.lastLinkNote)
 		return
 	end
-	AlexaApi.cast(task, target, function(code)
-		Agent.lastLinkNote = string.format('%s one room off: music moved to %s (HTTP %s)', os.date('%H:%M:%S'), tostring(target.label), tostring(code))
+	local leader = Agent.consumers[leaderId]
+	local dev = leader and leader.label and Agent.devs[leader.label]
+	AlexaApi.cast(task, target, function(code, how, body)
+		local okMove = code and code >= 200 and code < 300
+		local why = ''
+		if (not okMove and body and body ~= '') then why = ', Amazon said: ' .. string.sub(maskIds(tostring(body)), 1, 160) end
+		Agent.lastLinkNote = string.format('%s one room off: %s %s (HTTP %s, target %s%s)', os.date('%H:%M:%S'),
+			okMove and 'music moved to' or 'could not move music to', tostring(target.label), tostring(code), tostring(how), why)
 		dbg('%s', Agent.lastLinkNote)
-		if (code and code >= 200 and code < 300) then C4:SetTimer(3000, function() if (Agent.npCheck) then pcall(Agent.npCheck) end end) end
-	end)
+		if (okMove) then C4:SetTimer(3000, function() if (Agent.npCheck) then pcall(Agent.npCheck) end end) end
+	end, dev)
 end
 
 Agent.roomOffTimers = Agent.roomOffTimers or {}
@@ -766,7 +773,7 @@ local NP_PATHS = {
 	providers = function(dev) return '/api/music/allowedProviders' end,
 }
 
-local function maskIds(text)
+maskIds = function(text)
 	text = tostring(text or '')
 	local function plain(x) return (string.gsub(x, '[%^%$%(%)%%%.%[%]%*%+%-%?]', '%%%0')) end
 	for _, d in ipairs(Alexa.devices or {}) do

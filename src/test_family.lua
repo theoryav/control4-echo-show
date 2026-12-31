@@ -1462,6 +1462,12 @@ do
 	check(#casts == 0 and string.find(A.Agent.lastLinkNote or '', 'keeps playing', 1, true), 'room off: no Echo or saved group matches -> every Echo keeps playing')
 	local cb = A.AlexaApi.castBody('TS1', { serial = 'G2', deviceType = 'TG', members = { { serial = 'E1', deviceType = 'T1' } } })
 	check(string.find(cb, '"taskSessionId":"TS1"', 1, true) and string.find(cb, 'NPClusterEndpoint', 1, true) and string.find(cb, '"memberList":[', 1, true), 'cast: request body for a saved group')
+	local tl = '{"targetList":[{"castEligibility":{"classification":"UNCONSTRAINED","reasonCode":null},"endpoint":{"__type":"NPClusterEndpoint:x","clusterType":"CUSTOMER_MRM","encryptedFriendlyName":"a}b","id":{"deviceSerialNumber":"G2","deviceType":"TG"},"memberList":[{"deviceSerialNumber":"E1"}]}},{"castEligibility":{"classification":"DISALLOWED","reasonCode":"X"},"endpoint":{"__type":"NPSingletonEndpoint:x","encryptedFriendlyName":"q","id":{"deviceSerialNumber":"E2","deviceType":"T2"}}}]}'
+	local ep, cls = A.AlexaApi.targetEndpoint(tl, 'G2')
+	check(ep and string.find(ep, '"encryptedFriendlyName":"a}b"', 1, true) and string.sub(ep, -2) == ']}' and cls == 'UNCONSTRAINED', 'cast: the group endpoint is taken exactly as Amazon lists it')
+	local ep2, cls2 = A.AlexaApi.targetEndpoint(tl, 'E2')
+	check(ep2 and string.find(ep2, '"E2"', 1, true) and cls2 == 'DISALLOWED', 'cast: a singleton endpoint and its eligibility are found')
+	check(A.AlexaApi.targetEndpoint(tl, 'ZZ') == nil, 'cast: an Echo not in the targets list is not found')
 	A.AlexaApi.cast = realCast
 	A.Agent.consumers[503] = nil
 	A.C4.SendToDevice = realTell

@@ -747,12 +747,65 @@ function AlexaApi.castBody(task, target)
 	end
 	return string.format('{"taskSessionId":"%s","targetEndpointList":[%s]}', jsonEscape(tostring(task)), ep)
 end
-function AlexaApi.cast(task, target, done)
-	withSession(function(ok)
-		if (not ok) then done(nil) return end
-		alexaRequest('POST', alexaBase() .. '/api/np/cast-media-session', AlexaApi.castBody(task, target), webHeaders(true), function(code)
-			done(code)
-		end, true)
+-- The JSON object that starts at position i of text (strings and nesting respected).
+local function jsonObjectAt(text, i)
+	local depth, inStr, esc = 0, false, false
+	for j = i, #text do
+		local ch = string.sub(text, j, j)
+		if (inStr) then
+			if (esc) then esc = false elseif (ch == '\\') then esc = true elseif (ch == '"') then inStr = false end
+		elseif (ch == '"') then inStr = true
+		elseif (ch == '{') then depth = depth + 1
+		elseif (ch == '}') then depth = depth - 1 if (depth == 0) then return string.sub(text, i, j) end
+		end
+	end
+	return nil
+end
+
+-- From a list-targets answer: the endpoint whose own id is the target's serial,
+-- exactly as Amazon wrote it, and its cast eligibility.
+function AlexaApi.targetEndpoint(body, serial)
+	body = tostring(body or '')
+	local from = 1
+	while (true) do
+		local s = string.find(body, '"endpoint"%s*:%s*{', from)
+		if (s == nil) then return nil end
+		local open = string.find(body, '{', s, true)
+		local ep = jsonObjectAt(body, open)
+		if (ep == nil) then return nil end
+		local data = AlexaJsonDecode(ep)
+		if (type(data) == 'table' and type(data.id) == 'table' and tostring(data.id.deviceSerialNumber) == tostring(serial)) then
+			local before = string.sub(body, math.max(1, s - 200), s)
+			local class = string.match(before, '.*"classification"%s*:%s*"([%u_]+)"')
+			return ep, class
+		end
+		from = open + #ep
+	end
+end
+
+function AlexaApi.castRaw(task, endpointJson)
+	return string.format('{"taskSessionId":"%s","targetEndpointList":[%s]}', jsonEscape(tostring(task)), endpointJson)
+end
+
+-- Move a playing session. dev = an Echo in the session (asks Amazon for the
+-- targets it offers); the target's endpoint is sent exactly as listed there.
+function AlexaApi.cast(task, target, done, dev)
+	local function send(body, how)
+		withSession(function(ok)
+			if (not ok) then done(nil, how) return end
+			alexaRequest('POST', alexaBase() .. '/api/np/cast-media-session', body, webHeaders(true), function(code, rbody)
+				done(code, how, rbody)
+			end, true)
+		end)
+	end
+	if (dev == nil or dev.serial == nil) then send(AlexaApi.castBody(task, target), 'built') return end
+	AlexaApi.get('/api/np/list-targets?deviceSerialNumber=' .. dev.serial .. '&deviceType=' .. dev.deviceType ..
+		'&taskSessionId=' .. urlencode(tostring(task)), function(code, body)
+		local ep, class = nil, nil
+		if (code == 200) then ep, class = AlexaApi.targetEndpoint(body, target.serial) end
+		if (ep == nil) then send(AlexaApi.castBody(task, target), 'built (not in targets, HTTP ' .. tostring(code) .. ')') return end
+		if (class == 'DISALLOWED') then done(nil, 'Amazon does not allow moving there now') return end
+		send(AlexaApi.castRaw(task, ep), 'listed' .. (class and (' ' .. class) or ''))
 	end)
 end
 
