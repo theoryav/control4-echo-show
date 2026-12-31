@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.27'
+DRIVER_VERSION = '2026.12.30.29'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -212,9 +212,15 @@ local function handleNpCommand(p)
 		if (dev == nil) then tell(id, 'ALEXA_RESULT', { REQ = req, CODE = '404', METHOD = '' }) return end
 		if (p.CMD == 'Stop') then
 			local t0 = AlexaNowMs()
+			-- stop, then "go home" so a screen Echo leaves the music screen
 			AlexaApi.stopDevice(dev, function(code, retryMs)
-				tell(id, 'ALEXA_RESULT', { REQ = req, CODE = code and tostring(code) or '', RETRY_MS = retryMs and tostring(retryMs) or '',
-					METHOD = 'echo', WAIT_MS = '', AMAZON_MS = tostring(math.floor(AlexaNowMs() - t0)) })
+				C4:SetTimer(1500, function()
+					AlexaApi.textCommand(dev, 'go home', function(homeCode)
+						tell(id, 'ALEXA_RESULT', { REQ = req, CODE = code and tostring(code) or '', RETRY_MS = retryMs and tostring(retryMs) or '',
+							METHOD = 'echo', WAIT_MS = '', AMAZON_MS = tostring(math.floor(AlexaNowMs() - t0)),
+							HOME = homeCode and tostring(homeCode) or '' })
+					end)
+				end)
 			end)
 			return
 		end

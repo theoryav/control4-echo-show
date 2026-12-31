@@ -804,6 +804,29 @@ function AlexaApi.stopDevice(dev, done, retried)
 	end)
 end
 
+-- Say something to one Echo as if it were spoken (e.g. "go home"). done(code)
+function AlexaApi.textCommand(dev, text, done, retried)
+	withSession(function(ok)
+		if (not ok) then done(nil) return end
+		local _, r = region()
+		local node = string.format(
+			'{\\"@type\\":\\"com.amazon.alexa.behaviors.model.OpaquePayloadOperationNode\\",\\"type\\":\\"Alexa.TextCommand\\",' ..
+			'\\"skillId\\":\\"amzn1.ask.1p.tellalexa\\",\\"operationPayload\\":{\\"deviceType\\":\\"%s\\",\\"deviceSerialNumber\\":\\"%s\\",' ..
+			'\\"customerId\\":\\"%s\\",\\"locale\\":\\"%s\\",\\"text\\":\\"%s\\"}}',
+			tostring(dev.deviceType), tostring(dev.serial), tostring(Alexa.customerId), r.locale, jsonEscape(jsonEscape(text)))
+		local body = '{"behaviorId":"PREVIEW","sequenceJson":"{\\"@type\\":\\"com.amazon.alexa.behaviors.model.Sequence\\",' ..
+			'\\"startNode\\":{\\"@type\\":\\"com.amazon.alexa.behaviors.model.ParallelNode\\",\\"nodesToExecute\\":[' .. node .. ']}}","status":"ENABLED"}'
+		alexaRequest('POST', alexaBase() .. '/api/behaviors/preview', body, webHeaders(true), function(code, _, responses)
+			if ((code == 401 or code == 403) and not retried) then
+				Alexa.session = nil
+				AlexaApi.textCommand(dev, text, done, true)
+				return
+			end
+			done(code, retryAfterMs(responses))
+		end, true)
+	end)
+end
+
 -- callback(map serial -> { volume = n, muted = bool } or nil, code)
 function AlexaApi.readVolumes(callback)
 	cachedRead('volCache', '/api/devices/deviceType/dsn/audio/v1/allDeviceVolumes', function(data)

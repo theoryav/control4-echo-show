@@ -191,7 +191,7 @@ function L.npCommand(cmd, done)
 	if (not L.linked()) then done(nil) return end
 	L.request('ALEXA_NP_COMMAND', { LABEL = L.cfg.label(), CMD = cmd }, function(p)
 		if (p == nil) then done(nil) return end
-		done(tonumber(p.CODE), tonumber(p.RETRY_MS), { to = p.METHOD, wait = tonumber(p.WAIT_MS), amazon = tonumber(p.AMAZON_MS) })
+		done(tonumber(p.CODE), tonumber(p.RETRY_MS), { to = p.METHOD, wait = tonumber(p.WAIT_MS), amazon = tonumber(p.AMAZON_MS), home = tonumber(p.HOME) })
 	end)
 end
 

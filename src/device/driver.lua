@@ -22,7 +22,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.28'
+DRIVER_VERSION = '2026.12.30.29'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')

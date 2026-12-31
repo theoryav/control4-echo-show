@@ -304,7 +304,10 @@ function P.roomWatch()
 end
 
 function P.note(what)
-	P.lastRoomAction = os.date('%H:%M:%S') .. ' ' .. tostring(what)
+	P.roomLog = P.roomLog or {}
+	table.insert(P.roomLog, 1, os.date('%H:%M:%S') .. ' ' .. tostring(what))
+	P.roomLog[6] = nil
+	P.lastRoomAction = P.roomLog[1]
 	log('room: %s', tostring(what))
 end
 
@@ -384,8 +387,9 @@ function P.roomOff(room, now)
 	if (P.np == nil or P.np.state ~= 'PLAYING') then P.note('room off; nothing playing') return end
 	P.stoppedAt = os.time()
 	P.command('Pause', function(code)
-		AlexaLink.npCommand('Stop', function(code2)
-			P.note(string.format('room off; paused (HTTP %s), Echo sent home (HTTP %s)', tostring(code), tostring(code2)))
+		AlexaLink.npCommand('Stop', function(code2, _, info)
+			P.note(string.format('room off; paused (HTTP %s), stop (HTTP %s), go home (HTTP %s)', tostring(code), tostring(code2),
+				tostring(info and info.home)))
 			P.schedule(2000)
 		end)
 	end)
@@ -501,7 +505,7 @@ function P.report()
 		'Last command    : ' .. tostring(P.lastCommand or 'none'),
 		'Room watched    : ' .. tostring(P.watchedRoom ~= nil) .. ' (follows: ' .. tostring(setting('Room Follows Echo')) ..
 			', off: ' .. tostring(setting('When Room Turns Off')) .. ', on: ' .. tostring(setting('When Room Turns On')) .. ')',
-		'Last room event : ' .. tostring(P.lastRoomAction or 'none'),
+		'Room events     : ' .. ((P.roomLog and #P.roomLog > 0) and table.concat(P.roomLog, ' | ') or 'none'),
 	}
 	return table.concat(lines, '\n')
 end

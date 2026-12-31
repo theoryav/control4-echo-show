@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.30.29",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent: Stop on one Echo is followed by \"go home\", so a screen Echo returns to its home screen.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.30.29",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.29/alexa_account_agent.c4z",
+          "sha256": "d6efa3298883e334d05e9a12c8a387c9d5c4b857a4a75679677a70ad9ceedc91"
+        }
+      }
+    },
+    {
       "version": "2026.12.30.27",
       "status": "beta",
       "critical": false,
