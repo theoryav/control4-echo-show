@@ -204,7 +204,9 @@ function P.nowPlayingTags()
 	local np = P.np or {}
 	local live = np.state and np.state ~= ''
 	local function b(v) return (live and v) and 'true' or 'false' end
-	return tags({ { 'can_shuffle', b(np.can_shuffle) }, { 'shufflemode', b(np.shuffleOn) },
+	local ids = {}
+	if (live and np.can_thumbs) then ids = { 'ThumbUp', 'ThumbDown' } end
+	return tags({ { 'actionIds', table.concat(ids, ' ') }, { 'can_shuffle', b(np.can_shuffle) }, { 'shufflemode', b(np.shuffleOn) },
 		{ 'can_repeat', b(np.can_repeat) }, { 'repeatmode', b(np.repeatOn) },
 		{ 'can_thumbs', b(np.can_thumbs) }, { 'thumbup', b(np.thumbUp) }, { 'thumbdown', b(np.thumbDown) } })
 end
@@ -214,6 +216,8 @@ function P.updateQueue()
 	local list = ''
 	if (np and np.state and np.state ~= '' and np.title) then
 		local item = { { 'title', np.title }, { 'subtitle', P.artistLine(np) } }
+		-- the track's own actions (the Now Playing screen's menu): thumbs when offered
+		if (np.can_thumbs) then item[#item + 1] = { 'actions_list', 'ThumbUp ThumbDown' } end
 		local art = (np.art and np.art ~= '') and np.art or P.defaultIcon({ title = np.provider or '' })
 		list = '<item>' .. tags(item) .. '<image_list width="300" height="300">' .. xmlEscape(P.safeUrl(art)) .. '</image_list></item>'
 	end

@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.8",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device: transport bar shuffle, previous, play/pause, next, repeat; thumbs up and down on the current track's menu; play/pause no longer flips back while a speaker group catches up. Needs Alexa Account Agent 2026.12.31.3. Copies on 2026.12.30.23 or earlier must be deleted and re-added.",
+      "files": {
+        "echo_device.c4z": {
+          "version": "2026.12.31.8",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.8/echo_device.c4z",
+          "sha256": "265e26df77272360eb5fee2dc3517e592cd6080edd1e401e2c7abf587250c7ee"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.7",
       "status": "beta",
       "critical": false,
