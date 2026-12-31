@@ -131,6 +131,8 @@ These have not been confirmed on an Echo yet. Reports are welcome.
 
 ## Known limitations
 
+- **A room missing from Control4's list of rooms to link:** when Echo Device is added, it connects the room's Audio End-Point and Audio Volume to its speaker only if they are free, and never replaces a connection. If another device held them at that moment, the room plays the Echo but may not be offered when linking rooms from the app. Free those room connections in Composer, then delete and re-add the Echo Device: its report should then say "Connected: source to speaker, Audio End-Point, Audio Volume".
+
 - The Echo's local Fire TV service has no number keys, colour buttons or speaker volume. Number buttons type digits into text fields instead.
 - The Echo Show cannot sideload apps. Apps must come from the Amazon Appstore, and the minidriver's Fire TV ID (`UM_AMAZON`) must match the Appstore package name.
 - Cloud volume needs internet access and an Amazon sign-in. If Amazon changes its service, only volume stops. Everything else stays local.
