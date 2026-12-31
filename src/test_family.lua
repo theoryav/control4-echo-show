@@ -518,7 +518,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.2' and dot.DRIVER_VERSION == '2026.12.31.3' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.2, Show .24, Echo Device 2026.12.31.3)')
+check(agent.DRIVER_VERSION == '2026.12.31.2' and dot.DRIVER_VERSION == '2026.12.31.4' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.2, Show .24, Echo Device 2026.12.31.4)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1139,6 +1139,24 @@ do
 		w.ReceivedFromProxy(5001, 'Browse', { NAVID = 'n', SEQ = '32', ARGS = '<args><arg name="screenId">BrowseScreen</arg><arg name="tabId">ForYou</arg></args>' })
 		check(not string.find(dataFor('32') or '', 'nowplaying', 1, true), 'now playing row: not shown when Resume Music is off')
 		w.Properties['When Room Turns On'] = 'Resume Music'
+	end
+
+	-- grid tests (temporary layout test)
+	do
+		w.ReceivedFromProxy(5001, 'Browse', { NAVID = 'n', SEQ = '40', ARGS = '<args><arg name="screenId">BrowseScreen</arg><arg name="tabId">ForYou</arg></args>' })
+		local d = dataFor('40') or ''
+		check(string.find(d, '<title>Grid test A</title>', 1, true) and string.find(d, '<title>Grid test D</title>', 1, true), 'grid test: rows A to D at the end of For You')
+		w.ReceivedFromProxy(5001, 'SelectItem', { NAVID = 'n', SEQ = '41', ARGS = '<args><arg name="id">gB</arg><arg name="itemType">gridtest</arg></args>' })
+		check(dataFor('41') == '<NextScreen>GridTestB</NextScreen>', 'grid test B opens the collection screen')
+		w.ReceivedFromProxy(5001, 'Browse', { NAVID = 'n', SEQ = '42', ARGS = '<args><arg name="screenId">GridTestB</arg><arg name="id">gB</arg><arg name="itemType">gridtest</arg></args>' })
+		d = dataFor('42') or ''
+		check(string.find(d, '<Collection><title>Recently Played</title>', 1, true) == 1 and string.find(d, '<List><item><id>p5</id>', 1, true), 'grid test B: collection header and the first section\'s items: ' .. d)
+		w.ReceivedFromProxy(5001, 'Browse', { NAVID = 'n', SEQ = '43', ARGS = '<args><arg name="id">gC</arg><arg name="itemType">gridtest</arg></args>' })
+		d = dataFor('43') or ''
+		check(string.find(d, '<item><id>p5</id>', 1, true) and not string.find(d, 'subtitle', 1, true), 'grid test C: pictures and titles only')
+		w.ReceivedFromProxy(5001, 'Browse', { NAVID = 'n', SEQ = '44', ARGS = '<args><arg name="id">gD</arg><arg name="itemType">gridtest</arg></args>' })
+		d = dataFor('44') or ''
+		check(string.find(d, '<type>album</type><isContainer>true</isContainer>', 1, true) and string.find(d, '<ImageUrl>', 1, true), 'grid test D: items marked as albums')
 	end
 
 	-- default pictures and empty sections

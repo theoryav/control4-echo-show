@@ -4,8 +4,8 @@
 	<model>Amazon Echo (no Fire TV)</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/30/2026 19:00</created>
-	<modified>12/31/2026 03:00</modified>
-	<version>2026123103</version>
+	<modified>12/31/2026 03:10</modified>
+	<version>2026123104</version>
 	<control>lua_gen</control>
 	<controlmethod>ip</controlmethod>
 	<driver>DriverWorks</driver>
@@ -490,6 +490,116 @@
 						<SubTitleProperty>subtitle</SubTitleProperty>
 						<ImageProperty>image_list</ImageProperty>
 						<LengthProperty>duration</LengthProperty>
+						<IsLink>
+							<Property>isLink</Property>
+							<ValidValues>
+								<Value>true</Value>
+							</ValidValues>
+						</IsLink>
+						<IsHeader>
+							<Property>isHeader</Property>
+							<ValidValues>
+								<Value>true</Value>
+							</ValidValues>
+						</IsHeader>
+					</List>
+				</Screen>
+				<Screen xsi:type="CollectionScreenType">
+					<Id>GridTestB</Id>
+					<DataCommand>
+						<Name>Browse</Name>
+						<Type>PROTOCOL</Type>
+						<Params>
+							<Param>
+								<Name>screenId</Name>
+								<Type>SYSTEM</Type>
+								<Value>screenId</Value>
+							</Param>
+							<Param>
+								<Name>tabId</Name>
+								<Type>SYSTEM</Type>
+								<Value>tabId</Value>
+							</Param>
+							<Param>
+								<Name>screenDepth</Name>
+								<Type>SYSTEM</Type>
+								<Value>screenDepth</Value>
+							</Param>
+							<Param>
+								<Name>id</Name>
+								<Type>FIRST_SELECTED</Type>
+								<Value>id</Value>
+							</Param>
+							<Param>
+								<Name>itemType</Name>
+								<Type>FIRST_SELECTED</Type>
+								<Value>itemType</Value>
+							</Param>
+						</Params>
+					</DataCommand>
+					<RequiresRefresh>true</RequiresRefresh>
+					<PaginationStyle>NONE</PaginationStyle>
+					<List>
+						<ItemDefaultActionProperty>default_action</ItemDefaultActionProperty>
+						<ItemActionIdsProperty>actions_list</ItemActionIdsProperty>
+						<TitleProperty>title</TitleProperty>
+						<SubTitleProperty>subtitle</SubTitleProperty>
+						<ImageProperty>image_list</ImageProperty>
+						<LengthProperty>duration</LengthProperty>
+						<IsLink>
+							<Property>isLink</Property>
+							<ValidValues>
+								<Value>true</Value>
+							</ValidValues>
+						</IsLink>
+						<IsHeader>
+							<Property>isHeader</Property>
+							<ValidValues>
+								<Value>true</Value>
+							</ValidValues>
+						</IsHeader>
+					</List>
+				</Screen>
+				<Screen xsi:type="ListScreenType">
+					<Id>GridTestC</Id>
+					<DataCommand>
+						<Name>Browse</Name>
+						<Type>PROTOCOL</Type>
+						<Params>
+							<Param>
+								<Name>screenId</Name>
+								<Type>SYSTEM</Type>
+								<Value>screenId</Value>
+							</Param>
+							<Param>
+								<Name>tabId</Name>
+								<Type>SYSTEM</Type>
+								<Value>tabId</Value>
+							</Param>
+							<Param>
+								<Name>screenDepth</Name>
+								<Type>SYSTEM</Type>
+								<Value>screenDepth</Value>
+							</Param>
+							<Param>
+								<Name>id</Name>
+								<Type>FIRST_SELECTED</Type>
+								<Value>id</Value>
+							</Param>
+							<Param>
+								<Name>itemType</Name>
+								<Type>FIRST_SELECTED</Type>
+								<Value>itemType</Value>
+							</Param>
+						</Params>
+					</DataCommand>
+					<RequiresRefresh>true</RequiresRefresh>
+					<PaginationStyle>NONE</PaginationStyle>
+					<List>
+						<ItemDefaultActionProperty>default_action</ItemDefaultActionProperty>
+						<ItemActionIdsProperty>actions_list</ItemActionIdsProperty>
+						<TitleProperty>title</TitleProperty>
+						<ImageProperty>image_list</ImageProperty>
 						<IsLink>
 							<Property>isLink</Property>
 							<ValidValues>

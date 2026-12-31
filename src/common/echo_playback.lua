@@ -551,11 +551,71 @@ function P.nowPlayingRow()
 	return P.browseXml({ it })[1]
 end
 
+-- Layout test (temporary): rows at the end of For You open the first
+-- section's items in different forms, titled Grid test A to D, so someone
+-- watching can say which one the app shows as tiles.
+P.GRID_TESTS = {
+	{ id = 'gA', letter = 'A', screen = 'BrowseScreen', what = 'list screen, as now' },
+	{ id = 'gB', letter = 'B', screen = 'GridTestB', what = 'collection screen' },
+	{ id = 'gC', letter = 'C', screen = 'GridTestC', what = 'pictures and titles only' },
+	{ id = 'gD', letter = 'D', screen = 'BrowseScreen', what = 'items marked as albums' },
+}
+function P.gridTest(id)
+	for _, g in ipairs(P.GRID_TESTS) do if (g.id == id) then return g end end
+end
+
+function P.gridRows()
+	local out = {}
+	for _, g in ipairs(P.GRID_TESTS) do
+		out[#out + 1] = '<item>' .. tags({ { 'id', g.id }, { 'itemType', 'gridtest' }, { 'title', 'Grid test ' .. g.letter },
+			{ 'subtitle', g.what }, { 'default_action', 'SelectItem' }, { 'isLink', 'true' } }) ..
+			'<image_list width="300" height="300">' .. xmlEscape(P.safeUrl(P.ICON_BASE .. 'list.png')) .. '</image_list></item>'
+	end
+	return out
+end
+
+-- The first section's items in the form of grid test g.
+function P.gridBrowse(params, g)
+	local section = P.firstSection
+	if (section == nil) then reply(params, '<List>' .. header('Open For You first') .. '</List>') return end
+	AlexaLink.browse(section.id, function(code, items)
+		if (items == nil) then reply(params, '<List>' .. header('Amazon did not answer (HTTP ' .. tostring(code) .. ')') .. '</List>') return end
+		local out = {}
+		for _, it in ipairs(items) do
+			local url = xmlEscape(P.safeUrl((it.image and it.image ~= '') and it.image or P.defaultIcon(it)))
+			local img = '<image_list width="300" height="300">' .. url .. '</image_list>'
+			local x = { { 'id', it.id }, { 'itemType', it.kind }, { 'title', it.title }, { 'default_action', 'SelectItem' } }
+			if (g.letter == 'C') then
+				out[#out + 1] = '<item>' .. tags(x) .. img .. '</item>'
+			else
+				if (it.subtitle and it.subtitle ~= '') then x[#x + 1] = { 'subtitle', it.subtitle } end
+				if (it.kind == 'folder') then x[#x + 1] = { 'isLink', 'true' } end
+				if (g.letter == 'D') then
+					x[#x + 1] = { 'type', 'album' }
+					x[#x + 1] = { 'isContainer', 'true' }
+					out[#out + 1] = '<item>' .. tags(x) .. img .. '<ImageUrl>' .. url .. '</ImageUrl></item>'
+				else
+					out[#out + 1] = '<item>' .. tags(x) .. img .. '</item>'
+				end
+			end
+		end
+		local data = '<List>' .. table.concat(out) .. '</List>'
+		if (g.letter == 'B') then
+			data = '<Collection>' .. tags({ { 'title', section.title or 'For You' }, { 'subtitle', 'Grid test B' } }) ..
+				'<image_list width="300" height="300">' .. xmlEscape(P.safeUrl((section.image and section.image ~= '') and section.image or P.defaultIcon(section))) ..
+				'</image_list></Collection>' .. data
+		end
+		reply(params, data)
+	end)
+end
+
 function P.browse(params, args)
 	if (not P.playbackOn()) then
 		reply(params, '<List>' .. header('Set Control Mode to Volume and Playback to browse') .. '</List>')
 		return
 	end
+	local g = (args.itemType == 'gridtest') and P.gridTest(args.id) or nil
+	if (g) then P.gridBrowse(params, g) return end
 	local id = (args.itemType == 'folder') and args.id or ''
 	AlexaLink.browse(id, function(code, items)
 		if (items == nil) then
@@ -563,8 +623,10 @@ function P.browse(params, args)
 			return
 		end
 		local list = P.browseXml(items)
-		if (id == '' and setting('When Room Turns On') == 'Resume Music') then
-			table.insert(list, 1, P.nowPlayingRow())
+		if (id == '') then
+			if (items[1]) then P.firstSection = items[1] end
+			if (setting('When Room Turns On') == 'Resume Music') then table.insert(list, 1, P.nowPlayingRow()) end
+			if (#items > 0) then for _, r in ipairs(P.gridRows()) do list[#list + 1] = r end end
 		end
 		if (#list == 0) then list = { header('Nothing here yet') } end
 		reply(params, '<List>' .. table.concat(list) .. '</List>')
@@ -572,6 +634,11 @@ function P.browse(params, args)
 end
 
 function P.selectItem(params, args)
+	if (args.itemType == 'gridtest') then
+		local g = P.gridTest(args.id)
+		reply(params, g and ('<NextScreen>' .. g.screen .. '</NextScreen>') or '')
+		return
+	end
 	if (args.itemType == 'folder') then
 		reply(params, '<NextScreen>BrowseScreen</NextScreen>')
 		return
