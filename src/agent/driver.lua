@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.14'
+DRIVER_VERSION = '2026.12.31.15'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -901,7 +901,7 @@ function AgentGroupTest()
 		local t = AlexaJsonDecode(body or '')
 		local list = type(t) == 'table' and (t.applianceGroups or t.groups or t) or {}
 		for _, g in ipairs(type(list) == 'table' and list or {}) do
-			if (type(g) == 'table' and g.name == AlexaApi.SPACE_NAME) then return g.entityId or g.groupId or g.id end
+			if (type(g) == 'table' and g.name == AlexaApi.SPACE_NAME) then return g.entityId or g.groupId or g.id, g.type end
 		end
 		return nil
 	end
@@ -925,9 +925,21 @@ function AgentGroupTest()
 			end)
 		end)
 	end
-	withSpace(function(spaceId)
+	withSpace(function(spaceFull)
 	g.t0 = AlexaNowMs()
-	AlexaApi.raw('POST', '/api/wholeHomeAudio/v2/groups/', AlexaApi.groupBody(name, picks, spaceId), function(code, body)
+	local uuid = string.match(tostring(spaceFull), '([%x%-]+)$')
+	local tries = { uuid, spaceFull }
+	local function createWith(k, after)
+		local sid = tries[k]
+		AlexaApi.raw('POST', '/api/wholeHomeAudio/v2/groups/', AlexaApi.groupBody(name, picks, sid), function(code, body)
+			if (code == 400 and k < #tries) then
+				gtNote('create with %s id: HTTP 400 %s', k == 1 and 'short' or 'full', gtShort(body))
+				return createWith(k + 1, after)
+			end
+			after(code, body)
+		end)
+	end
+	createWith(1, function(code, body)
 		gtNote('create: HTTP %s %s', tostring(code), gtShort(body))
 		if (not (code and code >= 200 and code < 300)) then return finish() end
 		local data = AlexaJsonDecode(body or '') or {}

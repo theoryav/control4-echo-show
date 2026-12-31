@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.33",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.15: Speaker Group Timing Test tries both forms of the C4 group id.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.15",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.33/alexa_account_agent.c4z",
+          "sha256": "0215e09dbd83aaa05ad71724ff1805b5bd0d235fa0dfa382712c9a503e2b6995"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.32",
       "status": "beta",
       "critical": false,
