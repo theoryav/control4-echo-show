@@ -51,7 +51,7 @@ Only what was confirmed on real hardware is listed here.
 | Echo Show 15 (1st generation) | Smart display with Fire TV | Fire OS 7575.1 | 2026.12.30.1 | Update Driver from the earlier build (pairing and Alexa sign-in kept), cloud volume by the direct speaker-volume call: setting levels from the Control4 volume slider, with Control4 and the Echo staying in step | Mute, volume up/down holds and feedback from voice changes not confirmed yet |
 | Echo Show 15 (1st generation) | Smart display with Fire TV | Fire OS 7575.1 | 10 (before date versions) | PIN pairing, remote keys, opening Fire TV, Sleep to the Alexa home screen, launching apps from minidrivers, Alexa sign-in from the Composer tab, Alexa device list, cloud volume by the routine method, typing into Fire TV search from the tile | Amazon limited the routine method when volume changed quickly (HTTP 429), which led to the direct method in 2026.12.30.1 |
 
-Control4 controller tested: CORE 3 running OS 4.2.1
+Control4 controller tested: CORE 3 running OS 4.3.0
 
 ## Music services
 
@@ -87,7 +87,7 @@ These have not been confirmed on an Echo yet. Reports are welcome.
 
 ## Requirements
 
-- Control4 OS 3.0 or later (tested on 4.2.1)
+- Control4 OS 3.0 or later (tested on 4.3.0)
 - Echo Show with FireTV: an Echo Show 15 or 21 on the same network as the controller
 - Cloud volume, Do Not Disturb and Echo Device: internet access and the Amazon account the Echos are registered to
 
