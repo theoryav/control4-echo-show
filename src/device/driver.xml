@@ -463,6 +463,21 @@
 					<Icon width="130" height="130">controller://driver/echo_device/icons/np/np_shuffle/np_shuffle_130.png</Icon>
 					<Icon width="140" height="140">controller://driver/echo_device/icons/np/np_shuffle/np_shuffle_140.png</Icon>
 				</IconGroup>
+				<IconGroup id="bar_shuffle">
+					<Icon width="20" height="20">controller://driver/echo_device/icons/bar/bar_shuffle/bar_shuffle_20.png</Icon>
+					<Icon width="30" height="30">controller://driver/echo_device/icons/bar/bar_shuffle/bar_shuffle_30.png</Icon>
+					<Icon width="40" height="40">controller://driver/echo_device/icons/bar/bar_shuffle/bar_shuffle_40.png</Icon>
+					<Icon width="50" height="50">controller://driver/echo_device/icons/bar/bar_shuffle/bar_shuffle_50.png</Icon>
+					<Icon width="60" height="60">controller://driver/echo_device/icons/bar/bar_shuffle/bar_shuffle_60.png</Icon>
+					<Icon width="70" height="70">controller://driver/echo_device/icons/bar/bar_shuffle/bar_shuffle_70.png</Icon>
+					<Icon width="80" height="80">controller://driver/echo_device/icons/bar/bar_shuffle/bar_shuffle_80.png</Icon>
+					<Icon width="90" height="90">controller://driver/echo_device/icons/bar/bar_shuffle/bar_shuffle_90.png</Icon>
+					<Icon width="100" height="100">controller://driver/echo_device/icons/bar/bar_shuffle/bar_shuffle_100.png</Icon>
+					<Icon width="110" height="110">controller://driver/echo_device/icons/bar/bar_shuffle/bar_shuffle_110.png</Icon>
+					<Icon width="120" height="120">controller://driver/echo_device/icons/bar/bar_shuffle/bar_shuffle_120.png</Icon>
+					<Icon width="130" height="130">controller://driver/echo_device/icons/bar/bar_shuffle/bar_shuffle_130.png</Icon>
+					<Icon width="140" height="140">controller://driver/echo_device/icons/bar/bar_shuffle/bar_shuffle_140.png</Icon>
+				</IconGroup>
 				<IconGroup id="np_shuffle_a">
 					<Icon width="20" height="20">controller://driver/echo_device/icons/np/np_shuffle_a/np_shuffle_a_20.png</Icon>
 					<Icon width="30" height="30">controller://driver/echo_device/icons/np/np_shuffle_a/np_shuffle_a_30.png</Icon>
@@ -477,6 +492,21 @@
 					<Icon width="120" height="120">controller://driver/echo_device/icons/np/np_shuffle_a/np_shuffle_a_120.png</Icon>
 					<Icon width="130" height="130">controller://driver/echo_device/icons/np/np_shuffle_a/np_shuffle_a_130.png</Icon>
 					<Icon width="140" height="140">controller://driver/echo_device/icons/np/np_shuffle_a/np_shuffle_a_140.png</Icon>
+				</IconGroup>
+				<IconGroup id="bar_shuffle_a">
+					<Icon width="20" height="20">controller://driver/echo_device/icons/bar/bar_shuffle_a/bar_shuffle_a_20.png</Icon>
+					<Icon width="30" height="30">controller://driver/echo_device/icons/bar/bar_shuffle_a/bar_shuffle_a_30.png</Icon>
+					<Icon width="40" height="40">controller://driver/echo_device/icons/bar/bar_shuffle_a/bar_shuffle_a_40.png</Icon>
+					<Icon width="50" height="50">controller://driver/echo_device/icons/bar/bar_shuffle_a/bar_shuffle_a_50.png</Icon>
+					<Icon width="60" height="60">controller://driver/echo_device/icons/bar/bar_shuffle_a/bar_shuffle_a_60.png</Icon>
+					<Icon width="70" height="70">controller://driver/echo_device/icons/bar/bar_shuffle_a/bar_shuffle_a_70.png</Icon>
+					<Icon width="80" height="80">controller://driver/echo_device/icons/bar/bar_shuffle_a/bar_shuffle_a_80.png</Icon>
+					<Icon width="90" height="90">controller://driver/echo_device/icons/bar/bar_shuffle_a/bar_shuffle_a_90.png</Icon>
+					<Icon width="100" height="100">controller://driver/echo_device/icons/bar/bar_shuffle_a/bar_shuffle_a_100.png</Icon>
+					<Icon width="110" height="110">controller://driver/echo_device/icons/bar/bar_shuffle_a/bar_shuffle_a_110.png</Icon>
+					<Icon width="120" height="120">controller://driver/echo_device/icons/bar/bar_shuffle_a/bar_shuffle_a_120.png</Icon>
+					<Icon width="130" height="130">controller://driver/echo_device/icons/bar/bar_shuffle_a/bar_shuffle_a_130.png</Icon>
+					<Icon width="140" height="140">controller://driver/echo_device/icons/bar/bar_shuffle_a/bar_shuffle_a_140.png</Icon>
 				</IconGroup>
 				<IconGroup id="np_repeat">
 					<Icon width="20" height="20">controller://driver/echo_device/icons/np/np_repeat/np_repeat_20.png</Icon>
@@ -493,6 +523,21 @@
 					<Icon width="130" height="130">controller://driver/echo_device/icons/np/np_repeat/np_repeat_130.png</Icon>
 					<Icon width="140" height="140">controller://driver/echo_device/icons/np/np_repeat/np_repeat_140.png</Icon>
 				</IconGroup>
+				<IconGroup id="bar_repeat">
+					<Icon width="20" height="20">controller://driver/echo_device/icons/bar/bar_repeat/bar_repeat_20.png</Icon>
+					<Icon width="30" height="30">controller://driver/echo_device/icons/bar/bar_repeat/bar_repeat_30.png</Icon>
+					<Icon width="40" height="40">controller://driver/echo_device/icons/bar/bar_repeat/bar_repeat_40.png</Icon>
+					<Icon width="50" height="50">controller://driver/echo_device/icons/bar/bar_repeat/bar_repeat_50.png</Icon>
+					<Icon width="60" height="60">controller://driver/echo_device/icons/bar/bar_repeat/bar_repeat_60.png</Icon>
+					<Icon width="70" height="70">controller://driver/echo_device/icons/bar/bar_repeat/bar_repeat_70.png</Icon>
+					<Icon width="80" height="80">controller://driver/echo_device/icons/bar/bar_repeat/bar_repeat_80.png</Icon>
+					<Icon width="90" height="90">controller://driver/echo_device/icons/bar/bar_repeat/bar_repeat_90.png</Icon>
+					<Icon width="100" height="100">controller://driver/echo_device/icons/bar/bar_repeat/bar_repeat_100.png</Icon>
+					<Icon width="110" height="110">controller://driver/echo_device/icons/bar/bar_repeat/bar_repeat_110.png</Icon>
+					<Icon width="120" height="120">controller://driver/echo_device/icons/bar/bar_repeat/bar_repeat_120.png</Icon>
+					<Icon width="130" height="130">controller://driver/echo_device/icons/bar/bar_repeat/bar_repeat_130.png</Icon>
+					<Icon width="140" height="140">controller://driver/echo_device/icons/bar/bar_repeat/bar_repeat_140.png</Icon>
+				</IconGroup>
 				<IconGroup id="np_repeat_a">
 					<Icon width="20" height="20">controller://driver/echo_device/icons/np/np_repeat_a/np_repeat_a_20.png</Icon>
 					<Icon width="30" height="30">controller://driver/echo_device/icons/np/np_repeat_a/np_repeat_a_30.png</Icon>
@@ -507,6 +552,21 @@
 					<Icon width="120" height="120">controller://driver/echo_device/icons/np/np_repeat_a/np_repeat_a_120.png</Icon>
 					<Icon width="130" height="130">controller://driver/echo_device/icons/np/np_repeat_a/np_repeat_a_130.png</Icon>
 					<Icon width="140" height="140">controller://driver/echo_device/icons/np/np_repeat_a/np_repeat_a_140.png</Icon>
+				</IconGroup>
+				<IconGroup id="bar_repeat_a">
+					<Icon width="20" height="20">controller://driver/echo_device/icons/bar/bar_repeat_a/bar_repeat_a_20.png</Icon>
+					<Icon width="30" height="30">controller://driver/echo_device/icons/bar/bar_repeat_a/bar_repeat_a_30.png</Icon>
+					<Icon width="40" height="40">controller://driver/echo_device/icons/bar/bar_repeat_a/bar_repeat_a_40.png</Icon>
+					<Icon width="50" height="50">controller://driver/echo_device/icons/bar/bar_repeat_a/bar_repeat_a_50.png</Icon>
+					<Icon width="60" height="60">controller://driver/echo_device/icons/bar/bar_repeat_a/bar_repeat_a_60.png</Icon>
+					<Icon width="70" height="70">controller://driver/echo_device/icons/bar/bar_repeat_a/bar_repeat_a_70.png</Icon>
+					<Icon width="80" height="80">controller://driver/echo_device/icons/bar/bar_repeat_a/bar_repeat_a_80.png</Icon>
+					<Icon width="90" height="90">controller://driver/echo_device/icons/bar/bar_repeat_a/bar_repeat_a_90.png</Icon>
+					<Icon width="100" height="100">controller://driver/echo_device/icons/bar/bar_repeat_a/bar_repeat_a_100.png</Icon>
+					<Icon width="110" height="110">controller://driver/echo_device/icons/bar/bar_repeat_a/bar_repeat_a_110.png</Icon>
+					<Icon width="120" height="120">controller://driver/echo_device/icons/bar/bar_repeat_a/bar_repeat_a_120.png</Icon>
+					<Icon width="130" height="130">controller://driver/echo_device/icons/bar/bar_repeat_a/bar_repeat_a_130.png</Icon>
+					<Icon width="140" height="140">controller://driver/echo_device/icons/bar/bar_repeat_a/bar_repeat_a_140.png</Icon>
 				</IconGroup>
 				<IconGroup id="np_thumbup">
 					<Icon width="20" height="20">controller://driver/echo_device/icons/np/np_thumbup/np_thumbup_20.png</Icon>
@@ -523,6 +583,21 @@
 					<Icon width="130" height="130">controller://driver/echo_device/icons/np/np_thumbup/np_thumbup_130.png</Icon>
 					<Icon width="140" height="140">controller://driver/echo_device/icons/np/np_thumbup/np_thumbup_140.png</Icon>
 				</IconGroup>
+				<IconGroup id="bar_thumbup">
+					<Icon width="20" height="20">controller://driver/echo_device/icons/bar/bar_thumbup/bar_thumbup_20.png</Icon>
+					<Icon width="30" height="30">controller://driver/echo_device/icons/bar/bar_thumbup/bar_thumbup_30.png</Icon>
+					<Icon width="40" height="40">controller://driver/echo_device/icons/bar/bar_thumbup/bar_thumbup_40.png</Icon>
+					<Icon width="50" height="50">controller://driver/echo_device/icons/bar/bar_thumbup/bar_thumbup_50.png</Icon>
+					<Icon width="60" height="60">controller://driver/echo_device/icons/bar/bar_thumbup/bar_thumbup_60.png</Icon>
+					<Icon width="70" height="70">controller://driver/echo_device/icons/bar/bar_thumbup/bar_thumbup_70.png</Icon>
+					<Icon width="80" height="80">controller://driver/echo_device/icons/bar/bar_thumbup/bar_thumbup_80.png</Icon>
+					<Icon width="90" height="90">controller://driver/echo_device/icons/bar/bar_thumbup/bar_thumbup_90.png</Icon>
+					<Icon width="100" height="100">controller://driver/echo_device/icons/bar/bar_thumbup/bar_thumbup_100.png</Icon>
+					<Icon width="110" height="110">controller://driver/echo_device/icons/bar/bar_thumbup/bar_thumbup_110.png</Icon>
+					<Icon width="120" height="120">controller://driver/echo_device/icons/bar/bar_thumbup/bar_thumbup_120.png</Icon>
+					<Icon width="130" height="130">controller://driver/echo_device/icons/bar/bar_thumbup/bar_thumbup_130.png</Icon>
+					<Icon width="140" height="140">controller://driver/echo_device/icons/bar/bar_thumbup/bar_thumbup_140.png</Icon>
+				</IconGroup>
 				<IconGroup id="np_thumbup_a">
 					<Icon width="20" height="20">controller://driver/echo_device/icons/np/np_thumbup_a/np_thumbup_a_20.png</Icon>
 					<Icon width="30" height="30">controller://driver/echo_device/icons/np/np_thumbup_a/np_thumbup_a_30.png</Icon>
@@ -537,6 +612,21 @@
 					<Icon width="120" height="120">controller://driver/echo_device/icons/np/np_thumbup_a/np_thumbup_a_120.png</Icon>
 					<Icon width="130" height="130">controller://driver/echo_device/icons/np/np_thumbup_a/np_thumbup_a_130.png</Icon>
 					<Icon width="140" height="140">controller://driver/echo_device/icons/np/np_thumbup_a/np_thumbup_a_140.png</Icon>
+				</IconGroup>
+				<IconGroup id="bar_thumbup_a">
+					<Icon width="20" height="20">controller://driver/echo_device/icons/bar/bar_thumbup_a/bar_thumbup_a_20.png</Icon>
+					<Icon width="30" height="30">controller://driver/echo_device/icons/bar/bar_thumbup_a/bar_thumbup_a_30.png</Icon>
+					<Icon width="40" height="40">controller://driver/echo_device/icons/bar/bar_thumbup_a/bar_thumbup_a_40.png</Icon>
+					<Icon width="50" height="50">controller://driver/echo_device/icons/bar/bar_thumbup_a/bar_thumbup_a_50.png</Icon>
+					<Icon width="60" height="60">controller://driver/echo_device/icons/bar/bar_thumbup_a/bar_thumbup_a_60.png</Icon>
+					<Icon width="70" height="70">controller://driver/echo_device/icons/bar/bar_thumbup_a/bar_thumbup_a_70.png</Icon>
+					<Icon width="80" height="80">controller://driver/echo_device/icons/bar/bar_thumbup_a/bar_thumbup_a_80.png</Icon>
+					<Icon width="90" height="90">controller://driver/echo_device/icons/bar/bar_thumbup_a/bar_thumbup_a_90.png</Icon>
+					<Icon width="100" height="100">controller://driver/echo_device/icons/bar/bar_thumbup_a/bar_thumbup_a_100.png</Icon>
+					<Icon width="110" height="110">controller://driver/echo_device/icons/bar/bar_thumbup_a/bar_thumbup_a_110.png</Icon>
+					<Icon width="120" height="120">controller://driver/echo_device/icons/bar/bar_thumbup_a/bar_thumbup_a_120.png</Icon>
+					<Icon width="130" height="130">controller://driver/echo_device/icons/bar/bar_thumbup_a/bar_thumbup_a_130.png</Icon>
+					<Icon width="140" height="140">controller://driver/echo_device/icons/bar/bar_thumbup_a/bar_thumbup_a_140.png</Icon>
 				</IconGroup>
 				<IconGroup id="np_thumbdown">
 					<Icon width="20" height="20">controller://driver/echo_device/icons/np/np_thumbdown/np_thumbdown_20.png</Icon>
@@ -553,6 +643,21 @@
 					<Icon width="130" height="130">controller://driver/echo_device/icons/np/np_thumbdown/np_thumbdown_130.png</Icon>
 					<Icon width="140" height="140">controller://driver/echo_device/icons/np/np_thumbdown/np_thumbdown_140.png</Icon>
 				</IconGroup>
+				<IconGroup id="bar_thumbdown">
+					<Icon width="20" height="20">controller://driver/echo_device/icons/bar/bar_thumbdown/bar_thumbdown_20.png</Icon>
+					<Icon width="30" height="30">controller://driver/echo_device/icons/bar/bar_thumbdown/bar_thumbdown_30.png</Icon>
+					<Icon width="40" height="40">controller://driver/echo_device/icons/bar/bar_thumbdown/bar_thumbdown_40.png</Icon>
+					<Icon width="50" height="50">controller://driver/echo_device/icons/bar/bar_thumbdown/bar_thumbdown_50.png</Icon>
+					<Icon width="60" height="60">controller://driver/echo_device/icons/bar/bar_thumbdown/bar_thumbdown_60.png</Icon>
+					<Icon width="70" height="70">controller://driver/echo_device/icons/bar/bar_thumbdown/bar_thumbdown_70.png</Icon>
+					<Icon width="80" height="80">controller://driver/echo_device/icons/bar/bar_thumbdown/bar_thumbdown_80.png</Icon>
+					<Icon width="90" height="90">controller://driver/echo_device/icons/bar/bar_thumbdown/bar_thumbdown_90.png</Icon>
+					<Icon width="100" height="100">controller://driver/echo_device/icons/bar/bar_thumbdown/bar_thumbdown_100.png</Icon>
+					<Icon width="110" height="110">controller://driver/echo_device/icons/bar/bar_thumbdown/bar_thumbdown_110.png</Icon>
+					<Icon width="120" height="120">controller://driver/echo_device/icons/bar/bar_thumbdown/bar_thumbdown_120.png</Icon>
+					<Icon width="130" height="130">controller://driver/echo_device/icons/bar/bar_thumbdown/bar_thumbdown_130.png</Icon>
+					<Icon width="140" height="140">controller://driver/echo_device/icons/bar/bar_thumbdown/bar_thumbdown_140.png</Icon>
+				</IconGroup>
 				<IconGroup id="np_thumbdown_a">
 					<Icon width="20" height="20">controller://driver/echo_device/icons/np/np_thumbdown_a/np_thumbdown_a_20.png</Icon>
 					<Icon width="30" height="30">controller://driver/echo_device/icons/np/np_thumbdown_a/np_thumbdown_a_30.png</Icon>
@@ -567,6 +672,21 @@
 					<Icon width="120" height="120">controller://driver/echo_device/icons/np/np_thumbdown_a/np_thumbdown_a_120.png</Icon>
 					<Icon width="130" height="130">controller://driver/echo_device/icons/np/np_thumbdown_a/np_thumbdown_a_130.png</Icon>
 					<Icon width="140" height="140">controller://driver/echo_device/icons/np/np_thumbdown_a/np_thumbdown_a_140.png</Icon>
+				</IconGroup>
+				<IconGroup id="bar_thumbdown_a">
+					<Icon width="20" height="20">controller://driver/echo_device/icons/bar/bar_thumbdown_a/bar_thumbdown_a_20.png</Icon>
+					<Icon width="30" height="30">controller://driver/echo_device/icons/bar/bar_thumbdown_a/bar_thumbdown_a_30.png</Icon>
+					<Icon width="40" height="40">controller://driver/echo_device/icons/bar/bar_thumbdown_a/bar_thumbdown_a_40.png</Icon>
+					<Icon width="50" height="50">controller://driver/echo_device/icons/bar/bar_thumbdown_a/bar_thumbdown_a_50.png</Icon>
+					<Icon width="60" height="60">controller://driver/echo_device/icons/bar/bar_thumbdown_a/bar_thumbdown_a_60.png</Icon>
+					<Icon width="70" height="70">controller://driver/echo_device/icons/bar/bar_thumbdown_a/bar_thumbdown_a_70.png</Icon>
+					<Icon width="80" height="80">controller://driver/echo_device/icons/bar/bar_thumbdown_a/bar_thumbdown_a_80.png</Icon>
+					<Icon width="90" height="90">controller://driver/echo_device/icons/bar/bar_thumbdown_a/bar_thumbdown_a_90.png</Icon>
+					<Icon width="100" height="100">controller://driver/echo_device/icons/bar/bar_thumbdown_a/bar_thumbdown_a_100.png</Icon>
+					<Icon width="110" height="110">controller://driver/echo_device/icons/bar/bar_thumbdown_a/bar_thumbdown_a_110.png</Icon>
+					<Icon width="120" height="120">controller://driver/echo_device/icons/bar/bar_thumbdown_a/bar_thumbdown_a_120.png</Icon>
+					<Icon width="130" height="130">controller://driver/echo_device/icons/bar/bar_thumbdown_a/bar_thumbdown_a_130.png</Icon>
+					<Icon width="140" height="140">controller://driver/echo_device/icons/bar/bar_thumbdown_a/bar_thumbdown_a_140.png</Icon>
 				</IconGroup>
 			</Icons>
 			<Tabs>
@@ -715,7 +835,7 @@
 				</Action>
 				<Action>
 					<Id>ThumbUp</Id>
-					<Name>Thumbs Up</Name>
+					<Name>Like Song</Name>
 					<IconId>np_thumbup</IconId>
 					<Command>
 						<Name>ThumbUp</Name>
@@ -732,7 +852,7 @@
 						<Filter>
 							<Type>Change</Type>
 							<Property>thumbup</Property>
-							<Name>Thumbs Up</Name>
+							<Name>Remove Like</Name>
 							<IconId>np_thumbup_a</IconId>
 							<ValidValues>
 								<Value>true</Value>
@@ -742,7 +862,7 @@
 				</Action>
 				<Action>
 					<Id>ThumbDown</Id>
-					<Name>Thumbs Down</Name>
+					<Name>Dislike Song</Name>
 					<IconId>np_thumbdown</IconId>
 					<Command>
 						<Name>ThumbDown</Name>
@@ -759,7 +879,7 @@
 						<Filter>
 							<Type>Change</Type>
 							<Property>thumbdown</Property>
-							<Name>Thumbs Down</Name>
+							<Name>Remove Dislike</Name>
 							<IconId>np_thumbdown_a</IconId>
 							<ValidValues>
 								<Value>true</Value>
@@ -839,8 +959,8 @@
 				<Transport>
 					<Id>ShuffleOn</Id>
 					<ButtonType>CUSTOM</ButtonType>
-					<Name>Turn Shuffle On</Name>
-					<IconId>np_shuffle</IconId>
+					<Name>Shuffle Button</Name>
+					<IconId>bar_shuffle</IconId>
 					<ReleaseCommand>
 						<Name>ToggleShuffle</Name>
 						<Type>PROTOCOL</Type>
@@ -849,8 +969,8 @@
 				<Transport>
 					<Id>ShuffleOff</Id>
 					<ButtonType>CUSTOM</ButtonType>
-					<Name>Turn Shuffle Off</Name>
-					<IconId>np_shuffle_a</IconId>
+					<Name>Shuffle Button (On)</Name>
+					<IconId>bar_shuffle_a</IconId>
 					<ReleaseCommand>
 						<Name>ToggleShuffle</Name>
 						<Type>PROTOCOL</Type>
@@ -859,8 +979,8 @@
 				<Transport>
 					<Id>RepeatOn</Id>
 					<ButtonType>CUSTOM</ButtonType>
-					<Name>Turn Repeat On</Name>
-					<IconId>np_repeat</IconId>
+					<Name>Repeat Button</Name>
+					<IconId>bar_repeat</IconId>
 					<ReleaseCommand>
 						<Name>ToggleRepeat</Name>
 						<Type>PROTOCOL</Type>
@@ -869,8 +989,8 @@
 				<Transport>
 					<Id>RepeatOff</Id>
 					<ButtonType>CUSTOM</ButtonType>
-					<Name>Turn Repeat Off</Name>
-					<IconId>np_repeat_a</IconId>
+					<Name>Repeat Button (On)</Name>
+					<IconId>bar_repeat_a</IconId>
 					<ReleaseCommand>
 						<Name>ToggleRepeat</Name>
 						<Type>PROTOCOL</Type>
@@ -879,8 +999,8 @@
 				<Transport>
 					<Id>ThumbUp</Id>
 					<ButtonType>CUSTOM</ButtonType>
-					<Name>Thumbs Up</Name>
-					<IconId>np_thumbup</IconId>
+					<Name>Thumbs Up Button</Name>
+					<IconId>bar_thumbup</IconId>
 					<ReleaseCommand>
 						<Name>ThumbUp</Name>
 						<Type>PROTOCOL</Type>
@@ -889,8 +1009,8 @@
 				<Transport>
 					<Id>ThumbUpOn</Id>
 					<ButtonType>CUSTOM</ButtonType>
-					<Name>Thumbs Up (On)</Name>
-					<IconId>np_thumbup_a</IconId>
+					<Name>Thumbs Up Button (On)</Name>
+					<IconId>bar_thumbup_a</IconId>
 					<ReleaseCommand>
 						<Name>ThumbUp</Name>
 						<Type>PROTOCOL</Type>
@@ -899,8 +1019,8 @@
 				<Transport>
 					<Id>ThumbDown</Id>
 					<ButtonType>CUSTOM</ButtonType>
-					<Name>Thumbs Down</Name>
-					<IconId>np_thumbdown</IconId>
+					<Name>Thumbs Down Button</Name>
+					<IconId>bar_thumbdown</IconId>
 					<ReleaseCommand>
 						<Name>ThumbDown</Name>
 						<Type>PROTOCOL</Type>
@@ -909,8 +1029,8 @@
 				<Transport>
 					<Id>ThumbDownOn</Id>
 					<ButtonType>CUSTOM</ButtonType>
-					<Name>Thumbs Down (On)</Name>
-					<IconId>np_thumbdown_a</IconId>
+					<Name>Thumbs Down Button (On)</Name>
+					<IconId>bar_thumbdown_a</IconId>
 					<ReleaseCommand>
 						<Name>ThumbDown</Name>
 						<Type>PROTOCOL</Type>

@@ -2,8 +2,23 @@
   "family": "echo-show",
   "releases": [
     {
-      "version": "2026.12.31.18",
+      "version": "2026.12.31.19",
       "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device: every button, state and icon has a name and icon file of its own, so an open Navigator can tell a blue thumb from a plain one (no flicker). Same layout as 2026.12.31.11 (no re-add). Needs Alexa Account Agent 2026.12.31.3.",
+      "files": {
+        "echo_device.c4z": {
+          "version": "2026.12.31.19",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.19/echo_device.c4z",
+          "sha256": "4c7a32250a1b8031541b78cb8535aae663db79967acf7901788509e9667ff356"
+        }
+      }
+    },
+    {
+      "version": "2026.12.31.18",
+      "status": "withdrawn",
       "critical": false,
       "published": "2026-12-31",
       "stable_since": null,
