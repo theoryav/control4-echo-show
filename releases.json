@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.2",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent: For You leaves out sections that have nothing in them (for example a music service that is not linked).",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.2",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.2/alexa_account_agent.c4z",
+          "sha256": "0211d493b21d49200a56fb78251d15daceb73bf58ea48c0db180a198b3c9e4f0"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.1",
       "status": "beta",
       "critical": false,

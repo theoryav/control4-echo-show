@@ -518,7 +518,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.1' and dot.DRIVER_VERSION == '2026.12.31.2' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.1, Show .24, Echo Device 2026.12.31.2)')
+check(agent.DRIVER_VERSION == '2026.12.31.2' and dot.DRIVER_VERSION == '2026.12.31.3' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.2, Show .24, Echo Device 2026.12.31.3)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1139,6 +1139,38 @@ do
 		w.ReceivedFromProxy(5001, 'Browse', { NAVID = 'n', SEQ = '32', ARGS = '<args><arg name="screenId">BrowseScreen</arg><arg name="tabId">ForYou</arg></args>' })
 		check(not string.find(dataFor('32') or '', 'nowplaying', 1, true), 'now playing row: not shown when Resume Music is off')
 		w.Properties['When Room Turns On'] = 'Resume Music'
+	end
+
+	-- default pictures and empty sections
+	do
+		local P = w.EchoPlayback
+		check(string.find(P.defaultIcon({ kind = 'folder', title = 'Popular Radio Stations Near You' }), 'browse/radio.png', 1, true)
+			and string.find(P.defaultIcon({ kind = 'folder', title = 'Your Audible Library' }), 'browse/audible.png', 1, true)
+			and string.find(P.defaultIcon({ kind = 'folder', title = 'Music from Spotify' }), 'browse/spotify.png', 1, true)
+			and string.find(P.defaultIcon({ kind = 'folder', title = 'Stations from iHeartRadio' }), 'browse/iheartradio.png', 1, true)
+			and string.find(P.defaultIcon({ kind = 'folder', title = 'Recently Played' }), 'browse/recent.png', 1, true)
+			and string.find(P.defaultIcon({ kind = 'folder', title = 'Music from Newservice' }), 'browse/service.png', 1, true)
+			and string.find(P.defaultIcon({ kind = 'play', title = 'Station', subtitle = 'TuneIn' }), 'browse/tunein.png', 1, true)
+			and string.find(P.defaultIcon({ kind = 'folder', title = 'Something New' }), 'browse/list.png', 1, true)
+			and string.find(P.defaultIcon({ kind = 'play', title = 'A Song' }), 'browse/music.png', 1, true)
+			and string.find(P.defaultIcon({ kind = 'nowplaying' }), 'browse/nowplaying.png', 1, true), 'icons: radio, book, music, list and now playing defaults')
+		local x = table.concat(P.browseXml({ { id = 'c9', kind = 'folder', title = 'Your Audible Library' } }))
+		check(string.find(x, 'icons/browse/audible.png', 1, true) ~= nil, 'icons: a row with no cover gets the default picture')
+		w.EchoPlayback.np = nil
+		check(string.find(P.nowPlayingRow(), 'icons/browse/nowplaying.png', 1, true) ~= nil, 'icons: Now Playing row without a cover')
+		local realGet2 = agent.AlexaApi.get
+		agent.Alexa.browseArt = {}
+		agent.AlexaApi.get = function(path, cb)
+			if (path == '/api/entertainment/v1/screen') then
+				cb(200, '{"sections":[{"id":"A","title":"Has items","mediaCollection":{"contentToken":"TA"}},{"id":"S","title":"Music from Spotify","mediaCollection":{"contentToken":"TS"}},{"id":"F","title":"Failed","mediaCollection":{"contentToken":"TF"}}]}')
+			elseif (string.find(path, 'TA', 1, true)) then cb(200, '[{"items":[{"title":"x","images":[]}]}]')
+			elseif (string.find(path, 'TS', 1, true)) then cb(200, '[{"contentToken":"TS","items":[],"placeholder":{"primary":"p"}}]')
+			else cb(500, '') end
+		end
+		local secs2
+		agent.AlexaApi.browse('', function(code, list) secs2 = list end)
+		check(secs2 and #secs2 == 2 and secs2[1].title == 'Has items' and secs2[2].title == 'Failed', 'browse: empty sections left out, unanswered ones kept')
+		agent.AlexaApi.get = realGet2
 	end
 
 	-- room behaviour

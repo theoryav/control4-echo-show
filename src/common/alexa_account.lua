@@ -738,28 +738,35 @@ function AlexaApi.browse(id, callback)
 					tokens[#tokens + 1] = token
 				end
 			end
-			-- each section shows the cover of its first item (kept 10 minutes)
+			-- each section shows the cover of its first item; sections with no
+			-- items (e.g. a service not linked) are left out (kept 10 minutes)
 			Alexa.browseArt = Alexa.browseArt or {}
 			local i = 0
 			local function nextArt()
 				i = i + 1
 				local e = list[i]
-				if (e == nil) then callback(code, list) return end
+				if (e == nil) then
+					local shown = {}
+					for _, x in ipairs(list) do if (not x.empty) then shown[#shown + 1] = x end end
+					callback(code, shown)
+					return
+				end
 				local c = Alexa.browseArt[e.key]
-				if (c and os.time() - c.at < 600) then e.image = c.url nextArt() return end
+				if (c and os.time() - c.at < 600) then e.image, e.empty = c.url, c.empty nextArt() return end
 				AlexaApi.get('/api/entertainment/v1/mediaCollections?contentToken=' .. urlencode(tokens[i]), function(code2, body2)
 					local d = (code2 == 200) and jsonDecode(body2 or '') or nil
 					if (type(d) == 'table' and d.items) then d = { d } end
 					local url
+					local count = 0
 					for _, col in ipairs(type(d) == 'table' and d or {}) do
 						for _, item in ipairs(type(col) == 'table' and type(col.items) == 'table' and col.items or {}) do
-							url = type(item) == 'table' and browseImage(item.images)
-							if (url) then break end
+							count = count + 1
+							url = url or (type(item) == 'table' and browseImage(item.images)) or nil
 						end
-						if (url) then break end
 					end
-					if (url) then Alexa.browseArt[e.key] = { url = url, at = os.time() } end
 					e.image = url
+					e.empty = (type(d) == 'table' and count == 0) -- answered, nothing in it
+					if (type(d) == 'table') then Alexa.browseArt[e.key] = { url = url, empty = e.empty, at = os.time() } end
 					nextArt()
 				end)
 			end

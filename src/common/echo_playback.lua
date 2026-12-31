@@ -144,7 +144,7 @@ function P.updateMedia(force)
 		ARTIST = playing and (np.artist or '') or '',
 		ALBUM = playing and (np.album or '') or '',
 		GENRE = '',
-		IMAGEURL = playing and P.artUrl(np.art) or '',
+		IMAGEURL = playing and P.artUrl((np.art and np.art ~= '') and np.art or P.defaultIcon({ title = np.provider or '' })) or '',
 	}
 	local key = m.TITLE .. '\1' .. m.ARTIST .. '\1' .. m.ALBUM .. '\1' .. m.IMAGEURL
 	if (not force and key == P.media) then return end
@@ -186,8 +186,8 @@ function P.updateQueue()
 	local list = ''
 	if (np and np.state and np.state ~= '' and np.title) then
 		local item = { { 'title', np.title }, { 'subtitle', np.artist or '' } }
-		list = '<item>' .. tags(item) .. ((np.art and np.art ~= '') and
-			('<image_list width="300" height="300">' .. xmlEscape(P.safeUrl(np.art)) .. '</image_list>') or '') .. '</item>'
+		local art = (np.art and np.art ~= '') and np.art or P.defaultIcon({ title = np.provider or '' })
+		list = '<item>' .. tags(item) .. '<image_list width="300" height="300">' .. xmlEscape(P.safeUrl(art)) .. '</image_list></item>'
 	end
 	sendEvent('QueueChanged', '<List>' .. list .. '</List><NowPlayingIndex>0</NowPlayingIndex><NowPlaying></NowPlaying>')
 end
@@ -497,16 +497,43 @@ local function header(text)
 	return '<item>' .. tags({ { 'title', text }, { 'isHeader', 'true' } }) .. '</item>'
 end
 
+-- Default pictures (www/icons/browse in this driver's repo) for rows and Now
+-- Playing when Amazon gives no cover.
+P.ICON_BASE = 'https://raw.githubusercontent.com/theoryav/control4-echo-show/main/src/device/www/icons/browse/'
+P.BRANDS = { -- text in a row's title, subtitle or the service name -> picture
+	{ 'amazon music', 'amazon_music' }, { 'prime music', 'amazon_music' }, { 'spotify', 'spotify' },
+	{ 'iheart', 'iheartradio' }, { 'audible', 'audible' }, { 'apple music', 'apple_music' },
+	{ 'tunein', 'tunein' }, { 'sirius', 'siriusxm' }, { 'pandora', 'pandora' }, { 'deezer', 'deezer' },
+	{ 'tidal', 'tidal' },
+}
+function P.defaultIcon(it)
+	local t = string.lower(tostring(it and it.title or '') .. ' ' .. tostring(it and it.subtitle or ''))
+	local name
+	if (it and it.kind == 'nowplaying') then name = 'nowplaying' end
+	if (name == nil) then
+		for _, b in ipairs(P.BRANDS) do
+			if (string.find(t, b[1], 1, true)) then name = b[2] break end
+		end
+	end
+	if (name) then
+	elseif (string.find(t, 'recent')) then name = 'recent'
+	elseif (string.find(t, 'radio') or string.find(t, 'station') or string.find(t, '%f[%w]fm%f[%W]')) then name = 'radio'
+	elseif (string.find(t, 'book') or string.find(t, 'podcast') or string.find(t, 'stor')) then name = 'book'
+	elseif (string.find(t, '%f[%w]from%f[%W]')) then name = 'service' -- "Music from <a service we have no picture for>"
+	elseif (it and it.kind == 'folder' and not (string.find(t, 'music') or string.find(t, 'song') or string.find(t, 'playlist')
+		or string.find(t, 'album'))) then name = 'list'
+	else name = 'music' end
+	return P.ICON_BASE .. name .. '.png'
+end
+
 function P.browseXml(items)
 	local out = {}
 	for _, it in ipairs(items or {}) do
 		local x = { { 'id', it.id }, { 'itemType', it.kind }, { 'title', it.title }, { 'default_action', 'SelectItem' } }
 		if (it.subtitle and it.subtitle ~= '') then x[#x + 1] = { 'subtitle', it.subtitle } end
 		if (it.kind == 'folder') then x[#x + 1] = { 'isLink', 'true' } end
-		local img = ''
-		if (it.image and it.image ~= '') then
-			img = '<image_list width="300" height="300">' .. xmlEscape(P.safeUrl(it.image)) .. '</image_list>'
-		end
+		local url = (it.image and it.image ~= '') and it.image or P.defaultIcon(it)
+		local img = '<image_list width="300" height="300">' .. xmlEscape(P.safeUrl(url)) .. '</image_list>' 
 		out[#out + 1] = '<item>' .. tags(x) .. img .. '</item>'
 	end
 	return out

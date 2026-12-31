@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Echo Device</h1>
-<p>Version 2026.12.31.2 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.31.3 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>An Amazon Echo without Fire TV (Echo, Echo Dot, Echo Studio, Echo Show...) as a listen source in its Control4 room, with volume, mute and Do Not Disturb. Selecting the Echo turns the room's audio on, and the room's volume slider, buttons and mute then control the Echo. Playback control is not included yet. It uses Amazon's Alexa web service through the <strong>Alexa Account Agent</strong>, which holds the Amazon sign-in.</p>
 <div class="note">This uses Amazon's Alexa web service, which Amazon does not publish. An Amazon change can stop it working.</div>
@@ -115,6 +115,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.31.3 (test) - Every row in For You and on Now Playing has a picture: the cover from Amazon when there is one, otherwise a default picture for the music service (Amazon Music, Spotify, iHeartRadio, Audible, Apple Music, TuneIn, SiriusXM, Pandora, Deezer, Tidal), for Recently Played, radio, books and lists, or a general one for other services. The pictures are loaded from this driver's GitHub repository. Needs Alexa Account Agent 2026.12.31.2.</li>
 <li>2026.12.31.2 (test) - For You starts with a Now Playing row (when When Room Turns On is Resume Music) that shows the current or last music and opens the Now Playing screen without changing it. New Set Volume When Room Turns On, Room On Volume and Night Mode (own volume, start and end time; action, programming command and NIGHT_MODE variable). The volume is set before the music resumes.</li>
 <li>2026.12.31.1 (test) - Cover art now shows on the Now Playing screen (the address is sent Base64 encoded, the form the Album Art Test found). Now playing comes from one shared check in the Alexa Account Agent about every 8 s, so music started on the Echo shows sooner; the driver's own reads slow to once a minute while those arrive. Needs Alexa Account Agent 2026.12.31.1.</li>
 <li>2026.12.30.31 (test) - New action Album Art Test: shows six forms of the cover on the Now Playing screen, titled Art test A to F, to find the one the Navigator displays. Room off: "go home" is retried once when Amazon asks to wait. Needs Alexa Account Agent 2026.12.30.31.</li>
