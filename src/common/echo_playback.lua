@@ -255,6 +255,8 @@ local function offered(v) return v == 'ENABLED' or v == 'SELECTED' end
 function P.applyModes(np, p)
 	P.modes = P.modes or {}
 	local m = P.modes
+	m.raw = string.format('shuffle %s, repeat %s, thumbs up %s, thumbs down %s', tostring(p.SHUFFLE or '-'), tostring(p.REPEAT or '-'),
+		tostring(p.THUMBS_UP or '-'), tostring(p.THUMBS_DOWN or '-'))
 	for _, k in ipairs({ { 'shuffle', p.SHUFFLE }, { 'repeat', p.REPEAT } }) do
 		local name, v = k[1], k[2]
 		np['can_' .. name] = offered(v)
@@ -711,6 +713,7 @@ function P.report()
 		'Now playing     : ' .. ((np and np.state and np.state ~= '') and string.format('%s - %s / %s / %s (%s)',
 			np.state, tostring(np.title), tostring(np.artist), tostring(np.album), tostring(np.provider)) or 'nothing'),
 		'Buttons shown   : ' .. tostring(P.items or '') .. ' | ' .. P.nowPlayingTags(),
+		'Amazon modes    : ' .. tostring(P.modes and P.modes.raw or 'not read yet'),
 		'Cover art       : ' .. ((np and np.art and np.art ~= '') and P.safeUrl(np.art) or 'none'),
 		'Last read       : ' .. (P.readAt and os.date('%H:%M:%S', P.readAt) or 'never') .. ' (HTTP ' .. tostring(P.lastCode) .. ')',
 		'Read failures   : ' .. tostring(P.failures or 0),

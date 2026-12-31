@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.10",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device: transport bar thumbs down, previous, play/pause, next, thumbs up (solid when given); shuffle, repeat and thumbs in the Queue screen's menu; report shows Amazon's shuffle, repeat and thumbs values. Needs Alexa Account Agent 2026.12.31.3. Copies on 2026.12.30.23 or earlier must be deleted and re-added.",
+      "files": {
+        "echo_device.c4z": {
+          "version": "2026.12.31.10",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.10/echo_device.c4z",
+          "sha256": "a0246c99fe5dff8d45218b026d960d08593bb039ec4d58e3977f7305e4aeba44"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.9",
       "status": "beta",
       "critical": false,
