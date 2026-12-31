@@ -309,6 +309,11 @@ check(ok2, 'volume: first start with no PersistData table does not error ' .. to
 
 -- The agent is added: no sign-in, so it asks the Echo Show for it.
 local agent = newDriver(30, 'agent', 'alexa_account_agent.c4z')
+local function resetChange()
+	if (agent.Agent and agent.Agent.change) then agent.Agent.change = { pending = {} } end
+	if (agent.Agent and agent.Agent.np) then agent.Agent.np.at = agent.Agent.np.at or 1 end
+	if (agent.Agent) then agent.Agent.groupHold = {} end
+end
 local ok3, err3 = pcall(start, agent)
 check(ok3, 'agent: first start does not error ' .. tostring(err3))
 advance(50)
@@ -524,7 +529,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.48' and dot.DRIVER_VERSION == '2026.12.31.35' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.48, Show .24, Echo Device 2026.12.31.35)')
+check(agent.DRIVER_VERSION == '2026.12.31.49' and dot.DRIVER_VERSION == '2026.12.31.35' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.49, Show .24, Echo Device 2026.12.31.35)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1478,12 +1483,12 @@ do
 	local realTell = A.C4.SendToDevice
 	function A.C4:SendToDevice(target, cmd, params) told[#told + 1] = { target, cmd } end
 	roomSrc[711], roomSrc[712] = 0, 612
-	A.Agent.roomOff(501)
+	resetChange() A.Agent.roomOff(501)
 	advance(2100)
 	check(#told == 0 and string.find(A.Agent.lastLinkNote or '', 'keeps playing', 1, true), 'room off: one room off, the other still on -> group keeps playing')
 	roomSrc[712] = 0
-	A.Agent.roomOff(502)
-	A.Agent.roomOff(501)
+	resetChange() A.Agent.roomOff(502)
+	resetChange() A.Agent.roomOff(501)
 	advance(2100)
 	check(#told == 1 and told[1][1] == 502 and told[1][2] == 'ALEXA_GROUP_STOP', 'room off: every linked room off -> the leader stops the group')
 	-- moving the music to the Echos whose rooms are still on
@@ -1498,14 +1503,14 @@ do
 	roomSrc[711], roomSrc[712] = 0, 612
 	-- an Echo playing with no Echo Device room (E3 here) stays in the music
 	A.Agent.devs['Two and Three'] = { label = 'Two and Three', name = 'Two and Three', serial = 'G23', deviceType = 'TG', group = true, members = { { serial = 'E2', deviceType = 'T2' }, { serial = 'E3', deviceType = 'T3' } } }
-	A.Agent.roomOff(501)
+	resetChange() A.Agent.roomOff(501)
 	advance(2100)
 	check(#casts == 1 and casts[1][2].serial == 'G23', 'room off: an Echo playing with no Echo Device room stays in the music (target Two + Three)')
 	A.Agent.devs['Two and Three'] = nil
 	casts = {}
 	local fullMembers = A.Agent.clusters.G1.members
 	A.Agent.clusters.G1.members = { { serial = 'E1', deviceType = 'T1' }, { serial = 'E2', deviceType = 'T2' } }
-	A.Agent.roomOff(501)
+	resetChange() A.Agent.roomOff(501)
 	advance(2100)
 	A.Agent.clusters.G1.members = fullMembers
 	check(#casts == 1 and casts[1][1] == 'TS1' and casts[1][2].serial == 'E2' and casts[1][2].members == nil and #told == 0, 'room off: one Echo left -> the music moves to that Echo')
@@ -1514,7 +1519,7 @@ do
 	A.Agent.links = A.Agent.computeLinks(A.Agent.clusters)
 	casts = {}
 	roomSrc[711], roomSrc[712], roomSrc[713] = 612, 612, 0
-	A.Agent.roomOff(503)
+	resetChange() A.Agent.roomOff(503)
 	advance(2100)
 	check(#casts == 1 and casts[1][2].serial == 'G2' and #casts[1][2].members == 2, 'room off: the rooms left match a saved group -> the music moves to that group')
 	A.Agent.devs['Duo (group)'] = nil
@@ -1523,24 +1528,24 @@ do
 	A.Agent.devs['Pair (group)'].members = { { serial = 'E1', deviceType = 'T1' }, { serial = 'E2', deviceType = 'T2' }, { serial = 'E3', deviceType = 'T3' } }
 	casts = {}
 	A.Properties['Make C4 Groups'] = 'Off'
-	A.Agent.roomOff(503)
+	resetChange() A.Agent.roomOff(503)
 	advance(2100)
 	check(#casts == 0 and string.find(A.Agent.lastLinkNote or '', 'keeps playing', 1, true), 'room off: no match and Make C4 Groups Off -> every Echo keeps playing')
 	A.Properties['Make C4 Groups'] = 'On'
 	local made = {}
 	local realCreate = A.C4Groups.create
 	A.C4Groups.create = function(name, members, dev, task, done) made[#made + 1] = { name, members } A.C4Groups.all()['C9'] = { name = name, members = members, last = 1 } done('C9') end
-	A.Agent.roomOff(503)
+	resetChange() A.Agent.roomOff(503)
 	advance(2100)
 	check(#made == 1 and string.sub(made[1][1], 1, 5) == 'C4 - ' and #made[1][2] == 2 and #casts == 1 and casts[1][2].serial == 'C9', 'room off: no match -> a C4 group is made and the music moves to it')
 	casts, made = {}, {}
-	A.Agent.roomOff(503)
+	resetChange() A.Agent.roomOff(503)
 	advance(2100)
 	check(#made == 0 and #casts == 1 and casts[1][2].serial == 'C9', 'room off: the same rooms again -> the C4 group made before is reused')
 	-- the move goes straight to the group, once; a refusal is reported, with no detour through one Echo
 	casts = {}
 	A.AlexaApi.cast = function(task, target, done, dev, opts) casts[#casts + 1] = { task, target, opts } done(500, 'listed DISCOURAGED', '{}') end
-	A.Agent.roomOff(503)
+	resetChange() A.Agent.roomOff(503)
 	advance(8100)
 	check(#casts == 1 and casts[1][2].serial == 'C9' and string.find(A.Agent.lastLinkNote or '', 'could not move music to', 1, true), 'room off: the move goes straight to the group once; a refusal is reported, no detour')
 	check(casts[1][3] and casts[1][3].controllerId and casts[1][3].controllerId.serial == 'APP0' and casts[1][3].asId.serial == 'APP0', 'room off: the controller is this agent\'s own sign-in, and targets are read as it, as the Alexa app does')
@@ -1561,17 +1566,17 @@ do
 	roomSrc[711], roomSrc[712], roomSrc[713] = 0, 612, 612
 	local leaderCid
 	for cid, c in pairs(A.Agent.consumers) do if (c.src == 612) then leaderCid = cid end end
-	A.Agent.roomJoin(503, 612)
-	advance(2100)
+	resetChange() A.Agent.roomJoin(503, 612)
+	advance(14000)
 	check(#made == 1 and #made[1][2] == 2 and #casts == 1 and casts[1][2].serial == 'C7', 'room added: no group has these Echos -> a C4 group is made and the music moves to it')
 	check(casts[1] and casts[1][3] and casts[1][3].controllerId and casts[1][3].controllerId.serial == 'APP0' and casts[1][3].asId.serial == 'APP0', 'room added: the same request as a room-off move (this sign-in as controller, targets read as it)')
 	casts, made = {}, {}
 	A.Agent.links = { [503] = { leader = leaderCid, role = 'follower' } }
-	A.Agent.roomJoin(503, 612)
+	resetChange() A.Agent.roomJoin(503, 612)
 	advance(2100)
 	check(#made == 0 and #casts == 0, 'room added: a room already playing with that Echo -> nothing sent')
 	A.Agent.links = {}
-	A.Agent.roomJoin(503, 999)
+	resetChange() A.Agent.roomJoin(503, 999)
 	advance(2100)
 	check(#casts == 0, 'room added: a source that is not an Echo Device -> nothing sent')
 	-- the exact case seen: one Echo left the music by itself but its room still shows the music;
@@ -1584,7 +1589,7 @@ do
 	A.Agent.links = {}
 	roomSrc[711], roomSrc[712], roomSrc[713] = 612, 612, 612
 	casts, made = {}, {}
-	A.Agent.roomJoin(503, 612)
+	resetChange() A.Agent.roomJoin(503, 612)
 	advance(2100)
 	check(#made == 0 and #casts == 1 and casts[1][2].serial == 'G3', 'room added: a room still showing the music counts although its Echo left -> one move to the 3-Echo group')
 	-- the jazz case: the leader plays with an Echo that has no Echo Device room; adding a room keeps it
@@ -1595,7 +1600,7 @@ do
 	A.Agent.devs['Kitchen Plus'] = { label = 'Kitchen Plus', name = 'Kitchen Plus', serial = 'GK3', deviceType = 'TG', group = true, members = { { serial = e[leaderCid].serial }, { serial = 'E9' }, { serial = e[503].serial } } }
 	roomSrc[711], roomSrc[712], roomSrc[713] = 0, 612, 612
 	casts, made = {}, {}
-	A.Agent.roomJoin(503, 612)
+	resetChange() A.Agent.roomJoin(503, 612)
 	advance(2100)
 	check(#casts == 1 and casts[1][2].serial == 'GK3', 'room added: an Echo playing with no Echo Device room stays in the music (user group with all three used)')
 	A.Agent.devs['Echo Nine'], A.Agent.devs['Kitchen Plus'] = nil, nil
@@ -1662,7 +1667,7 @@ do
 	A.AlexaApi.npCommand = npWas
 	check(#pausesTo == 1 and pausesTo[1] == e[leaderCid].serial, 'all rooms off: the moved music is paused on that Echo (Amazon starts it playing)')
 	check(A.Agent.relinkRooms(nil, nil) == 0, 'all rooms off: no room is put back while the music is moved to one Echo')
-	check(#parks == 1 and parks[1][1] == 'TS7' and parks[1][2].label == A.Agent.consumers[leaderCid].label and parks[1][2].members == nil and parks[1][3].controllerId.serial == 'APP0', 'all rooms off: no usage yet -> the paused music goes to the lead Echo, same move request')
+		check(#parks == 1 and parks[1][1] == 'TS7' and parks[1][2].label == A.Agent.consumers[leaderCid].label and parks[1][2].members == nil and parks[1][3].controllerId.serial == 'APP0', 'all rooms off: no usage yet -> the paused music goes to the lead Echo, same move request')
 	check(string.find(A.Agent.parkNote or '', 'no usage yet', 1, true) ~= nil, 'all rooms off: the report says why that Echo')
 	advance(5000)
 	parks = {}
@@ -2085,9 +2090,130 @@ do
 	d.npState = nil
 	A.Agent.roomCleanup(t + 700) A.Agent.roomCleanup(t + 800)
 	check(#offs == 0, 'room cleanup: an Echo Device in Volume Only is never touched')
+	-- a room paused on an old session while the source's Echo plays something else: a leftover, off
+	A.Agent.consumers[801].np = true
+	A.Agent.consumers[802] = { label = 'Echo D', np = true, src = 712, room = 812 }
+	A.Agent.devs['Echo D'] = { label = 'Echo D', serial = 'ED', deviceType = 'TD' }
+	local dd = A.Agent.devs['Echo D']
+	rs[811], rs[812] = 711, 711
+	offs = {} A.Agent.roomWatch = {}
+	d.npState, d.npTask, dd.npState, dd.npTask = 'PLAYING', 'T1', 'PLAYING', 'T1'
+	A.Agent.roomCleanup(t + 900)
+	d.npState, dd.npState = 'PAUSED', 'PAUSED'
+	A.Agent.roomCleanup(t + 910) A.Agent.roomCleanup(t + 960)
+	check(#offs == 0, 'room cleanup: both rooms paused on the same session (a person\'s pause) -> both stay on')
+	d.npState, d.npTask = 'PLAYING', 'T2'
+	A.Agent.roomCleanup(t + 970) A.Agent.roomCleanup(t + 1005)
+	check(#offs == 1 and offs[1] == 812, 'room cleanup: the source\'s Echo plays new music, this room\'s Echo is paused on the old session -> leftover, turned off')
+	-- a pause from our own failed move is not a person's pause
+	offs = {} A.Agent.roomWatch = {}
+	d.npState, d.npTask, dd.npState, dd.npTask = 'PLAYING', 'T3', 'PLAYING', 'T3'
+	A.Agent.roomCleanup(t + 1100)
+	d.npState, dd.npState = 'PAUSED', 'PAUSED'
+	A.Agent.failedTasks = { T3 = t + 1101 }
+	A.Agent.roomCleanup(t + 1110) A.Agent.roomCleanup(t + 1145)
+	check(#offs == 2, 'room cleanup: music paused by our own failed move -> rooms turned off (not kept as a person\'s pause)')
+	A.Agent.failedTasks = {}
+	A.Agent.consumers[802], A.Agent.devs['Echo D'] = nil, nil
+	d.npTask = nil
 	A.Agent.movingSince = nil
 	A.Agent.consumers, A.Agent.devs, A.Agent.roomWatch = consWas, devsWas, {}
 	A.C4.SendToDevice, A.C4.GetDeviceVariable = sendWas, gdvWas
+end
+-------------------------------------------------------------------------------
+-- Group changes: one at a time, failed moves recovered, no delete mid-change
+-------------------------------------------------------------------------------
+do
+	local A = agent
+	local nowWas = A.Agent.npCheckNow
+	A.Agent.npCheckNow = function(cb) if (cb) then cb() end end
+	A.Agent.change = { pending = {} }
+	A.Agent.np.at = A.Agent.np.at or 1
+	-- where the music is now, as a move target
+	A.Agent.clusters = { OLD = { serial = 'OLD', deviceType = 'TG', task = 'TQ', state = 'PLAYING', members = { { serial = 'E1', deviceType = 'T1' }, { serial = 'E2', deviceType = 'T2' } }, listed = { OLD = true } } }
+	local from = A.Agent.sessionTarget('TQ')
+	check(from and from.serial == 'OLD' and #from.members == 2, 'failed move: the group the session plays on is recorded before the move')
+	-- target not listed with the music -> put back where it was
+	local sent = {}
+	local function castFn(t, cb) sent[#sent + 1] = t.serial if (cb) then cb(false) end end
+	A.Agent.recoverMove('TQ', { serial = 'NEW', label = 'New' }, from, nil, castFn, function() end)
+	advance(3100)
+	check(#sent == 1 and sent[1] == 'OLD', 'failed move: target not listed with the session -> the music is put back on the group it was on')
+	check(A.Agent.failedTasks.TQ ~= nil and A.Agent.groupHeld('NEW'), 'failed move: the session is marked as paused by us, and the target group is held from deletion')
+	-- target listed with the music -> one retry, then put back when the retry fails
+	sent = {}
+	A.Agent.clusters.OLD.listed.NEW = true
+	A.Agent.recoverMove('TQ', { serial = 'NEW', label = 'New' }, from, nil, castFn, function() end)
+	advance(3100)
+	check(#sent == 2 and sent[1] == 'NEW' and sent[2] == 'OLD', 'failed move: target listed with the session -> one retry, then put back if it fails')
+	-- the session's own group is never deleted
+	A.Agent.groupHold = {}
+	check(A.Agent.groupHeld('OLD') and not A.Agent.groupHeld('NEW'), 'delete guard: the group a session plays on is held; others are not')
+	-- one change at a time: adds while busy wait, newest set only, run once
+	local runs = {}
+	local addWas = A.Agent.addRooms
+	A.Agent.beginChange('room added')
+	check(A.Agent.queueChange('join', 900, { [901] = true }) and A.Agent.queueChange('join', 900, { [902] = true }), 'queue: rooms added while a change runs wait')
+	check(A.Agent.queueChange('off', 900), 'queue: a room off while a change runs waits')
+	A.Agent.addRooms = function(lid, adding) runs[#runs + 1] = { lid, adding } end
+	A.Agent.endChange('settled')
+	advance(600)
+	check(#runs == 1 and runs[1][1] == 900 and runs[1][2][901] and runs[1][2][902], 'queue: after it settles, one move for every room added meanwhile')
+	-- every room off drops what waits
+	A.Agent.beginChange('room added')
+	A.Agent.queueChange('join', 900, { [903] = true })
+	A.Agent.dropPending('every room off')
+	A.Agent.endChange('settled')
+	runs = {}
+	advance(600)
+	check(#runs == 0, 'queue: every room off drops the waiting changes')
+	-- nothing before the first read after a start
+	A.Agent.np.at = nil
+	check(A.Agent.queueChange('join', 900, { [904] = true }), 'queue: after an init nothing is sent before the first read')
+	A.Agent.np.at = 1
+	A.Agent.runPending()
+	check(#runs == 1, 'queue: the waiting add runs after the first read')
+	A.Agent.addRooms = addWas
+	-- settled = the session on exactly the target's Echos
+	A.Agent.beginChange('room added')
+	A.Agent.clusters = { NEW = { serial = 'NEW', task = 'TS', state = 'PLAYING', members = { { serial = 'E1' }, { serial = 'E2' } }, listed = { NEW = true } } }
+	A.Agent.settle('TS', { serial = 'NEW', members = { { serial = 'E1' }, { serial = 'E2' } } })
+	advance(1600)
+	check(not A.Agent.changeBusy() and string.find(A.Agent.change.lastSettle or '', 'settled', 1, true), 'queue: a read with the session on exactly the wanted Echos ends the change')
+	A.Agent.beginChange('room added')
+	A.Agent.clusters.NEW.members[3] = { serial = 'E9' }
+	A.Agent.settle('TS', { serial = 'NEW', members = { { serial = 'E1' }, { serial = 'E2' } } })
+	advance(1600)
+	check(A.Agent.changeBusy(), 'queue: an extra Echo in the session (Amazon added one) is not settled')
+	advance(25000)
+	check(not A.Agent.changeBusy() and string.find(A.Agent.change.lastSettle or '', 'not confirmed', 1, true), 'queue: never settled -> released after its checks, reported not confirmed')
+	-- an Echo that was not asked for turns up (Amazon added one): a failed move, put back
+	local putBack = 0
+	A.Agent.beginChange('room added')
+	A.Agent.settle('TS', { serial = 'NEW', members = { { serial = 'E1' }, { serial = 'E2' } } }, function() putBack = putBack + 1 end)
+	advance(6000)
+	check(putBack == 1 and A.Agent.failedTasks.TS ~= nil, 'right group: an extra Echo in the session on two reads -> treated as a failed move, put back once')
+	A.Agent.endChange('test')
+	-- the new group is checked: Amazon must list it with exactly the wanted Echos
+	local body = '{"targetList":[{"endpoint":{"id":{"deviceSerialNumber":"C5"},"memberList":[{"deviceSerialNumber":"E1"},{"deviceSerialNumber":"E2"},{"deviceSerialNumber":"E9"}]}}]}'
+	local list = A.Agent.listedMembers(body, 'C5')
+	check(list and #list == 3 and not A.Agent.sameMembers(list, { { serial = 'E1' }, { serial = 'E2' } }) and A.Agent.sameMembers({ 'E2', 'E1' }, { { serial = 'E1' }, { serial = 'E2' } }), 'right group: a listed group is compared Echo by Echo with the wanted ones')
+	local getWas, res = A.AlexaApi.get, nil
+	A.AlexaApi.get = function(path, cb) cb(200, body) end
+	A.Agent.waitListed('TS', { serial = 'APP', deviceType = 'A' }, 'C5', function(found, tries, wrong) res = { found, wrong } end, { { serial = 'E1' }, { serial = 'E2' } })
+	check(res and res[1] == false and res[2] == true, 'right group: listed with other Echos than asked for -> no move')
+	res = nil
+	A.Agent.waitListed('TS', { serial = 'APP', deviceType = 'A' }, 'C5', function(found, tries, wrong) res = { found, wrong } end, { { serial = 'E1' }, { serial = 'E2' }, { serial = 'E9' } })
+	check(res and res[1] == true, 'right group: listed with exactly the wanted Echos -> move')
+	A.AlexaApi.get = getWas
+	advance(13000)
+	-- a C4 group is not deleted while a change runs
+	A.Agent.beginChange('room added')
+	check(A.Agent.changeBusy(), 'delete guard: change running (the grown-group delete waits)')
+	A.Agent.endChange('settled')
+	A.Agent.npCheckNow = nowWas
+	A.Agent.clusters, A.Agent.groupHold, A.Agent.failedTasks, A.Agent.change = {}, {}, {}, { pending = {} }
+	advance(1000)
 end
 -------------------------------------------------------------------------------
 -- Resume after a dropout

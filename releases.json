@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.70",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "One group change at a time; new groups checked for exactly the wanted Echos; failed or wrong moves put back; no group deleted mid-move; leftover paused rooms turned off.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.49",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.70/alexa_account_agent.c4z",
+          "sha256": "d99d252c21ab13c913bf84b7938ff18f7d238e654bae9e0ae22bc97bf6b84df7"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.69",
       "status": "beta",
       "critical": false,

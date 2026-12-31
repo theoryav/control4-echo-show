@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.48'
+DRIVER_VERSION = '2026.12.31.49'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -1131,7 +1131,227 @@ local function relinkAfterFail(leaderId, why)
 end
 Agent.relinkAfterFail = relinkAfterFail
 
+-- Move history: the last moves, newest first, for the report.
+Agent.moveHistory = Agent.moveHistory or {}
+function Agent.logMove(text)
+	table.insert(Agent.moveHistory, 1, os.date('%H:%M:%S') .. ' ' .. tostring(text))
+	while (#Agent.moveHistory > 8) do table.remove(Agent.moveHistory) end
+end
+
+-- Groups held from deletion: a move to them is pending or failed, recently.
+Agent.groupHold = Agent.groupHold or {}
+Agent.GROUP_HOLD_S = 300
+function Agent.holdGroup(serial) if (serial) then Agent.groupHold[tostring(serial)] = os.time() end end
+function Agent.groupHeld(serial)
+	local t = serial and Agent.groupHold[tostring(serial)]
+	if (t and os.time() - t < Agent.GROUP_HOLD_S) then return true end
+	-- the group a session plays on right now
+	local cl = Agent.clusters and Agent.clusters[serial]
+	if (cl and LINK_STATES[cl.state]) then return true end
+	return false
+end
+
+-- Sessions whose pause came from our own failed move: never a person's pause.
+Agent.failedTasks = Agent.failedTasks or {}
+
+-- Where a session plays now, as a move target: the group Amazon reports for
+-- it with its Echos, or the one Echo. nil when the session isn't read.
+function Agent.sessionTarget(task)
+	if (task == nil) then return nil end
+	for key, cl in pairs(Agent.clusters or {}) do
+		if (cl.task == task) then
+			local label = tostring(key)
+			for l, d in pairs(Agent.devs or {}) do if (d.serial == key) then label = l end end
+			for k, e in pairs(C4Groups.all()) do if (k == key) then label = tostring(e.name) end end
+			local members = cl.members
+			if (members and #members < 2) then members = nil end
+			return { serial = key, deviceType = cl.deviceType, members = members, label = label }
+		end
+	end
+	return nil
+end
+
+-- After a failed move: read the session first. If Amazon lists the target
+-- with it, send the move once more; otherwise put the music back where it
+-- played before the move (the group as Amazon reported it then, with its
+-- Echos). One retry and one put-back at most.
+function Agent.recoverMove(task, target, from, dev, castFn, note)
+	Agent.failedTasks[task] = os.time()
+	Agent.holdGroup(target.serial)
+	C4:SetTimer(3000, function()
+		local function decide()
+			local listed = false
+			for _, cl in pairs(Agent.clusters or {}) do
+				if (cl.task == task and (cl.serial == target.serial or (cl.listed and cl.listed[tostring(target.serial)]))) then listed = true end
+			end
+			if (listed) then
+				note('move failed, Amazon lists the target with the music: sending it once more')
+				Agent.logMove('retry to ' .. tostring(target.label))
+				castFn(target, function(ok)
+					if (not ok and from) then
+						Agent.logMove('put back on ' .. tostring(from.label))
+						castFn(from, nil, true)
+					end
+				end)
+			elseif (from) then
+				note('move failed, target not listed with the music: putting it back on ' .. tostring(from.label))
+				Agent.logMove('put back on ' .. tostring(from.label))
+				castFn(from, nil, true)
+			else
+				note('move failed, and where the music played before is not known: nothing more sent')
+				Agent.endChange('move failed')
+			end
+		end
+		if (Agent.npCheckNow) then Agent.npCheckNow(decide) else decide() end
+	end)
+end
+
+-- One group change at a time (Steven: queue the commands so a change never
+-- starts before the last one settled). A change is a move with whatever it
+-- needs (making a group, waiting for Amazon to list it, a retry or a put-back).
+-- It ends when a read shows the session on exactly the wanted Echos with the
+-- target listed, or after CHANGE_LIMIT_S. Rooms added or turned off meanwhile
+-- are kept per speaker group, newest state only, and run as one move when the
+-- change ends. Every room off stops the music at once and drops what waits.
+-- Nothing is sent before the first read after a start (init, update, reboot).
+Agent.change = Agent.change or { pending = {} }
+Agent.CHANGE_LIMIT_S = 30
+function Agent.changeBusy()
+	local c = Agent.change
+	if (c.busy and c.since and os.time() - c.since >= Agent.CHANGE_LIMIT_S) then
+		Agent.logMove('change took too long, queue released: ' .. tostring(c.busy))
+		c.busy, c.since = nil, nil
+	end
+	return c.busy ~= nil
+end
+function Agent.beginChange(kind)
+	local c = Agent.change
+	c.busy, c.since, c.n = kind, os.time(), (c.n or 0) + 1
+	c.startMs = AlexaNowMs()
+	local n = c.n
+	C4:SetTimer(Agent.CHANGE_LIMIT_S * 1000 + 500, function()
+		if (c.n == n and c.busy) then Agent.endChange('time limit, not confirmed') end
+	end)
+end
+function Agent.endChange(how)
+	local c = Agent.change
+	if (not c.busy) then return end
+	local secs = c.startMs and (AlexaNowMs() - c.startMs) / 1000 or 0
+	Agent.logMove(string.format('%s %s after %.1f s', tostring(c.busy), tostring(how), secs))
+	c.busy, c.since = nil, nil
+	c.lastSettle = string.format('%s %s after %.1f s', tostring(how), os.date('%H:%M:%S'), secs)
+	C4:SetTimer(500, function() pcall(Agent.runPending) end)
+end
+-- true when the change was kept for later
+function Agent.queueChange(kind, leaderId, adding)
+	local ready = Agent.np and Agent.np.at ~= nil
+	if (ready and not Agent.changeBusy()) then return false end
+	local c = Agent.change
+	local p = c.pending[leaderId] or { join = {} }
+	if (kind == 'join') then for cid in pairs(adding or {}) do p.join[cid] = true end p.hasJoin = true else p.off = true end
+	c.pending[leaderId] = p
+	Agent.logMove(string.format('%s waits (%s)', kind == 'join' and 'room added' or 'room off', ready and ('until ' .. tostring(c.busy) .. ' settles') or 'until the first read'))
+	return true
+end
+function Agent.runPending()
+	if (Agent.changeBusy() or not (Agent.np and Agent.np.at)) then return end
+	for leaderId, p in pairs(Agent.change.pending) do
+		Agent.change.pending[leaderId] = nil
+		-- a room add recomputes the Echos from every room on now, so it also covers rooms turned off meanwhile
+		if (p.hasJoin) then Agent.addRooms(leaderId, p.join)
+		elseif (p.off) then
+			local on = Agent.linkedRoomsOn(leaderId)
+			if (on > 0) then Agent.moveToRoomsOn(leaderId, on) end
+		end
+		return -- one at a time
+	end
+end
+function Agent.dropPending(why)
+	if (next(Agent.change.pending) ~= nil) then Agent.logMove('waiting changes dropped: ' .. tostring(why)) end
+	Agent.change.pending = {}
+end
+-- Settled: a read shows the session on exactly the target's Echos, with the target listed.
+-- An Echo that isn't wanted turning up in the session (two reads in a row), or
+-- the session never settling on the wanted Echos, counts as a failed move:
+-- onWrong (the put-back) runs then.
+function Agent.settle(task, target, onWrong)
+	local want = {}
+	local n = 0
+	for _, m in ipairs(target.members or { { serial = target.serial } }) do want[m.serial] = true n = n + 1 end
+	local tries, extraReads = 0, 0
+	local function wrong(why)
+		Agent.logMove('session not on the wanted Echos (' .. why .. ')')
+		if (onWrong) then Agent.failedTasks[task] = os.time() Agent.holdGroup(target.serial) onWrong() else Agent.endChange('not confirmed') end
+	end
+	local function check()
+		tries = tries + 1
+		local ok, extra = false, false
+		for _, cl in pairs(Agent.clusters or {}) do
+			if (cl.task == task and (cl.serial == target.serial or (cl.listed and cl.listed[tostring(target.serial)]) or not target.members)) then
+				local same, k = true, 0
+				for _, m in ipairs(cl.members or {}) do k = k + 1 if (not want[m.serial]) then same = false extra = true end end
+				if (not target.members and k == 0 and cl.serial == target.serial) then k = 1 end
+				if (same and k == n) then ok = true end
+			end
+		end
+		if (ok) then return Agent.endChange('settled') end
+		extraReads = extra and (extraReads + 1) or 0
+		if (extraReads >= 2) then return wrong('an Echo that was not asked for is in it') end
+		if (tries >= 10) then return wrong('never settled') end
+		C4:SetTimer(2000, function() Agent.npCheckNow(check) end)
+	end
+	C4:SetTimer(1500, function() Agent.npCheckNow(check) end)
+end
+
+-- Wait until Amazon lists a new group as a place for the session before the
+-- move (up to WAIT_LISTED_S checks a second apart), then move anyway.
+Agent.WAIT_LISTED_S = 8
+function Agent.listedMembers(body, serial)
+	local t = AlexaJsonDecode(body or '')
+	for _, e in ipairs(type(t) == 'table' and type(t.targetList) == 'table' and t.targetList or {}) do
+		local ep = type(e) == 'table' and e.endpoint
+		if (type(ep) == 'table' and type(ep.id) == 'table' and tostring(ep.id.deviceSerialNumber) == tostring(serial)) then
+			local m = {}
+			for _, x in ipairs(type(ep.memberList) == 'table' and ep.memberList or {}) do m[#m + 1] = x.deviceSerialNumber end
+			return m
+		end
+	end
+	return nil
+end
+function Agent.sameMembers(list, members)
+	if (list == nil) then return false end
+	local want, n = {}, 0
+	for _, m in ipairs(members or {}) do want[m.serial] = true n = n + 1 end
+	if (#list ~= n) then return false end
+	for _, x in ipairs(list) do if (not want[x]) then return false end end
+	return true
+end
+-- done(found, tries, wrongMembers)
+function Agent.waitListed(task, dev, serial, done, members)
+	local tries, finished = 0, false
+	local function finish(found) if (finished) then return end finished = true done(found, tries) end
+	local function poll()
+		if (finished) then return end
+		tries = tries + 1
+		if (dev == nil or dev.serial == nil) then return finish(false) end
+		AlexaApi.get('/api/np/list-targets?deviceSerialNumber=' .. dev.serial .. '&deviceType=' .. dev.deviceType .. '&taskSessionId=' .. Agent.urlEncode(tostring(task)), function(code, body)
+			if (finished) then return end
+			if (code == 200) then
+				local list = Agent.listedMembers(body, serial)
+				if (list and (members == nil or Agent.sameMembers(list, members))) then return finish(true) end
+				if (list and members) then finished = true return done(false, tries, true) end
+			end
+			if (tries >= Agent.WAIT_LISTED_S) then return finish(false) end
+			C4:SetTimer(1000, poll)
+		end)
+	end
+	-- a safety net in case an answer never comes
+	C4:SetTimer((Agent.WAIT_LISTED_S + 4) * 1000, function() finish(false) end)
+	poll()
+end
+
 function Agent.moveToRoomsOn(leaderId, on)
+	if (Agent.queueChange('off', leaderId)) then return end
 	local target, task = Agent.moveTarget(leaderId)
 	if (target == nil) then
 		Agent.lastLinkNote = os.date('%H:%M:%S') .. ' one room off, ' .. on .. ' linked room(s) still on, no single Echo or saved group matches: every Echo keeps playing'
@@ -1249,11 +1469,14 @@ function Agent.appIdentityLine()
 	return string.format('%d listed%s; move controller: %s; saved at sign-in: %s',  #parts, #parts > 0 and (': ' .. table.concat(parts, ', ')) or '', ctl and ('this sign-in ...' .. string.sub(tostring(ctl.serial), -2)) or 'none found, so no moves are sent', saved and ('...' .. string.sub(saved, -2)) or 'none (signed in before this build)')
 end
 
-function Agent.moveCast(task, target, dev, extra, second, leaderId)
+function Agent.moveCast(task, target, dev, extra, second, leaderId, recovering, after)
 	Agent.controlAt = os.time()
+	local from = (not recovering) and Agent.sessionTarget(task) or nil
+	if (not recovering) then Agent.beginChange('room off') end
 	local app = Agent.appController()
 	if (app == nil) then
 		relinkAfterFail(leaderId, 'no move sent')
+		Agent.endChange('no move sent')
 		-- naming the playing group as controller is suspected of leaving Amazon's
 		-- record of the session half moved: no move without this agent's own sign-in
 		Agent.lastLinkNote = string.format('%s one room off: no move sent to %s: this agent\'s own Amazon sign-in was not found in the device list (see App identity)', os.date('%H:%M:%S'), tostring(target.label))
@@ -1267,8 +1490,23 @@ function Agent.moveCast(task, target, dev, extra, second, leaderId)
 		Agent.lastLinkNote = string.format('%s one room off: %s %s (HTTP %s, target %s%s%s)', os.date('%H:%M:%S'),
 			okMove and 'music moved to' or 'could not move music to', tostring(target.label), tostring(code), tostring(how), extra and (', ' .. extra) or '', why)
 		dbg('%s', Agent.lastLinkNote)
-		if (okMove) then C4Groups.used(target.serial) elseif (task) then Agent.refusedTask = task end
+		Agent.logMove(string.format('room off: %s %s, HTTP %s', recovering and 'again' or 'to', tostring(target.label), tostring(code)))
+		if (after) then after(okMove) end
+		if (okMove) then
+			C4Groups.used(target.serial)
+			Agent.settle(task, target, (not recovering and from) and function()
+				Agent.lastLinkNote = os.date('%H:%M:%S') .. ' one room off: the music is not on exactly the wanted Echos: putting it back on ' .. tostring(from.label)
+				Agent.logMove('put back on ' .. tostring(from.label))
+				Agent.moveCast(task, from, dev, nil, nil, leaderId, true)
+			end or nil)
+		elseif (task) then Agent.refusedTask = task end
+		if (not okMove and recovering and after == nil) then Agent.endChange('put back failed') end
+		if (not okMove and not task) then Agent.endChange('move refused') end
 		if (not okMove) then relinkAfterFail(leaderId, 'move refused') end
+		if (not okMove and not recovering and task) then
+			Agent.recoverMove(task, target, from, dev, function(t, cb) Agent.moveCast(task, t, dev, nil, nil, leaderId, true, cb) end,
+				function(text) Agent.lastLinkNote = os.date('%H:%M:%S') .. ' one room off: ' .. text dbg('%s', Agent.lastLinkNote) end)
+		end
 		C4:SetTimer(3000, function()
 			if (Agent.npCheck) then pcall(Agent.npCheck) end
 			Agent.moveReadBack(task, target, dev, extra, second)
@@ -1310,6 +1548,7 @@ function Agent.roomJoin(id, src)
 end
 
 function Agent.addRooms(leaderId, adding)
+	if (Agent.queueChange('join', leaderId, adding)) then return end
 	local leader = Agent.consumers[leaderId]
 	local ldev = leader and leader.label and Agent.devs[leader.label]
 	if (ldev == nil or ldev.group) then return end
@@ -1352,31 +1591,59 @@ function Agent.addRooms(leaderId, adding)
 	local target = Combos.groupFor(want)
 	if (link and target and link.cluster == target.serial) then return end
 	local function note(fmt, ...) Agent.lastJoinNote = os.date('%H:%M:%S') .. ' ' .. string.format(fmt, ...) dbg('%s', Agent.lastJoinNote) end
+	-- where the music plays before this move, as Amazon reports it
+	local from = Agent.sessionTarget(task)
 	-- the same request as a room-off move: this agent's own sign-in as the
 	-- controller, the targets read as it, the group followed by its Echos
-	local function cast(t, extra)
+	local cast
+	cast = function(t, extra, recovering, after)
 		local app = Agent.appController()
-		if (app == nil) then note('room added: no move sent to %s: this agent\'s own Amazon sign-in was not found (see App identity)', tostring(t.label)) return end
+		if (app == nil) then note('room added: no move sent to %s: this agent\'s own Amazon sign-in was not found (see App identity)', tostring(t.label)) Agent.endChange('no move sent') return end
 		AlexaApi.cast(task, t, function(code, how, body)
 			local okMove = code and code >= 200 and code < 300
 			local why = ''
 			if (not okMove and body and body ~= '') then why = ', Amazon said: ' .. string.sub(maskIds(tostring(body)), 1, 160) end
 			note('room added: %s %s (HTTP %s, target %s%s%s)', okMove and 'music moved to' or 'could not move music to', tostring(t.label), tostring(code), tostring(how), extra and (', ' .. extra) or '', why)
-			if (okMove) then C4Groups.used(t.serial) end
+			Agent.logMove(string.format('room added: %s %s, HTTP %s%s', recovering and 'again' or 'to', tostring(t.label), tostring(code), extra and (', ' .. extra) or ''))
+			if (after) then after(okMove) end
+			if (okMove) then
+				C4Groups.used(t.serial)
+				Agent.settle(task, t, (not recovering and from) and function()
+					note('room added: the music is not on exactly the wanted Echos: putting it back on %s', tostring(from.label))
+					Agent.logMove('put back on ' .. tostring(from.label))
+					cast(from, nil, true)
+				end or nil)
+			end
+			if (not okMove and recovering and after == nil) then Agent.endChange('put back failed') end
+			if (not okMove and not recovering) then
+				Agent.recoverMove(task, t, from, ldev, function(t2, cb) cast(t2, nil, true, cb) end, function(text) note('room added: %s', text) end)
+			end
 			C4:SetTimer(3000, function()
 				if (Agent.npCheck) then pcall(Agent.npCheck) end
 				Agent.moveReadBack(task, t, ldev)
 			end)
 		end, ldev, { controllerId = app, asId = app })
 	end
-	if (target) then cast(target) return end
+	if (target) then Agent.beginChange('room added') cast(target) return end
 	if (Properties['Make C4 Groups'] == 'Off') then note('room added: no saved group has these Echos and Make C4 Groups is Off: nothing moved') return end
 	table.sort(rooms)
 	local name = C4Groups.nameFor(rooms)
 	local t0 = AlexaNowMs()
+	Agent.movingSince = os.time()
+	Agent.beginChange('room added')
 	C4Groups.create(name, members, ldev, task, function(serial, why)
-		if (serial == nil) then note('room added: could not make %s (%s)', name, tostring(why)) return end
-		cast({ serial = serial, deviceType = AlexaApi.GROUP_TYPE, members = members, label = name }, string.format('made in %.1f s', (AlexaNowMs() - t0) / 1000))
+		if (serial == nil) then note('room added: could not make %s (%s)', name, tostring(why)) Agent.endChange('group not made') return end
+		Agent.holdGroup(serial)
+		local made = (AlexaNowMs() - t0) / 1000
+		Agent.waitListed(task, Agent.appController() or ldev, serial, function(found, tries, wrongMembers)
+			if (wrongMembers) then
+				note('room added: Amazon lists %s with other Echos than asked for: nothing moved', name)
+				Agent.logMove('not moved: ' .. name .. ' listed with other Echos')
+				return Agent.endChange('group has the wrong Echos')
+			end
+			cast({ serial = serial, deviceType = AlexaApi.GROUP_TYPE, members = members, label = name },
+				string.format('made in %.1f s, %s', made, found and ('listed by Amazon after ' .. tries .. ' check(s)') or ('not listed after ' .. tries .. ' check(s), moved anyway')))
+		end, members)
 	end)
 end
 
@@ -1388,7 +1655,7 @@ function Agent.roomOff(id)
 	Agent.lastOffCid = id
 	if (l == nil or (l.groupDevice and id == leaderId)) then
 		Agent.lastLinkNote = os.date('%H:%M:%S') .. ' room off on ' .. tostring(id) .. ': stop'
-		tell(leaderId, 'ALEXA_GROUP_STOP', {})
+		Agent.dropPending('every room off') tell(leaderId, 'ALEXA_GROUP_STOP', {})
 		return
 	end
 	if (Agent.roomOffTimers[leaderId]) then return end -- already waiting for this group
@@ -1397,7 +1664,7 @@ function Agent.roomOff(id)
 		local on = Agent.linkedRoomsOn(leaderId)
 		if (on == 0) then
 			Agent.lastLinkNote = os.date('%H:%M:%S') .. ' every linked room off: stop the group'
-			tell(leaderId, 'ALEXA_GROUP_STOP', {})
+			Agent.dropPending('every room off') tell(leaderId, 'ALEXA_GROUP_STOP', {})
 			Agent.parkAfterStop(leaderId, Agent.lastOffCid)
 		else
 			Agent.moveToRoomsOn(leaderId, on)
@@ -1598,9 +1865,10 @@ end
 local npSchedule
 local function npCheck()
 	local watchers = npWatchers()
-	if (#watchers == 0 or not AlexaRefreshToken() or AlexaSigningIn()) then return npSchedule() end
+	local function flush() local after = Agent.npAfter Agent.npAfter = {} for _, f in ipairs(after or {}) do pcall(f) end end
+	if (#watchers == 0 or not AlexaRefreshToken() or AlexaSigningIn()) then flush() return npSchedule() end
 	withDevice(watchers[1].label, function(dev)
-		if (dev == nil) then Agent.np.fails = Agent.np.fails + 1 return npSchedule() end
+		if (dev == nil) then Agent.np.fails = Agent.np.fails + 1 flush() return npSchedule() end
 		AlexaApi.sessionsAll(dev, function(data, code, retryMs)
 			Agent.np.code, Agent.np.at = code, os.time()
 			if (data) then
@@ -1622,6 +1890,8 @@ local function npCheck()
 					for key, cl in pairs(Agent.clusters) do
 						if (LINK_STATES[cl.state] and key ~= serial and cl.listed and cl.listed[tostring(serial)] and #(cl.members or {}) > #(e.members or {})) then grown = true end
 					end
+					if (grown and (Agent.groupHeld(serial) or Agent.changeBusy())) then grown = false end
+					if (grown and Agent.movingSince and os.time() - Agent.movingSince < 60) then grown = false end
 					if (grown and not e.deleting) then
 						e.grownChecks = (e.grownChecks or 0) + 1
 						if (e.grownChecks >= 2) then
@@ -1635,7 +1905,7 @@ local function npCheck()
 				end
 				if (C4Groups.days() < 0) then
 					for serial, e in pairs(C4Groups.all()) do
-						if (not C4Groups.isPlaying(serial) and e.last and os.time() - e.last >= 60 and not e.deleting) then
+						if (not C4Groups.isPlaying(serial) and not Agent.groupHeld(serial) and e.last and os.time() - e.last >= 60 and not e.deleting) then
 							e.deleting = true
 							C4Groups.delete(serial, function(ok) if (not ok and C4Groups.all()[serial]) then C4Groups.all()[serial].deleting = nil end end)
 						end
@@ -1661,11 +1931,20 @@ local function npCheck()
 				Agent.np.fails = Agent.np.fails + 1
 				Agent.np.retryMs = retryMs
 			end
+			local after = Agent.npAfter
+			Agent.npAfter = {}
+			for _, f in ipairs(after) do pcall(f) end
+			if (not Agent.changeBusy() and next(Agent.change.pending) ~= nil) then pcall(Agent.runPending) end
 			npSchedule()
 		end)
 	end)
 end
 Agent.npCheck = npCheck
+Agent.npAfter = Agent.npAfter or {}
+function Agent.npCheckNow(cb)
+	if (cb) then Agent.npAfter[#Agent.npAfter + 1] = cb end
+	pcall(npCheck)
+end
 
 -- Room cleanup (RULE, Steven: a zone is off until its Echo is seen playing,
 -- also after an init). A room whose selected source is an Echo Device is
@@ -1695,9 +1974,16 @@ function Agent.roomCleanup(now)
 			local od = owner.label and Agent.devs[owner.label]
 			local md = c.label and Agent.devs[c.label]
 			local st = od and od.npState
-			if (st == 'PLAYING' or (md and md.npState == 'PLAYING')) then
+			local task = od and od.npTask
+			-- a room with its own Echo goes by that Echo: the source's Echo
+			-- playing other music doesn't keep it on
+			if (owner ~= c and md and md.npState) then st, task = md.npState, md.npTask end
+			-- a leftover: paused by our own failed move, or another Echo of that
+			-- session now plays something else (RULE: leftovers never count)
+			local leftover = task and (Agent.failedTasks[task] ~= nil or (owner ~= c and od and od.npState == 'PLAYING' and od.npTask and od.npTask ~= task))
+			if (st == 'PLAYING') then
 				w.seen, w.quietSince = now, nil
-			elseif (st == 'PAUSED' and w.seen) then
+			elseif (st == 'PAUSED' and w.seen and not leftover) then
 				w.quietSince = nil -- paused after playing here: a person's pause, room stays on
 			else
 				w.quietSince = w.quietSince or now
@@ -1705,7 +1991,7 @@ function Agent.roomCleanup(now)
 					local rn
 					pcall(function() rn = C4:GetDeviceDisplayName(c.room) end)
 					Agent.cleanupNote = string.format('%s %s turned off: its Echo Device source is not playing (%s)', os.date('%H:%M:%S', now), tostring(rn or c.room),
-						w.seen and ('stopped, last seen playing ' .. os.date('%H:%M:%S', w.seen)) or 'not seen playing since it came on or since the driver started')
+						leftover and 'its music is a leftover session' or w.seen and ('stopped, last seen playing ' .. os.date('%H:%M:%S', w.seen)) or 'not seen playing since it came on or since the driver started')
 					dbg('%s', Agent.cleanupNote)
 					Agent.roomWatch[cid] = nil
 					C4:SendToDevice(c.room, 'ROOM_OFF', {})
@@ -2217,6 +2503,7 @@ Agent.maskIds = maskIds
 local function probeEncode(v)
 	return (tostring(v):gsub('[^%w%-%._~]', function(c) return string.format('%%%02X', string.byte(c)) end))
 end
+Agent.urlEncode = probeEncode
 
 -- Two-step reads: a For You section's items, or the targets a playing session can move to.
 local function probeTwoStep(which, dev, args, finish)
@@ -2489,6 +2776,8 @@ function AgentReport()
 		'Room put back   : ' .. tostring(Agent.lastRelink or 'none'),
 		'Room turned off : ' .. tostring(Agent.lastLeft or 'none'),
 		'Last room added : ' .. tostring(Agent.lastJoinNote or 'none'),
+		'Group changes   : ' .. (Agent.change.busy and ('running: ' .. tostring(Agent.change.busy)) or 'idle') .. (next(Agent.change.pending) and ', changes waiting' or '') .. (Agent.change.lastSettle and (' | last ' .. Agent.change.lastSettle) or ''),
+		'Move history    : ' .. ((#Agent.moveHistory > 0) and table.concat(Agent.moveHistory, ' | ') or 'none'),
 		'Combinations    : \n  ' .. table.concat(Combos.reportLines(), '\n  '),
 		'C4 groups       : ' .. ((#C4Groups.reportLines() > 0) and ('\n  ' .. table.concat(C4Groups.reportLines(), '\n  ')) or 'none') .. ' (' .. ((C4Groups.days() < 0) and 'removed when their music ends' or (C4Groups.days() == 0 and 'kept' or ('purged after ' .. C4Groups.days() .. ' unused days'))) .. ')',
 		'Group test      : ' .. ((#Agent.groupTest.lines > 0) and ('\n  ' .. table.concat(Agent.groupTest.lines, '\n  ')) or 'not run'),
