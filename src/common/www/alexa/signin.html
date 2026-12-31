@@ -161,7 +161,24 @@
     });
   }
 
+  // a link made with "Alexa: Create Sign-in Link" in the driver: the tab opens that
+  // same link, and the driver keeps the matching values (only the address is sent)
+  var driverLink = '';
+  function useDriverLink(link) {
+    if (!link || link === driverLink) return;
+    driverLink = link;
+    pending = { fromDriver: true };
+    $('link').value = link;
+    $('copy').disabled = false;
+    $('finish').disabled = false;
+    $('open').textContent = 'Open the sign-in link';
+  }
   $('open').onclick = function () {
+    if (driverLink) {
+      window.open(driverLink, '_blank');
+      setStatus('Sign in to Amazon in the browser, then paste the final page address in step 2.');
+      return;
+    }
     makeLink().then(function (p) {
       pending = p;
       try { sessionStorage.setItem('echoAlexaSignIn', JSON.stringify({ deviceId: p.deviceId, verifier: p.verifier })); } catch (e) {}
@@ -188,7 +205,7 @@
     if (!pending) { setStatus('Click "Open Amazon sign-in" first, and sign in with that link.', 'bad'); return; }
     $('finish').disabled = true;
     setStatus('Sending to the driver...');
-    send('ALEXA_SIGNIN_COMPLETE', { ADDRESS: address, VERIFIER: pending.verifier, DEVICE_ID: pending.deviceId })
+    send('ALEXA_SIGNIN_COMPLETE', pending.fromDriver ? { ADDRESS: address } : { ADDRESS: address, VERIFIER: pending.verifier, DEVICE_ID: pending.deviceId })
       .then(function (r) {
         $('finish').disabled = false;
         if (r && r.ok) {
@@ -210,6 +227,7 @@
         if (!x || !x.name) return;
         p[x.name] = (x.value && typeof x.value === 'object') ? x.value.static : x.value;
       });
+      if (p.LINK) useDriverLink(p.LINK);
       if (p.STATUS) {
         var bad = /fail|refused|rejected|no sign-in|not signed|expired/i.test(p.STATUS);
         setStatus(p.STATUS, p.STATUS === 'Connected' ? 'ok' : (bad ? 'bad' : ''));

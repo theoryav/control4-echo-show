@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.45",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.27: Create Sign-in Link sends its link to the Alexa Sign-in tab; Sign Out clears the sign-in; sign-in and traffic pause survive a driver update.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.27",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.45/alexa_account_agent.c4z",
+          "sha256": "031ad4ed5dbba9e2709e109176dff9e9d2791e36f825e60e1d12edcf4ba98739"
+        },
+        "echo_device.c4z": {
+          "version": "2026.12.31.27",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.45/echo_device.c4z",
+          "sha256": "10f61b490a4ef6b2f4451e11fae755cae9ff668002eddc48eca22fb0c4b1d445"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.44",
       "status": "beta",
       "critical": false,

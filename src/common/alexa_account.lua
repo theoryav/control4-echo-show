@@ -167,7 +167,9 @@ function AlexaStatus(fmt, ...)
 	alog('alexa: %s', msg)
 	-- the Alexa Sign-in tab in Composer listens for this
 	pcall(function()
-		C4:SendDataToUI('ALEXA_SIGNIN', { STATUS = msg, SIGNED_IN = refreshToken() and 'Yes' or 'No' })
+		-- with a link made by "Alexa: Create Sign-in Link" still waiting, the tab gets it too
+		local link = (PersistData and PersistData.alexaSignIn and PersistData.alexaSignIn.verifier) and (Properties['Alexa Sign-in Link'] or '') or ''
+		C4:SendDataToUI('ALEXA_SIGNIN', { STATUS = msg, SIGNED_IN = refreshToken() and 'Yes' or 'No', LINK = link })
 	end)
 	if (AlexaHost.onStatus) then pcall(AlexaHost.onStatus, msg) end
 end

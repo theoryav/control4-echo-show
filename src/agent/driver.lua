@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.26'
+DRIVER_VERSION = '2026.12.31.27'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -136,6 +136,7 @@ AlexaHost.onDevices = function(list)
 	return #list > 0
 end
 AlexaHost.onSignIn = function()
+	AgentSaveToken()
 	AgentReset()
 end
 
@@ -1266,6 +1267,7 @@ local function acceptShare(p)
 	Agent.shareUntil, Agent.shareReplace = nil, nil
 	if (p.REGION and p.REGION ~= '') then C4:UpdateProperty('Alexa Region', p.REGION) end
 	C4:UpdateProperty('Alexa Refresh Token', token)
+	AgentKeep('AgentRefreshToken', token)
 	AlexaStatus('Signed in with the Echo Show with FireTV sign-in - connecting')
 	AgentReset()
 end
@@ -1290,8 +1292,27 @@ function AgentReset()
 	end
 end
 
+-- A reload (driver update) can bring back property values from before the last
+-- change, so the sign-in and the traffic pause are also kept in the driver's own
+-- store, which is written at once, and put back on load.
+function AgentKeep(key, value)
+	pcall(function() C4:PersistSetValue(key, value) end)
+end
+function AgentKept(key)
+	local ok, v = pcall(function() return (C4:PersistGetValue(key)) end)
+	if (ok) then return v end
+	return nil
+end
+function AgentSaveToken()
+	AgentKeep('AgentRefreshToken', AlexaRefreshToken() or '')
+end
+
 function AgentSignOut()
 	C4:UpdateProperty('Alexa Refresh Token', '')
+	AgentKeep('AgentRefreshToken', '')
+	PersistData = PersistData or {}
+	PersistData.alexaAppSerial, PersistData.alexaSignIn = nil, nil
+	C4:UpdateProperty('Alexa Sign-in Link', '')
 	AlexaForget()
 	C4:UpdateProperty('Echo Devices', 'none')
 	AlexaStatus('Signed out')
@@ -1692,6 +1713,7 @@ function OnPropertyChanged(strProperty)
 			AlexaCompleteSignIn(value)
 		end
 	elseif (strProperty == 'Alexa Refresh Token' or strProperty == 'Alexa Region') then
+		if (strProperty == 'Alexa Refresh Token') then AgentSaveToken() end
 		AgentReset()
 	elseif (strProperty == 'Feedback Refresh') then
 		AgentStartPoll()
@@ -1705,6 +1727,7 @@ end
 function AgentSetPaused(on)
 	local was = AlexaHost.paused
 	AlexaHost.paused = on and true or nil
+	AgentKeep('AgentTrafficPaused', on and 'Paused' or 'On')
 	if (on and not was) then
 		Alexa.pausedSince, Alexa.pausedSkipped = os.date('%H:%M:%S'), 0
 		Alexa.queue = {}
@@ -1763,7 +1786,16 @@ end
 
 function OnDriverLateInit()
 	addonsSetup()
-	if (Properties['Amazon Traffic'] == 'Paused') then AgentSetPaused(true) end
+	-- the pause and the sign-in as last set (not as a reload may have restored them)
+	local keptPause = AgentKept('AgentTrafficPaused')
+	if (keptPause == 'Paused') then AgentSetPaused(true)
+	elseif (Properties['Amazon Traffic'] ~= 'On') then C4:UpdateProperty('Amazon Traffic', 'On') end
+	local keptToken = AgentKept('AgentRefreshToken')
+	if (type(keptToken) == 'string' and keptToken ~= (AlexaRefreshToken() or '')) then
+		C4:UpdateProperty('Alexa Refresh Token', keptToken)
+	elseif (keptToken == nil and AlexaRefreshToken()) then
+		AgentSaveToken()
+	end
 	if (Agent.purgeTimer) then Agent.purgeTimer:Cancel() end
 	Agent.purgeTimer = C4:SetTimer(6 * 3600 * 1000, function() pcall(C4Groups.purge, false) end, true)
 	-- saved Alexa groups change in the app: read them again every 10 minutes
