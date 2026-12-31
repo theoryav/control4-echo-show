@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Echo Device</h1>
-<p>Version 2026.12.31.27 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.31.28 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>An Amazon Echo without Fire TV (Echo, Echo Dot, Echo Studio, Echo Show...) as a listen source in its Control4 room, with volume, mute and Do Not Disturb. Selecting the Echo turns the room's audio on, and the room's volume slider, buttons and mute then control the Echo. With Control Mode set to Volume and Playback it also shows and controls what the Echo plays. It uses Amazon's Alexa web service through the <strong>Alexa Account Agent</strong>, which holds the Amazon sign-in.</p>
 <div class="note">This uses Amazon's Alexa web service, which Amazon does not publish. An Amazon change can stop it working.</div>
@@ -124,6 +124,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.31.28 - A room that was dropped from a speaker group and is put back on that group's source asks the agent to add its Echo back to the music (nothing is resumed on this Echo). Needs Alexa Account Agent 2026.12.31.32.</li>
 <li>2026.12.31.27 - When this room picks another Echo Device's source while that Echo plays, the agent adds this room's Echo to the music (to a saved group with those Echos, or a C4 group it makes). Needs Alexa Account Agent 2026.12.31.19.</li>
 <li>2026.12.31.26 - When a connection is made while this Echo plays in a speaker group (for example the room's audio now goes to this Echo Device), the room joins the group's source again without restarting the music.</li>
 <li>2026.12.31.24 - A room whose selected source was deleted from the project counts as free, so it can follow its Echo or join a speaker group.</li>

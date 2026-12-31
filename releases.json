@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.50",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.32: adding a room sends the same move as a room-off drop; Echo Device 2026.12.31.28: a room put back on a group's source asks to add its Echo back (no resume).",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.32",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.50/alexa_account_agent.c4z",
+          "sha256": "02e66d141bbdaa1ffe7416c09a2e7344d27e4f560ce081ae111b62832b289386"
+        },
+        "echo_device.c4z": {
+          "version": "2026.12.31.28",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.50/echo_device.c4z",
+          "sha256": "e68cb08fb77b23485be622f80e087fa4b9989ba9d64e9d0727bead5eb70d3790"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.49",
       "status": "beta",
       "critical": false,

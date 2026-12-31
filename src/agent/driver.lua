@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.31'
+DRIVER_VERSION = '2026.12.31.32'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -1027,15 +1027,22 @@ function Agent.addRooms(leaderId, adding)
 	end
 	if (link and target and link.cluster == target.serial) then return end
 	local function note(fmt, ...) Agent.lastJoinNote = os.date('%H:%M:%S') .. ' ' .. string.format(fmt, ...) dbg('%s', Agent.lastJoinNote) end
+	-- the same request as a room-off move: this agent's own sign-in as the
+	-- controller, the targets read as it, the group followed by its Echos
 	local function cast(t, extra)
+		local app = Agent.appController()
+		if (app == nil) then note('room added: no move sent to %s: this agent\'s own Amazon sign-in was not found (see App identity)', tostring(t.label)) return end
 		AlexaApi.cast(task, t, function(code, how, body)
 			local okMove = code and code >= 200 and code < 300
-			note('room added: %s %s (HTTP %s%s)', okMove and 'music moved to' or 'could not move music to', tostring(t.label), tostring(code), extra and (', ' .. extra) or '')
-			if (okMove) then
-				C4Groups.used(t.serial)
-				C4:SetTimer(3000, function() if (Agent.npCheck) then pcall(Agent.npCheck) end end)
-			end
-		end, ldev)
+			local why = ''
+			if (not okMove and body and body ~= '') then why = ', Amazon said: ' .. string.sub(maskIds(tostring(body)), 1, 160) end
+			note('room added: %s %s (HTTP %s, target %s%s%s)', okMove and 'music moved to' or 'could not move music to', tostring(t.label), tostring(code), tostring(how), extra and (', ' .. extra) or '', why)
+			if (okMove) then C4Groups.used(t.serial) end
+			C4:SetTimer(3000, function()
+				if (Agent.npCheck) then pcall(Agent.npCheck) end
+				Agent.moveReadBack(task, t, ldev)
+			end)
+		end, ldev, { controllerId = app, asId = app })
 	end
 	if (target) then cast(target) return end
 	if (Properties['Make C4 Groups'] == 'Off') then note('room added: no saved group has these Echos and Make C4 Groups is Off: nothing moved') return end

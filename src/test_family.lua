@@ -524,7 +524,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.31' and dot.DRIVER_VERSION == '2026.12.31.27' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.31, Show .24, Echo Device 2026.12.31.27)')
+check(agent.DRIVER_VERSION == '2026.12.31.32' and dot.DRIVER_VERSION == '2026.12.31.28' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.32, Show .24, Echo Device 2026.12.31.28)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1493,7 +1493,7 @@ do
 	A.Agent.moveCast('TS9', { serial = 'E2', label = 'Two' }, nil)
 	check(#casts == 0 and string.find(A.Agent.lastLinkNote or '', 'no move sent', 1, true), 'room off: without this agent\'s own sign-in no move is sent (never the playing group as controller)')
 	A.AlexaApi.appIdentities = savedIds
-	A.AlexaApi.cast = function(task, target, done) casts[#casts + 1] = { task, target } done(200) end
+	A.AlexaApi.cast = function(task, target, done, dev, opts) casts[#casts + 1] = { task, target, opts } done(200) end
 	-- adding a room: room 713 (Echo Three) picks the leader's source 612
 	A.Agent.links = {}
 	A.PersistData.C4Groups = {}
@@ -1506,6 +1506,7 @@ do
 	A.Agent.roomJoin(503, 612)
 	advance(2100)
 	check(#made == 1 and #made[1][2] == 2 and #casts == 1 and casts[1][2].serial == 'C7', 'room added: no group has these Echos -> a C4 group is made and the music moves to it')
+	check(casts[1] and casts[1][3] and casts[1][3].controllerId and casts[1][3].controllerId.serial == 'APP0' and casts[1][3].asId.serial == 'APP0', 'room added: the same request as a room-off move (this sign-in as controller, targets read as it)')
 	casts, made = {}, {}
 	A.Agent.links = { [503] = { leader = leaderCid, role = 'follower' } }
 	A.Agent.roomJoin(503, 612)
@@ -1669,6 +1670,23 @@ do
 	-- link ended: a room left on the old group's source can follow this Echo again
 	P.setLink('', nil, false, nil)
 	check(P.link == nil and P.lastLinkSrc == 41, 'link ended')
+	-- dropped from the group earlier, then the room picks the group's source again: the agent adds this Echo back
+	P.lastLinkSrc = 77
+	sent, cmds = {}, {}
+	roomSel = 0 P.roomSel = 0
+	roomSel = 77 w.OnWatchedVariableChanged(70, 1000, '77') advance(50)
+	local joined
+	for _, x in ipairs(sent) do if (x.cmd == 'ALEXA_ROOM_JOIN') then joined = x end end
+	check(joined ~= nil and #cmds == 0, 'room back on the old group\'s source -> join sent to the agent, no Resume Music')
+	sent, cmds = {}, {}
+	roomSel = 0 w.OnWatchedVariableChanged(70, 1000, '0') advance(50)
+	P.lastLinkSrc = 41
+	sent = {}
+	roomSel = 41 w.OnWatchedVariableChanged(70, 1000, '41') advance(50)
+	local joined2
+	for _, x in ipairs(sent) do if (x.cmd == 'ALEXA_ROOM_JOIN') then joined2 = x end end
+	check(joined2 == nil, 'room on its own source after leading a group: no join sent')
+	P.lastLinkSrc = 41
 	-- group connections
 	local bound = {}
 	function w.C4:GetBoundProviderDevice(dev, b)

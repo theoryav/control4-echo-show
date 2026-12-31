@@ -618,6 +618,8 @@ function P.roomVariable(idDevice, idVariable, value)
 		-- the room joined the group's source (from this Echo Device or not): not a room off
 		P.rooms = P.rooms or {}
 		P.rooms[P.watchedRoom] = nil
+		-- no longer in that group (dropped earlier): the agent adds this Echo back
+		if (not (l and l.role == 'follower') and before ~= now and now ~= src and P.playbackOn() and AlexaLink.roomJoin) then pcall(AlexaLink.roomJoin, now) end
 		return true
 	end
 	if (linkSrc and before == linkSrc and now ~= linkSrc) then
