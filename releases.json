@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.30.25",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent: the Now Playing Probe Driver Hub action can also read the queue, recently played, playback history and suggestions (read only), to prepare browsing from Control4.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.30.25",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.25/alexa_account_agent.c4z",
+          "sha256": "41dec6f7dd48fbbd2ec2a59a1c63f18786c63167578cfe7bbb506ad8dc973732"
+        }
+      }
+    },
+    {
       "version": "2026.12.30.24",
       "status": "beta",
       "critical": false,
