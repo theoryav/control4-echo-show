@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.42",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.24: Echo list and saved groups are read again when Amazon Traffic is set back On.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.24",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.42/alexa_account_agent.c4z",
+          "sha256": "e03eb503568290e33cfd9d726d8573bbd4bd9bc1b1b97565c25ed80cd06fac2f"
+        },
+        "echo_device.c4z": {
+          "version": "2026.12.31.27",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.42/echo_device.c4z",
+          "sha256": "10f61b490a4ef6b2f4451e11fae755cae9ff668002eddc48eca22fb0c4b1d445"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.41",
       "status": "beta",
       "critical": false,

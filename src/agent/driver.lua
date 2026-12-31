@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.23'
+DRIVER_VERSION = '2026.12.31.24'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -1668,6 +1668,8 @@ function AgentSetPaused(on)
 		Alexa.queue = {}
 	elseif (was and not on) then
 		Alexa.pausedSince = nil
+		-- saved groups may have changed while paused: read them before any move
+		if (Alexa.refreshDevices) then pcall(Alexa.refreshDevices, function() end) end
 		AgentStartPoll()
 		if (Agent.npCheck) then pcall(Agent.npCheck) end
 	end

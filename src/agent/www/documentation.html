@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Alexa Account Agent</h1>
-<p>Version 2026.12.31.23 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.31.24 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>Holds the Amazon sign-in for every Echo driver in the project: <strong>Echo Show with FireTV</strong> and <strong>Echo Device</strong>. Add one agent, sign in once, and each Echo driver picks its Echo from a list.</p>
 <ul>
@@ -69,6 +69,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.31.24 - When Amazon Traffic is set back On, the Echo list and saved groups are read again before anything else, since groups may have changed in the Alexa app meanwhile.</li>
 <li>2026.12.31.23 - A move to a group now lists the group and each of its Echos as targets, as the Alexa app does (the group alone moved Amazon's record of the session but not the Echos). After Amazon refuses a move, no further move is sent for that music until a new session starts. Report lines Move refused and App identity (sign-ins of this kind Amazon lists; the serial is now saved at sign-in, for a later build).</li>
 <li>2026.12.31.22 - One move, straight to the matching saved group or C4 group (no detour through one Echo). The move names the controller by id, as the Alexa app does, and falls back to the single-Echo form only if Amazon rejects that request (HTTP 400). Saved Alexa groups are read again when music starts on a group and every 10 minutes while it plays. Report lines Groups read, Move request and Move answer (identifiers masked).</li>
 <li>2026.12.31.21 - C4 groups are made as stand-alone multi-room music groups, not as a room's speaker group (Amazon attached a room's speaker group to the music of a bigger group with the same Echos, so the app showed that music on the C4 group and a move could leave the music on both). No Alexa group "C4" is made any more; Purge C4 Groups removes the empty one earlier versions made. After each move the agent reads the session back and, if the music is still on another group too, moves it once more through one Echo. New report line Move check.</li>
