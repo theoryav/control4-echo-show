@@ -14,7 +14,7 @@ Control4 drivers for Amazon Echo devices.
 |---|---|---|---|---|
 | Echo Show with FireTV | `echo_show_firetv.c4z` | TV proxy, plus a UI Button tile | 2026.12.30.24 | One per Echo Show with Fire TV. Power, Fire TV remote keys, app inputs for minidrivers, an on-screen remote with search, and optional cloud volume and Do Not Disturb through the agent |
 | Echo Device | `echo_device.c4z` | Media service (source) and amplifier (speaker) proxies | 2026.12.31.26 | One per Echo without Fire TV. Volume, mute and Do Not Disturb, with keypad buttons and LEDs; optional For You browsing, transport, now playing with cover art, and room behaviour (follow the Echo, stop on room off, resume and set volume on room on, Night Mode) |
-| Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2026.12.31.4 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
+| Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2026.12.31.18 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
 
 Each driver updates itself from this repo on its own. A release can change one driver without offering an update to the others.
 
@@ -37,11 +37,40 @@ Each driver updates itself from this repo on its own. A release can change one d
 - **Room behaviour (Echo Device):** *Room Follows Echo* turns the room on when music starts on the Echo by voice or in the Alexa app. *When Room Turns Off* pauses the music (the whole speaker group) and sends the Echo to its home screen. *When Room Turns On* resumes the last music. *Set Volume When Room Turns On* and *Night Mode* (its own volume between a start and end time) set the Echo's volume before the music resumes.
 - **One now-playing check for all Echos:** the agent asks Amazon about every 8 seconds for every Echo at once and passes the answer to each Echo Device.
 - **Keypads (both Echo drivers):** button links for Do Not Disturb, Mute, Volume Up and Volume Down, with LEDs for Do Not Disturb and Mute. Echo Device adds Play/Pause, Next, Previous, Thumbs Up, Thumbs Down, Shuffle and Repeat, with LEDs that follow playing, the thumbs and the modes.
-- **Speaker groups (Echo Device):** when the Echos of several Echo Devices play together in an Alexa speaker group, their rooms are linked in Control4 (one Echo Device leads, the other rooms play its source and keep their own volume). When one linked room turns off and the Echos of the rooms still on are exactly one Echo or one saved Alexa group, the music moves there (after a short pause), so the Echo of the room turned off stops; otherwise every Echo keeps playing. All of them off stops the music. The Alexa app itself only moves music to one Echo or one saved group, so a set of Echos that isn't a saved group can't be formed from Control4. Echo Devices connect to each other by themselves for this. Saved Alexa groups can also be picked as one Echo Device. **Volume Controls** chooses whether the slider moves only this Echo or every Echo playing with it.
+- **Speaker groups (Echo Device):** when the Echos of several Echo Devices play together in an Alexa speaker group, their rooms are linked in Control4 (one Echo Device leads, the other rooms play its source and keep their own volume). When one linked room turns off, the music moves to the Echos of the rooms still on (after a short pause), so the Echo of the room turned off stops: to that one Echo, to a saved Alexa group with exactly those Echos, or else to a speaker group the agent makes for them (see *C4 speaker groups* below). All of them off stops the music. Amazon only moves music to one Echo or one speaker group at a time, which is why the agent makes groups when none fits. Echo Devices connect to each other by themselves for this. Saved Alexa groups can also be picked as one Echo Device. **Volume Controls** chooses whether the slider moves only this Echo or every Echo playing with it.
 - **One Amazon sign-in:** the Alexa Account Agent signs in from its own tab. Every Echo driver uses it, and all their requests to Amazon go out one at a time from the agent. An Echo Show with FireTV that signed in by itself in an earlier version keeps working, hands its sign-in to the agent, and clears its own copy once the agent is connected.
 - **Programming:** Launch App, Open Fire TV, Open Fire TV Settings, Send Text, Sleep, Set Volume, Do Not Disturb, Mute, Volume Up, Volume Down, Send Key. Events for pairing and Do Not Disturb.
 - **Debug Mode:** off by default, and turns itself off after 10 minutes.
 - **Updates from this repo**, and reports to the THEORY Driver Hub when it is installed (see below).
+
+## C4 speaker groups (design notes)
+
+Amazon moves playing music to one Echo or to one speaker group, never to a free list of Echos. So when the rooms still on after a room turns off don't match one Echo or a saved group, the Alexa Account Agent makes a speaker group for them.
+
+- **Names:** "C4 - " followed by the Control4 room names, for example "C4 - Den + Patio". The agent only ever changes or deletes groups whose names start with "C4 - ", and never one that is playing.
+- **Where they live:** Amazon only creates a speaker group inside an Alexa group (a room in the Alexa app). The agent makes one Alexa group named "C4", with no Echos in it, and files every C4 speaker group there, so your own Alexa groups and rooms are left alone. Purge C4 Groups removes the "C4" group once no C4 speaker group is left.
+- **Reuse:** the same set of rooms later uses the same group, so the music moves without the time a new group takes. The agent keeps the date each C4 group was last used (kept through restarts and updates) and lists them in its report.
+- **Make C4 Groups** (On/Off): Off leaves every Echo playing when nothing saved matches.
+- **Purge C4 Groups After (days)**:
+  - **-1 = dynamic:** a group is made when needed and removed about a minute after its music ends. Every new mix of rooms then waits for a new group (about 2 seconds, see below).
+  - **0 = never:** groups are kept. If Amazon refuses a new group, the least recently used C4 group that isn't playing is removed and the agent tries once more.
+  - **1 or more:** groups unused for that many days are removed (checked every 6 hours). Default 30.
+- **Purge C4 Groups** (Composer action, also from Driver Hub): removes every C4 group that isn't playing, now.
+
+### Measured timings
+
+Measured on one system (Control4 CORE 3, OS 4.3.0, Echos on the same network, Amazon's Canadian service) on 2026-12-31. Your numbers may differ with your network and Amazon region.
+
+| Step | Time |
+|---|---|
+| Make the empty "C4" Alexa group (first time only) | about 0.5 s |
+| Make a two-Echo speaker group | about 1.5 s |
+| Until Amazon offers the new group as a place to move the playing music | first check after the group was made (about 2 s from the start) |
+| Move the music to an Echo or group (from the request to sound) | a short pause of about 1 to 2 s |
+| Delete a speaker group (checked against Amazon's group list) | gone at the first check, about 1.5 s |
+| Make a group again with the same name straight after deleting it | accepted at once, about 1.8 s, no name clash |
+
+Because a deleted name can be used again at once, dynamic groups (-1) don't run into leftover names. If Amazon ever refuses a name that is still taken, the agent adds " 2" and tries once more. So a move to a group that already exists takes about as long as a move to a single Echo, and a move that needs a new group adds about 2 seconds. That is why groups are kept and reused by default rather than made fresh each time.
 
 ## Graphics
 
