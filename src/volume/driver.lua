@@ -6,16 +6,20 @@
 	through the Alexa cloud, by way of the Alexa Account Agent, which holds the
 	one Amazon sign-in for the project.
 
-	Proxy: amplifier (5001) with a room connection (7000, Audio Volume / Audio
-	End Point), so the room's volume controls reach the Echo. When first added
-	the driver connects 7000 to its room's Audio Volume, once, if the room has
-	none (RoomVolume below). Keypad button links, variables, events and
+	Proxies: media_player (5001) makes the Echo a listen source in the room;
+	amplifier (5002) is the Echo's own speaker. Inside the driver, the media
+	player's Audio Out (4000) feeds the speaker's Audio In (3000), and the
+	speaker's room connection (7000) is the room's audio end point and volume.
+	Selecting the Echo turns the room's audio on, and the room's volume and
+	mute reach the Echo. Once, after the first init, the driver makes the
+	connections that are still empty (RoomConnect below); it never replaces
+	one. Keypad button links, variables, events and
 	programming commands for Do Not Disturb and mute come from echo_controls.lua.
 
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.5'
+DRIVER_VERSION = '2026.12.30.6'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -24,7 +28,10 @@ require('echo_volume')
 require('echo_controls')
 require('alexa_link')
 
-local BINDING_PROXY = 5001
+local BINDING_SOURCE = 5001   -- media_player proxy
+local BINDING_PROXY = 5002    -- amplifier proxy (speaker, volume)
+local BINDING_OUT = 4000      -- media player Audio Out
+local BINDING_IN = 3000       -- speaker Audio In
 local DEFAULT_OUTPUT = 7000
 local BINDING_ROOM = 7000
 local DEBUG_TIMEOUT_MS = 10 * 60 * 1000
@@ -179,6 +186,15 @@ function ReceivedFromProxy(idBinding, strCommand, tParams)
 	strCommand = strCommand or ''
 	recordCommand(strCommand, tParams)
 	if (EchoControls.received(idBinding, strCommand, tParams)) then return end
+	if (idBinding == BINDING_SOURCE) then
+		-- source proxy: no playback control yet; only power state
+		if (strCommand == 'ON' or strCommand == 'OFF') then
+			pcall(function() C4:SendToProxy(BINDING_SOURCE, strCommand, {}, 'NOTIFY') end)
+		else
+			dbg('source command not used yet: %s', strCommand)
+		end
+		return
+	end
 	if (idBinding ~= BINDING_PROXY) then return end
 	if (tonumber(tParams.OUTPUT)) then Link.output = tonumber(tParams.OUTPUT) end
 	local ok, err = pcall(function()
@@ -209,7 +225,7 @@ function ExecuteCommand(strCommand, tParams)
 			Link.readOnce = false
 			SayHello()
 		elseif (strCommand == 'DIAGNOSTICS') then print(EchoDeviceReport())
-		elseif (strCommand == 'ROOM_VOLUME_CONNECT') then RoomVolume.connect(true)
+		elseif (strCommand == 'ROOM_CONNECT') then RoomConnect.run()
 		elseif (EchoControls.execute(strCommand, tParams)) then -- Do Not Disturb, Mute, Volume Up/Down
 		else
 			dbg('unhandled command: %s', tostring(strCommand))
@@ -238,18 +254,21 @@ function OnPropertyChanged(strProperty)
 end
 
 --------------------------------------------------------------------------------
--- Room volume: connect Room Selection - Output (7000) to the room's
--- Audio Volume. Automatic once, when the driver is first added; never replaces
--- a connection. 'Connect to Room Volume' runs it again on demand.
+-- Room connections. Once, at the end of the first OnDriverLateInit (and on
+-- demand with 'Connect to Room'), make the connections that are still empty:
+--   media player Audio Out (4000) -> speaker Audio In (3000)
+--   speaker Room Selection (7000) -> room Audio End-Point (AUDIO_SELECTION)
+--   speaker Room Selection (7000) -> room Audio Volume (AUDIO_VOLUME)
+-- A connection that already has a device is never replaced.
 --------------------------------------------------------------------------------
 
-RoomVolume = RoomVolume or {}
+RoomConnect = RoomConnect or {}
 
 local function lower(v) return string.lower(tostring(v or '')) end
 
 -- Flatten whatever C4:GetBindingsByDevice returns into a list of bindings
 -- {id, name, classes = {CLASS = true}, consumer, bound = true/false/nil}.
-function RoomVolume.parseBindings(data)
+function RoomConnect.parseBindings(data)
 	local out = {}
 	local function isBinding(t)
 		return type(t) == 'table' and (t.bindingid or t.bindingId or t.id or t.BindingID) ~= nil
@@ -293,36 +312,44 @@ function RoomVolume.parseBindings(data)
 		for _, v in pairs(t) do walk(v, depth + 1) end
 	end
 	walk(data, 0)
+	table.sort(out, function(x, y) return (x.id or 0) < (y.id or 0) end)
 	return out
 end
 
--- The room's first Audio Volume binding.
-function RoomVolume.findTarget(list)
-	local best
+-- The room's first audio binding of a kind: 'endpoint' (Audio End-Point,
+-- AUDIO_SELECTION) or 'volume' (Audio Volume, AUDIO_VOLUME). Video ones are
+-- skipped.
+function RoomConnect.findTarget(list, kind)
+	local class = (kind == 'volume') and 'AUDIO_VOLUME' or 'AUDIO_SELECTION'
+	local word = (kind == 'volume') and 'volume' or 'end'
+	local best, bestByName
 	for _, b in ipairs(list) do
-		local byName = string.find(lower(b.name), 'audio volume', 1, true)
-		if (b.id and b.consumer ~= false and (byName or b.classes.AUDIO_VOLUME)
-			and not b.classes.VIDEO_VOLUME and not string.find(lower(b.name), 'video', 1, true)) then
-			if (best == nil or (byName and not best.byName) or (byName and best.byName and b.id < best.id)) then
-				best = { id = b.id, name = b.name, bound = b.bound, byName = byName and true or false }
-			end
+		local n = lower(b.name)
+		local isVideo = string.find(n, 'video', 1, true) or b.classes.VIDEO_SELECTION or b.classes.VIDEO_VOLUME
+		local byName = string.find(n, 'audio', 1, true) and string.find(n, word, 1, true)
+		local fits = b.id and b.consumer ~= false and not isVideo
+			and (byName or (b.classes[class] and not (kind == 'endpoint' and b.classes.AUDIO_VOLUME)))
+		if (fits and (best == nil or (byName and not bestByName))) then
+			best, bestByName = b, byName and true or false
 		end
 	end
 	return best
 end
 
-local function proxyId()
-	local id
-	pcall(function()
-		local p = C4:GetProxyDevices()
-		if (type(p) == 'number') then id = p
-		elseif (type(p) == 'string') then id = tonumber(string.match(p, '%d+'))
-		elseif (type(p) == 'table') then for k in pairs(p) do id = tonumber(k) break end end
-	end)
-	return id
+-- Device ids of this driver's two proxies.
+function RoomConnect.proxies()
+	local function bound(b)
+		local id
+		pcall(function()
+			local t = C4:GetBoundConsumerDevices(0, b)
+			if (type(t) == 'table') then for k in pairs(t) do id = tonumber(k) break end end
+		end)
+		return id
+	end
+	return bound(BINDING_SOURCE), bound(BINDING_PROXY)
 end
 
-local function roomId(proxy)
+local function roomOf(proxy)
 	local id
 	pcall(function() if (C4.GetRoomID and proxy) then id = tonumber(C4:GetRoomID(proxy)) end end)
 	if (not id or id == 0) then pcall(function() id = tonumber(C4:RoomGetId()) end) end
@@ -330,64 +357,89 @@ local function roomId(proxy)
 	return id
 end
 
+-- Provider bound to a consumer binding: device id, false (empty) or nil
+-- (couldn't tell).
+local function providerOf(dev, binding, parsed)
+	local who
+	local ok = pcall(function() who = C4:GetBoundProviderDevice(dev, binding) end)
+	if (ok and who ~= nil) then
+		who = tonumber(who)
+		if (who and who ~= 0) then return who end
+		return false
+	end
+	if (parsed ~= nil) then return parsed and true or false end
+	return nil
+end
+
 local function show(text)
-	RoomVolume.status = text
-	pcall(function() C4:UpdateProperty('Room Volume', text) end)
-	dbg('room volume: %s', text)
+	RoomConnect.status = text
+	pcall(function() C4:UpdateProperty('Room Connections', text) end)
+	dbg('room connections: %s', text)
 end
 
--- Is our room output already connected (to anything)?
-local function ourOutputBound(proxy)
-	local bound = false
-	pcall(function()
-		local list = C4:GetBoundConsumerDevices(proxy, BINDING_ROOM)
-		if (type(list) == 'table' and next(list) ~= nil) then bound = true end
-	end)
-	return bound
-end
-
-function RoomVolume.connect(manual)
-	local proxy = proxyId()
-	if (proxy == nil) then show('Not connected - could not find this driver in the project') return false end
-	local room = roomId(proxy)
-	if (room == nil) then show('Not connected - could not find this driver\'s room') return false end
+function RoomConnect.run()
+	local src, spk = RoomConnect.proxies()
+	if (spk == nil) then show('Not connected - could not find this driver in the project') return false end
+	local done, notes = {}, {}
+	-- 1. inside the driver: Audio Out -> Audio In
+	if (src) then
+		local p = providerOf(spk, BINDING_IN)
+		if (p == false) then
+			local ok = pcall(function() C4:Bind(src, BINDING_OUT, spk, BINDING_IN, 'STEREO') end)
+			if (ok) then done[#done + 1] = 'source to speaker' else notes[#notes + 1] = 'source to speaker failed' end
+		elseif (p == nil) then notes[#notes + 1] = 'source to speaker: check Connections'
+		end
+	end
+	-- 2. the room
+	local room = roomOf(spk)
+	if (room == nil) then
+		show('Not connected to the room - could not find the room. Run Connect to Room, or connect it in Connections')
+		return false
+	end
 	local raw
 	pcall(function() raw = C4:GetBindingsByDevice(room) end)
-	local list = RoomVolume.parseBindings(raw)
-	RoomVolume.found = #list
-	local target = RoomVolume.findTarget(list)
-	if (target == nil) then
-		show('Not connected - connect Room Selection - Output to the room\'s Audio Volume in Connections')
-		return false
+	local list = RoomConnect.parseBindings(raw)
+	RoomConnect.found = #list
+	RoomConnect.roomBindings = {}
+	for _, b in ipairs(list) do
+		local cl = {}
+		for c in pairs(b.classes) do cl[#cl + 1] = c end
+		table.sort(cl)
+		RoomConnect.roomBindings[#RoomConnect.roomBindings + 1] = string.format('%s %s [%s]', tostring(b.id), b.name, table.concat(cl, ' '))
 	end
-	if (target.bound) then
-		if (ourOutputBound(proxy)) then show('Connected to the room\'s Audio Volume') return true end
-		show('Not connected - the room already has an Audio Volume device (left as it is)')
-		return false
+	for _, kind in ipairs({ 'endpoint', 'volume' }) do
+		local label = (kind == 'volume') and 'Audio Volume' or 'Audio End-Point'
+		local t = RoomConnect.findTarget(list, kind)
+		if (t == nil) then
+			notes[#notes + 1] = label .. ': not found, connect it in Connections'
+		else
+			local who = providerOf(room, t.id, t.bound)
+			if (who == spk) then
+				done[#done + 1] = label .. ' (already)'
+			elseif (who) then
+				notes[#notes + 1] = label .. ': room already has a device (left as it is)'
+			elseif (who == nil) then
+				notes[#notes + 1] = label .. ': could not check, connect it in Connections'
+			else
+				local cls = (kind == 'volume') and 'AUDIO_VOLUME' or 'AUDIO_SELECTION'
+				local ok, err = pcall(function() C4:Bind(spk, BINDING_ROOM, room, t.id, cls) end)
+				if (ok) then done[#done + 1] = label else notes[#notes + 1] = label .. ': ' .. tostring(err) end
+			end
+		end
 	end
-	if (target.bound == nil and not manual) then
-		-- can't tell whether something is already there: don't risk replacing it
-		show('Not connected - run Connect to Room Volume, or connect it in Connections')
-		return false
-	end
-	local ok, err = pcall(function() C4:Bind(proxy, BINDING_ROOM, room, target.id, 'AUDIO_VOLUME') end)
-	if (not ok) then show('Not connected - ' .. tostring(err)) return false end
-	show('Connected to the room\'s Audio Volume')
-	return true
+	local text = (#done > 0) and ('Connected: ' .. table.concat(done, ', ')) or 'Nothing connected'
+	if (#notes > 0) then text = text .. '. ' .. table.concat(notes, '; ') end
+	show(text)
+	return #notes == 0
 end
 
--- First add only: PersistData.roomVolumeTried keeps a removed connection from
--- coming back after a reboot or update.
-function RoomVolume.firstAdd()
+-- Once, at the end of the first OnDriverLateInit. PersistData.roomConnectDone
+-- keeps a connection removed later from coming back after a reboot or update.
+function RoomConnect.firstInit()
 	PersistData = PersistData or {}
-	if (PersistData.roomVolumeTried) then
-		local proxy = proxyId()
-		if (proxy and ourOutputBound(proxy)) then show('Connected to the room')
-		elseif ((Properties['Room Volume'] or '') == '') then show('Not connected - run Connect to Room Volume, or connect it in Connections') end
-		return
-	end
-	PersistData.roomVolumeTried = true
-	RoomVolume.connect(false)
+	if (PersistData.roomConnectDone) then return end
+	PersistData.roomConnectDone = true
+	RoomConnect.run()
 end
 
 function EchoDeviceReport()
@@ -395,7 +447,8 @@ function EchoDeviceReport()
 		'Echo Device - Volume Only ' .. DRIVER_VERSION,
 		'Status          : ' .. tostring(Properties['Status']),
 		'Account agent   : ' .. tostring(Properties['Alexa Account Agent']),
-		'Room volume     : ' .. tostring(Properties['Room Volume']) .. ' (room bindings read: ' .. tostring(RoomVolume.found) .. ')',
+		'Room            : ' .. tostring(Properties['Room Connections']),
+		'Room bindings   : ' .. ((RoomConnect.roomBindings and #RoomConnect.roomBindings > 0) and table.concat(RoomConnect.roomBindings, ' | ') or 'not read yet'),
 		'Agent signed in : ' .. tostring(AlexaLink.signedIn and true or false),
 		'Echo chosen     : ' .. tostring(chosenLabel() ~= nil),
 		'Volume shown    : ' .. tostring(Echo.shown) .. (Echo.muted and ' (muted)' or ''),
@@ -448,8 +501,9 @@ function OnDriverLateInit()
 	end
 	setStatus('Looking for the Alexa Account Agent')
 	SayHello()
-	-- connect the room's volume once, a few seconds after the driver is added
-	Link.roomTimer = C4:SetTimer(5000, function() Link.roomTimer = nil pcall(RoomVolume.firstAdd) end)
+	-- room connections: once, now that init has finished (first add only)
+	local okRoom, errRoom = pcall(RoomConnect.firstInit)
+	if (not okRoom) then dbg('room connections: %s', tostring(errRoom)) end
 	-- the agent may load after this driver: try again shortly
 	Link.retry = C4:SetTimer(15000, function()
 		Link.retry = nil
@@ -464,7 +518,6 @@ end
 function OnDriverDestroyed()
 	if (DebugTimer) then DebugTimer:Cancel() end
 	if (Link.retry) then Link.retry:Cancel() end
-	if (Link.roomTimer) then Link.roomTimer:Cancel() end
 	pcall(EV.holdStop)
 	AlexaLink.bye()
 end

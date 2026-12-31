@@ -2,8 +2,23 @@
   "family": "echo-show",
   "releases": [
     {
-      "version": "2026.12.30.5",
+      "version": "2026.12.30.6",
       "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device - Volume Only: the Echo is now a listen source in its room (media player proxy) with its own speaker (amplifier proxy), so selecting it turns the room's audio on and the room's volume and mute control the Echo. Capability counts now match the connections. Once its first start-up has finished, the driver connects source to speaker and speaker to the room's Audio End-Point and Audio Volume, where empty; it never replaces a connection. Room Connections status and Connect to Room action. Proxies changed: delete and re-add the driver.",
+      "files": {
+        "echo_device_volume.c4z": {
+          "version": "2026.12.30.6",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.6/echo_device_volume.c4z",
+          "sha256": "44d2f2fe3ce0d396433a645d2e3a5eeb2470d794ca9acfd4150590ba368b370f"
+        }
+      }
+    },
+    {
+      "version": "2026.12.30.5",
+      "status": "withdrawn",
       "critical": false,
       "published": "2026-12-30",
       "stable_since": null,

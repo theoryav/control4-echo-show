@@ -4,8 +4,8 @@
 	<model>Amazon Echo (no Fire TV)</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/30/2026 19:00</created>
-	<modified>12/30/2026 19:15</modified>
-	<version>2026123005</version>
+	<modified>12/30/2026 19:30</modified>
+	<version>2026123006</version>
 	<control>lua_gen</control>
 	<controlmethod>ip</controlmethod>
 	<driver>DriverWorks</driver>
@@ -13,7 +13,8 @@
 	<large image_source="c4z">icons/device_lg.png</large>
 	<minimum_os_version>3.0.0</minimum_os_version>
 	<proxies>
-		<proxy proxybindingid="5001" name="Echo Device - Volume Only" primary="True" image_source="c4z" small_image="icons/device_sm.png" large_image="icons/device_lg.png">amplifier</proxy>
+		<proxy proxybindingid="5001" name="Echo Device" primary="True" image_source="c4z" small_image="icons/device_sm.png" large_image="icons/device_lg.png">media_player</proxy>
+		<proxy proxybindingid="5002" name="Echo Device Speaker" image_source="c4z" small_image="icons/device_sm.png" large_image="icons/device_lg.png">amplifier</proxy>
 	</proxies>
 	<composer_categories>
 		<category>Audio/Video</category>
@@ -34,7 +35,7 @@
 				<readonly>true</readonly>
 			</property>
 			<property>
-				<name>Room Volume</name>
+				<name>Room Connections</name>
 				<type>STRING</type>
 				<default></default>
 				<readonly>true</readonly>
@@ -184,8 +185,8 @@
 				<command>RECONNECT</command>
 			</action>
 			<action>
-				<name>Connect to Room Volume</name>
-				<command>ROOM_VOLUME_CONNECT</command>
+				<name>Connect to Room</name>
+				<command>ROOM_CONNECT</command>
 			</action>
 			<action>
 				<name>Print Diagnostics</name>
@@ -253,6 +254,21 @@
 		</commands>
 	</config>
 	<capabilities>
+		<audio_consumer_count>1</audio_consumer_count>
+		<audio_provider_count>1</audio_provider_count>
+		<video_consumer_count>0</video_consumer_count>
+		<video_provider_count>0</video_provider_count>
+		<allow_audio_pathing>True</allow_audio_pathing>
+		<has_pause>False</has_pause>
+		<has_menu>False</has_menu>
+		<has_repeat>False</has_repeat>
+		<has_search>False</has_search>
+		<has_shuffle>False</has_shuffle>
+		<has_scan_fwd>False</has_scan_fwd>
+		<has_scan_rev>False</has_scan_rev>
+		<has_skip_fwd>False</has_skip_fwd>
+		<has_skip_rev>False</has_skip_rev>
+		<has_http_playback>False</has_http_playback>
 		<can_switch>False</can_switch>
 		<can_upclass>False</can_upclass>
 		<can_downclass>False</can_downclass>
@@ -262,10 +278,6 @@
 		<has_toad_input_select>False</has_toad_input_select>
 		<has_video_sense_control>False</has_video_sense_control>
 		<has_audio_sense_control>False</has_audio_sense_control>
-		<audio_consumer_count>0</audio_consumer_count>
-		<audio_provider_count>1</audio_provider_count>
-		<video_consumer_count>0</video_consumer_count>
-		<video_provider_count>0</video_provider_count>
 		<has_up_down_volume_control>True</has_up_down_volume_control>
 		<has_discrete_volume_control>True</has_discrete_volume_control>
 		<has_toggle_mute_control>True</has_toggle_mute_control>
@@ -295,7 +307,19 @@
 		<connection>
 			<id>5001</id>
 			<type>2</type>
-			<connectionname>Echo Device - Volume Only</connectionname>
+			<connectionname>Echo Device</connectionname>
+			<consumer>False</consumer>
+			<linelevel>False</linelevel>
+			<classes>
+				<class>
+					<classname>MEDIA_PLAYER</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection>
+			<id>5002</id>
+			<type>2</type>
+			<connectionname>Echo Device Speaker</connectionname>
 			<consumer>False</consumer>
 			<linelevel>False</linelevel>
 			<classes>
@@ -305,9 +329,39 @@
 			</classes>
 		</connection>
 		<connection proxybindingid="5001">
+			<id>4000</id>
+			<facing>6</facing>
+			<connectionname>Audio Out</connectionname>
+			<type>6</type>
+			<consumer>False</consumer>
+			<audiosource>True</audiosource>
+			<videosource>False</videosource>
+			<linelevel>True</linelevel>
+			<classes>
+				<class>
+					<classname>STEREO</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5002">
+			<id>3000</id>
+			<facing>6</facing>
+			<connectionname>Audio In</connectionname>
+			<type>6</type>
+			<consumer>True</consumer>
+			<audiosource>False</audiosource>
+			<videosource>False</videosource>
+			<linelevel>True</linelevel>
+			<classes>
+				<class>
+					<classname>STEREO</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5002">
 			<id>7000</id>
 			<facing>6</facing>
-			<connectionname>Room Selection - Output</connectionname>
+			<connectionname>Room Selection - Speaker</connectionname>
 			<type>7</type>
 			<consumer>False</consumer>
 			<audiosource>True</audiosource>

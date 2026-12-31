@@ -3,7 +3,7 @@
 Control4 drivers for Amazon Echo devices.
 
 - **Echo Show with FireTV** makes an Echo Show with built-in Fire TV (Echo Show 15 and 21) work as an always-on Control4 television. The Fire TV is its input, and Fire TV apps open from Control4 Universal Minidrivers. Remote control, app launching and power use the Echo's own Fire TV remote service on the local network. Speaker volume, mute and Do Not Disturb can optionally go through Amazon's Alexa cloud, using the Alexa Account Agent.
-- **Echo Device - Volume Only** gives any other Echo (Echo, Echo Dot, Echo Studio, Echo Show without Fire TV) volume, mute and Do Not Disturb in Control4, through Amazon's Alexa cloud.
+- **Echo Device - Volume Only** makes any other Echo (Echo, Echo Dot, Echo Studio, Echo Show without Fire TV) a listen source in its room, with volume, mute and Do Not Disturb through Amazon's Alexa cloud. Playback control is not included yet.
 - **Alexa Account Agent** holds the Amazon sign-in for all the Echo drivers, and sends their requests to Amazon one at a time.
 
 > This driver is unofficial. It is not made, endorsed or supported by Amazon or by Snap One / Control4. Amazon, Echo, Alexa, Fire TV and the product names are trademarks of their owners. Amazon does not publish the interfaces this driver uses, so an Amazon software update can stop parts of it working.
@@ -13,7 +13,7 @@ Control4 drivers for Amazon Echo devices.
 | Driver | File | Type | Version | What it does |
 |---|---|---|---|---|
 | Echo Show with FireTV | `echo_show_firetv.c4z` | TV proxy, plus a UI Button tile | 2026.12.30.4 | One per Echo Show with Fire TV. Power, Fire TV remote keys, app inputs for minidrivers, an on-screen remote with search, and optional cloud volume and Do Not Disturb through the agent |
-| Echo Device - Volume Only | `echo_device_volume.c4z` | Amplifier proxy | 2026.12.30.5 | One per Echo without Fire TV. Volume, mute and Do Not Disturb, with keypad buttons and LEDs |
+| Echo Device - Volume Only | `echo_device_volume.c4z` | Media player (source) and amplifier (speaker) proxies | 2026.12.30.6 | One per Echo without Fire TV. Volume, mute and Do Not Disturb, with keypad buttons and LEDs |
 | Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2026.12.30.3 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
 
 Each driver updates itself from this repo on its own. A release can change one driver without offering an update to the others.
@@ -56,7 +56,7 @@ These have not been confirmed on an Echo yet. Reports are welcome.
 |---|---|---|
 | Do Not Disturb, and the Do Not Disturb / Mute / Volume keypad links (2026.12.30.3) | Untested | Simulated tests pass |
 | Echo Device - Volume Only, Alexa Account Agent, and the Echo Show's sign-in moving to the agent (2026.12.30.3) | Untested | Simulated tests pass. No Echo model confirmed yet. Expected to work with any Echo the Alexa app can set the volume of |
-| Room volume buttons with Echo Device - Volume Only | Untested | The driver is an audio end-point for its room |
+| Room source, volume buttons and automatic room connections with Echo Device - Volume Only | Untested | The driver's speaker is the room's audio end-point and volume device |
 | The Echo's own mute (2026.12.30.1) | Untested | Direct volume levels are confirmed (see above) |
 | Volume up/down holds and Volume Refresh feedback from voice changes (2026.12.30.1) | Untested | Simulated tests pass |
 | Remote tile with Remote / Search / Apps tabs | Untested | The earlier single Search page was confirmed |
@@ -94,7 +94,7 @@ These have not been confirmed on an Echo yet. Reports are welcome.
 
 1. Download `alexa_account_agent.c4z` and `echo_device_volume.c4z` from the newest folder in [`c4z/`](c4z/), then add **Alexa Account Agent** to the project (Agents) and sign in from its **Alexa Sign-in** tab. An Echo Show with FireTV that signed in by itself in an earlier version hands its sign-in over instead.
 2. Add **Echo Device - Volume Only** for each Echo and choose it in **Alexa Device**.
-3. Room volume: when first added, the driver connects itself to its room's **Audio Volume** if the room has none yet (see **Room Volume**; **Connect to Room Volume** tries again). For keypads, connect a button to **Do Not Disturb**, **Mute**, **Volume Up** or **Volume Down** and set the LED behaviour to Follow Connection.
+3. When first added, the driver connects its source to its speaker and its speaker to the room's **Audio End-Point** and **Audio Volume**, where those are empty (see **Room Connections**; **Connect to Room** makes the empty ones again). For keypads, connect a button to **Do Not Disturb**, **Mute**, **Volume Up** or **Volume Down** and set the LED behaviour to Follow Connection.
 
 Each driver's Documentation tab has the full property, action and troubleshooting reference.
 
