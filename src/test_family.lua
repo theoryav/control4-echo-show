@@ -518,7 +518,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.30.9' and dot.DRIVER_VERSION == '2026.12.30.10' and show.DRIVER_VERSION == '2026.12.30.4', 'versions (agent .9, Show .4, Echo Device .10)')
+check(agent.DRIVER_VERSION == '2026.12.30.9' and dot.DRIVER_VERSION == '2026.12.30.11' and show.DRIVER_VERSION == '2026.12.30.4', 'versions (agent .9, Show .4, Echo Device .11)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -724,6 +724,33 @@ rv.ReceivedFromProxy(5001, 'ON', {})
 check(rv.notes[#rv.notes] and rv.notes[#rv.notes].b == 5001 and rv.notes[#rv.notes].cmd == 'ON', 'room: ON acknowledged')
 rv.ReceivedFromProxy(5001, 'PLAY', {})
 check(#rv.notes == n0 + 1, 'room: no fake playback handling')
+
+-- 12. Hub volume tests (Echo Device).
+do
+	local results = {}
+	rv.HubReporter.ActionResult = function(ctx, text, ok) results[#results + 1] = { text = text, ok = ok } end
+	rv.Echo.volume = 40
+	local before = rv.Echo.volume
+	local r = rv.VolumeTest.room({ level = 80 }, {})
+	check(r == nil, 'hub test: room test runs (finishes later)')
+	advance(9000)
+	check(#results == 1 and results[1].ok == false and string.find(results[1].text, 'did NOT reach', 1, true) ~= nil, 'hub test: room that drops the level is reported: ' .. tostring(results[1] and results[1].text))
+	check(string.find(results[1].text, 'SET_VOLUME_LEVEL 50', 1, true) ~= nil, 'hub test: level capped at 50')
+	-- a room that forwards the level to the driver
+	local sent
+	function rv.C4:SendToDevice(target, cmd, params)
+		if (target == 70 and cmd == 'SET_VOLUME_LEVEL') then
+			sent = params.LEVEL
+			rv.ReceivedFromProxy(5001, 'SET_VOLUME_LEVEL', { LEVEL = params.LEVEL, OUTPUT = '7000' })
+		end
+	end
+	results = {}
+	rv.HubReporter.ActionResult = function(ctx, text, ok) results[#results + 1] = { text = text, ok = ok } end
+	rv.VolumeTest.room({ level = 30 }, {})
+	advance(9000)
+	check(sent == '30' and results[1] and results[1].ok == true, 'hub test: room that forwards the level is reported OK')
+	check(rv.VolumeTest.driver({}, {}) ~= nil, 'hub test: driver test needs a level')
+end
 
 io.write(string.format('%d passed, %d failed\n', passed, failed))
 os.exit(failed == 0 and 0 or 1)

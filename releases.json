@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.30.11",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device: two Driver Hub test actions for the volume slider (set the Echo to a level from the driver; send a level to the room as the slider would). Capped at 50; the old level is put back. Installs over 2026.12.30.10.",
+      "files": {
+        "echo_device.c4z": {
+          "version": "2026.12.30.11",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.30.11/echo_device.c4z",
+          "sha256": "e5eeaa1aadc9439d2e6ae41f30d5cd3c0590f3060a9cfe4d0a87b395c6f11780"
+        }
+      }
+    },
+    {
       "version": "2026.12.30.10",
       "status": "beta",
       "critical": false,

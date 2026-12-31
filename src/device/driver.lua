@@ -17,7 +17,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.10'
+DRIVER_VERSION = '2026.12.30.11'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -180,6 +180,7 @@ function ReceivedFromProxy(idBinding, strCommand, tParams)
 	tParams = tParams or {}
 	strCommand = strCommand or ''
 	recordCommand(strCommand, tParams)
+	pcall(VolumeTest.note, strCommand, tParams)
 	if (EchoControls.received(idBinding, strCommand, tParams)) then return end
 	if (idBinding ~= BINDING_PROXY) then return end
 	if (tonumber(tParams.OUTPUT)) then Link.output = tonumber(tParams.OUTPUT) end
@@ -339,6 +340,11 @@ local function roomOf(proxy)
 	return id
 end
 
+function RoomConnect.room()
+	local spk = RoomConnect.proxy()
+	return spk and roomOf(spk), spk
+end
+
 -- Provider bound to a consumer binding: device id, false (empty) or nil
 -- (couldn't tell).
 local function providerOf(dev, binding, parsed)
@@ -414,6 +420,104 @@ function RoomConnect.firstInit()
 	RoomConnect.run()
 end
 
+--------------------------------------------------------------------------------
+-- Volume tests for the Driver Hub (not read-only: need "All actions").
+-- Level capped at 50; the Echo's level is put back afterwards.
+--------------------------------------------------------------------------------
+
+local TEST_MAX = 50
+
+local function testLevel(args)
+	local v = tonumber(args and (args.level or args.LEVEL))
+	if (v == nil) then return nil end
+	v = math.floor(v + 0.5)
+	if (v < 0) then v = 0 end
+	if (v > TEST_MAX) then v = TEST_MAX end
+	return v
+end
+
+local function lastCommandsSince(t0)
+	local out = {}
+	for _, c in ipairs(VolumeTest.log or {}) do
+		if (c.seq > t0) then out[#out + 1] = c.text end
+	end
+	return (#out > 0) and table.concat(out, ' | ') or 'none'
+end
+
+VolumeTest = VolumeTest or { log = {}, seq = 0 }
+
+function VolumeTest.note(cmd, params)
+	local parts = {}
+	for k, v in pairs(params or {}) do parts[#parts + 1] = tostring(k) .. '=' .. tostring(v) end
+	table.sort(parts)
+	VolumeTest.seq = (VolumeTest.seq or 0) + 1
+	table.insert(VolumeTest.log, { seq = VolumeTest.seq, text = cmd .. ' {' .. table.concat(parts, ', ') .. '}' })
+	while (#VolumeTest.log > 20) do table.remove(VolumeTest.log, 1) end
+end
+
+-- 1. driver -> Echo: set the level in the driver, read it back, put it back.
+function VolumeTest.driver(args, ctx)
+	local level = testLevel(args)
+	if (level == nil) then return 'Give a level, e.g. {"level": 30} (50 at most)', false end
+	if (not linked()) then return 'Not connected to the Echo through the Alexa Account Agent', false end
+	local before = Echo.volume
+	EV.setVolume(level)
+	C4:SetTimer(8000, function()
+		EV.read(function(after)
+			local lines = {
+				'Driver to Echo test',
+				'Level before    : ' .. tostring(before),
+				'Asked for       : ' .. tostring(level) .. ((tonumber(args.level or args.LEVEL) or 0) > TEST_MAX and ' (capped at 50)' or ''),
+				'Echo now reads  : ' .. tostring(after),
+				'Result          : ' .. ((after == level) and 'OK' or 'Echo did not reach the level'),
+			}
+			if (before ~= nil) then
+				EV.setVolume(before)
+				lines[#lines + 1] = 'Put back to     : ' .. tostring(before)
+			end
+			HubReporter.ActionResult(ctx, table.concat(lines, '\n'), after == level)
+		end, true)
+	end)
+	return nil
+end
+
+-- 2. room -> driver: send the level to the room as the slider would, then
+-- report what reached the driver and the room's level; put it back.
+function VolumeTest.room(args, ctx)
+	local level = testLevel(args)
+	if (level == nil) then return 'Give a level, e.g. {"level": 30} (50 at most)', false end
+	local room = RoomConnect.room()
+	if (room == nil) then return 'Could not find this driver\'s room', false end
+	local function roomLevel()
+		local v
+		pcall(function() v = C4:GetDeviceVariable(room, 1011) end)
+		return v
+	end
+	local before, roomBefore, t0 = Echo.volume, roomLevel(), VolumeTest.seq or 0
+	local ok, err = pcall(function() C4:SendToDevice(room, 'SET_VOLUME_LEVEL', { LEVEL = tostring(level) }) end)
+	if (not ok) then return 'Could not send to the room: ' .. tostring(err), false end
+	C4:SetTimer(8000, function()
+		local got = lastCommandsSince(t0)
+		local roomAfter = roomLevel()
+		local after = Echo.volume
+		local reached = string.find(got, 'SET_VOLUME_LEVEL', 1, true) ~= nil
+		local lines = {
+			'Room to driver test',
+			'Level before    : Echo ' .. tostring(before) .. ', room ' .. tostring(roomBefore),
+			'Sent to room    : SET_VOLUME_LEVEL ' .. tostring(level),
+			'Driver received : ' .. got,
+			'After 8 s       : Echo ' .. tostring(after) .. ', room ' .. tostring(roomAfter),
+			'Result          : ' .. (reached and 'the room passed the level to the driver' or 'the level did NOT reach the driver'),
+		}
+		if (before ~= nil and after ~= before) then
+			EV.setVolume(before)
+			lines[#lines + 1] = 'Put back to     : ' .. tostring(before)
+		end
+		HubReporter.ActionResult(ctx, table.concat(lines, '\n'), reached)
+	end)
+	return nil
+end
+
 function EchoDeviceReport()
 	return table.concat({
 		'Echo Device ' .. DRIVER_VERSION,
@@ -443,6 +547,12 @@ local function addonsSetup()
 			name = 'Echo Device',
 			version = DRIVER_VERSION,
 			actions = {
+				{ id = 'volume_test_driver', label = 'Test: Set Echo Volume', readonly = false,
+					description = 'Sets the Echo to a level (args {"level": n}, 50 at most) from this driver, reads it back, then puts the old level back',
+					run = function(args, ctx) return VolumeTest.driver(args, ctx) end },
+				{ id = 'volume_test_room', label = 'Test: Room Volume to Driver', readonly = false,
+					description = 'Sends SET_VOLUME_LEVEL (args {"level": n}, 50 at most) to this driver\'s room as the slider would, reports what reached the driver and the room level, then puts the old level back',
+					run = function(args, ctx) return VolumeTest.room(args, ctx) end },
 				{ id = 'echo_report', label = 'Echo Device Report', readonly = true,
 					description = 'Link, volume, mute and Do Not Disturb state (no account details)',
 					run = function() return EchoDeviceReport() end },
