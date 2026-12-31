@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.45'
+DRIVER_VERSION = '2026.12.31.46'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -1655,6 +1655,7 @@ local function npCheck()
 				pcall(Agent.roomsLeft, prevLinks)
 				pcall(Agent.resumeCheck, Agent.clusters, outage)
 				pcall(Usage.tick)
+				pcall(Agent.roomCleanup)
 			else
 				Agent.np.fails = Agent.np.fails + 1
 				Agent.np.retryMs = retryMs
@@ -1664,6 +1665,54 @@ local function npCheck()
 	end)
 end
 Agent.npCheck = npCheck
+
+-- Room cleanup (RULE, Steven: a zone is off until its Echo is seen playing,
+-- also after an init). A room whose selected source is an Echo Device is
+-- turned off in Control4 when that Echo isn't playing, after a 30 s grace
+-- (a room just turned on, a gap between songs). A room stays on while its
+-- music is only paused after being seen playing in that room (a pause by a
+-- person). A room on any other source is never touched. Nothing during a move.
+Agent.roomWatch = Agent.roomWatch or {}
+Agent.ROOM_CLEANUP_S = 30
+function Agent.roomCleanup(now)
+	now = now or os.time()
+	if (Agent.movingSince and now - Agent.movingSince < 20) then return end
+	if (Agent.parkingUntil and now < Agent.parkingUntil) then return end
+	if (next(Agent.resumeWait or {}) ~= nil) then return end
+	local bySrc = {}
+	-- only Echo Devices that read now playing (Volume and Playback); a Volume
+	-- Only one has no playing state to go by, so its room is never touched
+	for cid, o in pairs(Agent.consumers or {}) do if (o.src and o.np) then bySrc[o.src] = o end end
+	for cid, c in pairs(Agent.consumers or {}) do
+		local sel = c.room and roomSource(c.room)
+		local owner = sel and sel ~= 0 and bySrc[sel]
+		if (not owner) then
+			Agent.roomWatch[cid] = nil -- off, or on another source: never touched
+		else
+			local w = Agent.roomWatch[cid]
+			if (w == nil or w.sel ~= sel) then w = { sel = sel, onAt = now } Agent.roomWatch[cid] = w end
+			local od = owner.label and Agent.devs[owner.label]
+			local md = c.label and Agent.devs[c.label]
+			local st = od and od.npState
+			if (st == 'PLAYING' or (md and md.npState == 'PLAYING')) then
+				w.seen, w.quietSince = now, nil
+			elseif (st == 'PAUSED' and w.seen) then
+				w.quietSince = nil -- paused after playing here: a person's pause, room stays on
+			else
+				w.quietSince = w.quietSince or now
+				if (now - w.quietSince >= Agent.ROOM_CLEANUP_S and now - w.onAt >= Agent.ROOM_CLEANUP_S) then
+					local rn
+					pcall(function() rn = C4:GetDeviceDisplayName(c.room) end)
+					Agent.cleanupNote = string.format('%s %s turned off: its Echo Device source is not playing (%s)', os.date('%H:%M:%S', now), tostring(rn or c.room),
+						w.seen and ('stopped, last seen playing ' .. os.date('%H:%M:%S', w.seen)) or 'not seen playing since it came on or since the driver started')
+					dbg('%s', Agent.cleanupNote)
+					Agent.roomWatch[cid] = nil
+					C4:SendToDevice(c.room, 'ROOM_OFF', {})
+				end
+			end
+		end
+	end
+end
 
 -- Resume after a dropout. Amazon pauses a group's music when one of its Echos
 -- drops off or comes back, and the music stops when the internet goes out.
@@ -2432,6 +2481,7 @@ function AgentReport()
 		'All rooms off   : ' .. tostring(Properties['When All Rooms Are Off'] or 'Keep the Group'),
 		'Parked music    : ' .. tostring(Agent.parkNote or 'none'),
 		'Room usage      : ' .. (function() local l = Usage.reportLines() return (#l > 0) and (table.concat(l, ', ') .. ' (music playing with the room on, last ' .. Usage.days .. ' days)') or 'none' end)(),
+		'Room cleanup    : ' .. tostring(Agent.cleanupNote or 'nothing turned off yet') .. ' (rooms on an Echo Device source with nothing playing, after ' .. Agent.ROOM_CLEANUP_S .. ' s)',
 		'Room on resume  : ' .. tostring(Agent.resumeNote or 'nothing yet'),
 		'Dropout resume  : ' .. (Agent.resumeMinutes() > 0 and ('within ' .. Agent.resumeMinutes() .. ' min') or 'off') .. ' | ' .. tostring(Agent.resume.note or 'nothing yet'),
 		'Screen test     : ' .. tostring(Agent.screenTest or 'not run') .. ' (stop uses: ' .. Agent.HOME_WAY .. ')',

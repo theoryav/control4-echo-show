@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.64",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.46: rooms on an Echo Device source with nothing playing are turned off after 30 s (also after an init); includes the full documentation.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.46",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.64/alexa_account_agent.c4z",
+          "sha256": "7a0e9f06715247d8a44c3a21a5fc2cd275174a23fe2c19c4832eca2a0b56d973"
+        },
+        "echo_device.c4z": {
+          "version": "2026.12.31.30",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.64/echo_device.c4z",
+          "sha256": "12956f9b7e26c2dad018427f76ac2e28b8c44de575ea28dfe704ebab2e62797a"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.63",
       "status": "beta",
       "critical": false,

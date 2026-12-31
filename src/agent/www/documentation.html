@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Alexa Account Agent</h1>
-<p>Version 2026.12.31.45 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.31.46 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>Holds the Amazon sign-in for every Echo driver in the project: <strong>Echo Show with FireTV</strong> and <strong>Echo Device</strong>. Add one agent, sign in once, and each Echo driver picks its Echo from a list.</p>
 <ul>
@@ -75,6 +75,7 @@ th { background: #f5f5f5; }
 <h2>Speaker group behaviour</h2>
 <ul>
 <li>A zone is off until its Echo is seen playing. Paused or leftover Amazon sessions never link rooms; after an init, update or reboot rooms link again on the first read of music that is playing. A room turned on in Control4 counts straight away.</li>
+<li>A room whose selected source is an Echo Device (in Volume and Playback) is turned off in Control4 when that Echo is not playing, after a 30 s grace, also after an init. It stays on while its music is only paused after playing in that room. A room on another source, or with an Echo Device in Volume Only, is never touched. Report line "Room cleanup". So a room set to Do Nothing when it turns on goes off again after 30 s unless its Echo plays.</li>
 <li>Turning a room off drops its Echo from the music (one move to the Echos still on); when every room is off the music stops (see When All Rooms Are Off).</li>
 <li>Turning a room on with another Echo Device's source adds its Echo (one move to the group of every room on it).</li>
 <li>Moves go to a speaker group with exactly the wanted Echos: the user's own group first, then one the agent made, else a new C4 group (see Make C4 Groups). Groups Amazon makes by itself (such as Everywhere) are never used.</li>
@@ -94,6 +95,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.31.46 - A room whose selected source is an Echo Device (in Volume and Playback) is turned off in Control4 when that Echo is not playing, after a 30 s grace, also after an init. It stays on while its music is only paused after playing in that room. A room on another source, or with an Echo Device in Volume Only, is never touched. Report line "Room cleanup".</li>
 <li>2026.12.31.45 - Documentation: every property and action described, with options and defaults; speaker group behaviour and Driver Hub actions sections.</li>
 <li>2026.12.31.44 - A zone is off until its Echo is seen playing: paused or leftover sessions no longer link rooms, make followers or count in a target, also after an init, update or reboot. A room turned on in Control4 still counts straight away. A room-on resume moves the music to the Echos of the rooms just turned on.</li>
 <li>2026.12.31.43 - When All Rooms Are Off defaults to Keep the Group. A room turned on with Resume Music while its music is paused on a bigger group moves the music to the rooms that are on (one move, which starts it there; rooms turned on together share it), so rooms that are off stay quiet. If no move fits or Amazon refuses it, Play goes to the whole group as before, shown as FALLBACK in the report. Needs Echo Device 2026.12.31.29.</li>

@@ -524,7 +524,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.45' and dot.DRIVER_VERSION == '2026.12.31.30' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.45, Show .24, Echo Device 2026.12.31.30)')
+check(agent.DRIVER_VERSION == '2026.12.31.46' and dot.DRIVER_VERSION == '2026.12.31.30' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.46, Show .24, Echo Device 2026.12.31.30)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1998,6 +1998,55 @@ do
 			check(#missing == 0, 'documentation (' .. drv .. '): every property, action, command and event described' .. ((#missing > 0) and (' - missing: ' .. table.concat(missing, ', ')) or ''))
 		end
 	end
+end
+-------------------------------------------------------------------------------
+-- Room cleanup: a room on an Echo Device source with nothing playing is turned off
+-------------------------------------------------------------------------------
+do
+	local A = agent
+	local offs, sendWas, gdvWas = {}, A.C4.SendToDevice, A.C4.GetDeviceVariable
+	A.C4.SendToDevice = function(self, id, cmd, p) if (cmd == 'ROOM_OFF') then offs[#offs + 1] = id end end
+	local rs = { [811] = 711 }
+	function A.C4:GetDeviceVariable(dev, var) if (var == 1000) then return tostring(rs[dev] or 0) end end
+	local consWas, devsWas = A.Agent.consumers, A.Agent.devs
+	A.Agent.consumers = { [801] = { label = 'Echo C', np = true, src = 711, room = 811 } }
+	A.Agent.devs = { ['Echo C'] = { label = 'Echo C', serial = 'EC', deviceType = 'TC' } }
+	local d = A.Agent.devs['Echo C']
+	A.Agent.roomWatch, A.Agent.movingSince, A.Agent.parkingUntil, A.Agent.resumeWait = {}, nil, nil, {}
+	local t = 500000
+	-- after an init, a room on with nothing playing: off after the 30 s grace
+	d.npState = 'PAUSED'
+	A.Agent.roomCleanup(t) A.Agent.roomCleanup(t + 20)
+	check(#offs == 0, 'room cleanup: nothing within the 30 s grace')
+	A.Agent.roomCleanup(t + 31)
+	check(#offs == 1 and offs[1] == 811, 'room cleanup: after an init, a room on an Echo Device source not seen playing is turned off')
+	-- playing, then paused by a person: stays on
+	offs = {} A.Agent.roomWatch = {}
+	d.npState = 'PLAYING' A.Agent.roomCleanup(t + 100)
+	d.npState = 'PAUSED' A.Agent.roomCleanup(t + 110) A.Agent.roomCleanup(t + 300)
+	check(#offs == 0, 'room cleanup: music paused after playing in that room -> room stays on')
+	-- the music ends: off after the grace
+	d.npState = nil A.Agent.roomCleanup(t + 310) A.Agent.roomCleanup(t + 345)
+	check(#offs == 1, 'room cleanup: music gone -> room turned off after the grace')
+	-- a room on another source is never touched
+	offs = {} A.Agent.roomWatch = {}
+	rs[811] = 999
+	A.Agent.roomCleanup(t + 400) A.Agent.roomCleanup(t + 500)
+	check(#offs == 0, 'room cleanup: a room on another source is never touched')
+	-- nothing during a move
+	rs[811] = 711 A.Agent.roomWatch = {}
+	A.Agent.movingSince = t + 600
+	A.Agent.roomCleanup(t + 601) A.Agent.roomCleanup(t + 615)
+	check(#offs == 0, 'room cleanup: nothing during a move')
+	-- an Echo Device in Volume Only (no playing state): never touched
+	A.Agent.movingSince = nil A.Agent.roomWatch = {}
+	A.Agent.consumers[801].np = false
+	d.npState = nil
+	A.Agent.roomCleanup(t + 700) A.Agent.roomCleanup(t + 800)
+	check(#offs == 0, 'room cleanup: an Echo Device in Volume Only is never touched')
+	A.Agent.movingSince = nil
+	A.Agent.consumers, A.Agent.devs, A.Agent.roomWatch = consWas, devsWas, {}
+	A.C4.SendToDevice, A.C4.GetDeviceVariable = sendWas, gdvWas
 end
 -------------------------------------------------------------------------------
 -- Resume after a dropout
