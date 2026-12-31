@@ -58,6 +58,25 @@ Amazon moves playing music to one Echo or to one speaker group, never to a free 
   - **1 or more:** groups unused for that many days are removed (checked every 6 hours). Default 30.
 - **Purge C4 Groups** (Composer action, also from Driver Hub): removes every C4 group that isn't playing, now.
 
+### Why multi-room music groups (findings, 2026-12-31)
+
+Alexa makes two kinds of speaker group, and they behave differently when music moves:
+
+| | Room speaker group | Multi-room music group |
+|---|---|---|
+| Made from | a room in the Alexa app (the room's own speakers) | the app's multi-room music option, no room |
+| Amazon's category | `USER_MODIFIED_SPACE_MRM` | `USER_CREATED_MRM` |
+| Moving playing music from a bigger group onto it | half happens: Amazon answers HTTP 500, the music stays on the bigger group as well, and every Echo keeps playing | clean: the music moves (same session, no restart) and the Echo left out stops |
+| Listed as a place to move the music while the bigger group plays | discouraged (`STATIC_GROUP_NETWORK_MISMATCH`) | not yet checked |
+
+What we saw, with a three-Echo room group ("Upstairs") playing and two-Echo groups made from two of its Echos:
+
+- A room speaker group made by the agent, and one made by hand in the Alexa app, behaved the same, so it was the kind of group and not the way it was made.
+- Moving the music in the Alexa app to a multi-room music group with the same two Echos worked: the third Echo stopped and the session listed only the new group.
+- Whenever a group plays, Amazon lists with its session every other group whose Echos are all playing, of either kind. The Alexa app can then show the music as playing on one of those smaller groups, even when the bigger group was asked for. Whether a multi-room music group alone causes this label is still being tested.
+
+So the agent makes only multi-room music groups, and checks the session after each move. The agent's own create and move with this kind are still being tested.
+
 ### Measured timings
 
 Measured on one system (Control4 CORE 3, OS 4.3.0, Echos on the same network, Amazon's Canadian service) on 2026-12-31. Your numbers may differ with your network and Amazon region.
