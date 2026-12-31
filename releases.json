@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.68",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Documentation in the shared layout: every property, action, command, event, variable and connection listed. No behaviour change.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.48",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.68/alexa_account_agent.c4z",
+          "sha256": "03d1274540e252a8de3de62da707929182776ff1904b1fa3005223f1fb928437"
+        },
+        "echo_device.c4z": {
+          "version": "2026.12.31.34",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.68/echo_device.c4z",
+          "sha256": "e8be0fec4fb5596bbd10ecb87933a5eca4c1b79e35a1328ee427d75b36b6c996"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.67",
       "status": "beta",
       "critical": false,

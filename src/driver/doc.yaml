@@ -1,0 +1,216 @@
+summary: |
+  <p>Controls an Amazon <strong>Echo Show 15</strong> or <strong>Echo Show 21</strong> as an always-on Control4 television.
+  The built-in Fire TV is the TV's input, and Fire TV apps are launched through Control4 Universal Minidrivers bound to the driver's App inputs.</p>
+
+  <p>The driver uses the Echo's local Fire TV remote service, the same one Amazon's Fire TV phone app uses.
+  It needs no ADB (which the Echo Show does not allow), no cloud account and no extra hardware.</p>
+
+  <div class="note">Amazon does not publish this remote service. It was tested on an Echo Show 15, but a Fire OS update could change it.</div>
+setup: |
+  <ol>
+  <li>Give the Echo Show a DHCP reservation. The driver connects by IP address only.</li>
+  <li>Add the driver to the room. In Connections, it is the room's video and audio end point (Room Selection - Output).</li>
+  <li>Set <strong>Device IP</strong>.</li>
+  <li>Run the action <strong>Show Pairing PIN on Echo</strong>. A 4-digit PIN appears on the Echo.</li>
+  <li>Type that PIN into <strong>Pairing PIN</strong>. <em>Status</em> shows <code>Paired</code> and <em>Paired</em> shows <code>Yes</code>. The token is kept across reboots and driver updates.</li>
+  <li>Bind Universal Minidrivers to <strong>App 1</strong> to <strong>App 25</strong>. Check the <em>Mini Apps</em> property: each bound app should be listed with its package name.</li>
+  <li>Refresh Navigators.</li>
+  </ol>
+
+  <h3>Which app id is used</h3>
+  <p>From each minidriver the driver reads <code>UM_AMAZON</code> (Fire TV), then <code>UM_NV_SHIELD</code> (Android package), then <code>APP_ID</code>.
+  Apps on the Echo come from the Amazon Appstore. If an app does not launch, run <strong>Print Installed Apps</strong> with Debug Mode on, and check the package name the Echo reports.</p>
+
+  <p><strong>After changing a minidriver's app IDs</strong>, remove and re-add the minidriver rather than using Update Driver, then rebind it and refresh Navigators.</p>
+sections:
+- heading: How it works
+  html: |
+    <table>
+    <tr><th>Control4 event</th><th>What the Echo does</th></tr>
+    <tr><td>Room on / Echo Show selected (ON)</td><td>Opens the Fire TV home screen (property <em>On Power On</em>)</td></tr>
+    <tr><td>App selected (mini app on App 1-25)</td><td>Launches that app directly. The Fire TV home step is skipped.</td></tr>
+    <tr><td>Fire TV input selected</td><td>Opens the Fire TV home screen</td></tr>
+    <tr><td>Room off (OFF / ROOM_OFF)</td><td>Sends <code>sleep</code>, which returns the Echo to its Alexa home screen (property <em>On Power Off</em>)</td></tr>
+    <tr><td>Navigation, OK, Back, Menu</td><td>Sent as Fire TV remote keys. Press and hold repeats on the Echo.</td></tr>
+    <tr><td>Play / Pause, Scan, Skip</td><td>Play/pause toggle and 10-second scans</td></tr>
+    <tr><td>Volume up / down / mute / slider</td><td>Optional, through the Alexa cloud. See <a href="#s3">Volume</a>.</td></tr>
+    </table>
+- heading: Echo Show Remote tile (remote, search and apps)
+  html: |
+    <p>The driver adds a second tile that opens its own remote screen in the Control4 app and on touchscreens. It has three tabs:</p>
+    <ul>
+    <li><strong>Remote</strong>: Back, Home and Menu, arrows with OK (hold to repeat), rewind, play/pause and fast-forward, volume with mute (when Volume Control is not Off), Settings and Sleep.</li>
+    <li><strong>Search</strong>: open a search or text box on the Echo, type, and press <strong>Send</strong> (or Enter). Backspace, Back, and arrows with OK are on the same tab for picking results.</li>
+    <li><strong>Apps</strong>: Fire TV Home and one button for each app bound to App 1-25.</li>
+    </ul>
+    <p>Opening the tile in a room also makes the Echo Show that room's source if it isn't already (property <em>Remote Tile Selects Echo Show</em>), so the remote controls what is on screen. The standard Control4 TV remote keeps working as before.</p>
+    <p>To show it: in Composer, select the room, open <em>Navigator</em> under the room's properties, and set the tile (listed as <strong>Echo Show Search</strong>, rename it to "Echo Show Remote" if you like) to Visible in a menu such as Watch. Then refresh Navigators.</p>
+- heading: Volume (optional, Alexa cloud)
+  html: |
+    <p>The Echo's local Fire TV service does not change its speaker volume. With <strong>Volume Control = Alexa Cloud</strong>, the driver sets the volume through Amazon's Alexa web service instead.</p>
+    <div class="note">This needs internet access and an Amazon sign-in, and Amazon does not document it, so it can stop working after an Amazon change. Everything else in the driver stays local and keeps working if it does.</div>
+    <h3>Signing in to Amazon (no download needed)</h3>
+    <p>You sign in to Amazon yourself, in your own browser. Your password never goes into Control4.</p>
+    <p><strong>Easiest: the Alexa Sign-in tab.</strong> In Composer, select the driver and open the <strong>Alexa Sign-in</strong> tab, next to Properties and Documentation.</p>
+    <ol>
+    <li>Click <strong>Open Amazon sign-in</strong> and sign in to the Amazon account the Echo Show is registered to, including any two-step code. If no browser opens, use <strong>Copy link</strong> and open it in any browser, on the computer or your phone.</li>
+    <li>Amazon then shows a mostly blank page, often "Looking for something?". That is expected. Copy the full address from the browser's address bar (<code>https://www.amazon.com/ap/maplanding?...</code>), paste it into the tab and click <strong>Finish sign-in</strong>.</li>
+    <li>The tab shows the result. <em>Connected</em> means volume control is ready.</li>
+    </ol>
+    <p><strong>Without the tab:</strong> set Volume Control to Alexa Cloud, run the action <strong>Alexa: Create Sign-in Link</strong>, open the link from <em>Alexa Sign-in Link</em>, sign in, and paste the final page address into <strong>Alexa Sign-in Address</strong>.</p>
+    <p>The code in that address is single-use and expires after a few minutes. If sign-in fails, create a new link and repeat.
+    The driver appears in your Amazon account as a registered device named "Control4 Echo Show". Deregister it under Amazon <em>Content &amp; Devices &gt; Devices</em> to revoke access.</p>
+    <h3>Setup</h3>
+    <ol>
+    <li>Set <strong>Volume Control</strong> to <strong>Alexa Cloud</strong>.</li>
+    <li>Set <strong>Alexa Region</strong> to the Amazon site the account uses (amazon.ca by default). If sign-in fails, try amazon.com.</li>
+    <li>Sign in as above. The driver finds the first Echo Show on the account, and shows it in <em>Alexa Device</em> and its volume in <em>Volume Level</em>.</li>
+    <li>Choose this Echo Show in the <strong>Alexa Device</strong> drop-down. It lists the Echo devices on the Amazon account, by their names in the Alexa app, and fills in after sign-in. Until you choose, the first Echo Show on the account is used.</li>
+    </ol>
+    <h3>How volume behaves</h3>
+    <ul>
+    <li><strong>Instant feedback.</strong> Presses, holds and the slider change the level Control4 shows straight away. The Echo follows as fast as Amazon allows, always to the newest level, so the slider never jumps back while a change is on its way.</li>
+    <li><strong>Holding</strong> volume up or down ramps one <em>Volume Step</em> about every third of a second until you let go, or until it reaches 0 or 100.</li>
+    <li><strong>Mute</strong> uses the Echo's own mute, so unmuting returns to the same level. Volume up or down while muted unmutes, like the Echo's buttons.</li>
+    <li><strong>Feedback.</strong> While the room is on, the driver reads the Echo's volume every <em>Volume Refresh</em> seconds (30 by default) and when the room turns on, so changes made by voice, on the Echo or in the Alexa app show up in Control4. It never reads while one of your changes is still settling, so a reading cannot undo a press.</li>
+    <li><strong>Volume Method.</strong> <em>Auto</em> (default) uses Amazon's direct speaker-volume call, which is quick and has a real mute. If Amazon refuses it, the driver switches to sending a one-step Alexa routine for the rest of the session. Routines are slower, Amazon limits how often they can be sent, and mute then means volume 0. <em>Direct</em> and <em>Routine</em> force one method.</li>
+    <li><strong>Rate limits.</strong> If Amazon answers HTTP 429 (too many requests), the driver keeps the shown level, waits as long as Amazon asks (or 5, 15, 30, then 60 seconds) and then sends the newest level by itself.</li>
+    </ul>
+- heading: Do Not Disturb and keypads
+  html: |
+    <p>Do Not Disturb goes through the Alexa Account Agent, like volume. It works whatever Volume Control is set to.</p>
+    <ul>
+    <li><strong>Programming:</strong> the <em>Do Not Disturb</em> command (On, Off or Toggle), plus <em>Mute</em> (On, Off or Toggle), <em>Volume Up</em> and <em>Volume Down</em>.</li>
+    <li><strong>Keypads:</strong> connect a keypad button to the driver's <em>Do Not Disturb</em> button link (300). A press toggles it, and the LED is lit while Do Not Disturb is on. Set the button's LED behaviour to <em>Follow Connection</em>. There are also <em>Mute</em> (301), <em>Volume Up</em> (302) and <em>Volume Down</em> (303) links. Holding Volume Up or Down ramps. The LED colours come from <em>Keypad LED On Color</em> and <em>Keypad LED Off Color</em>.</li>
+    <li><strong>Variables and events:</strong> <code>DO_NOT_DISTURB</code>, <code>MUTED</code>, <code>VOLUME</code>, and the events <em>Do Not Disturb On</em> and <em>Do Not Disturb Off</em>.</li>
+    <li><strong>Feedback:</strong> changes made by voice, on the Echo or in the Alexa app show up with the volume reads (Volume Refresh). A change you just made is never undone by an older reading.</li>
+    </ul>
+    <p>The keypad links are new in 2026.12.30.2. If they don't appear after Update Driver, Composer may need the driver removed and added again before it shows new connections. The commands, variables and events work without that.</p>
+- heading: 'Amazon account: the Alexa Account Agent'
+  html: |
+    <p>Volume, mute and Do Not Disturb use Amazon's Alexa web service, and the Amazon sign-in lives in the <strong>Alexa Account Agent</strong>, one per project. Add the agent and sign it in, then choose this Echo Show in <em>Alexa Device</em>. Fire TV control (keys, apps, power, the remote tile) never needs the agent.</p>
+    <p><strong>Upgrading from a version that signed in here:</strong> nothing to do. This driver keeps using its own sign-in until an Alexa Account Agent is in the project. The agent then takes that sign-in (it stays on the controller), and once the agent is connected and lists this Echo, this driver clears its own copy. <em>Alexa Account</em> shows which is in use. Pairing is not affected.</p>
+properties:
+  Device IP: IP address of the Echo Show.
+  Status: What the driver last did, or why it could not.
+  Paired: Yes when a pairing token is stored.
+  Pairing Name: Name shown on the Echo when pairing (default <code>Control4</code>).
+  Pairing PIN: Type the PIN shown on the Echo here. Clears itself once used.
+  On Power On: <strong>Open Fire TV</strong> (default) or Do Nothing.
+  On Power Off: <strong>Sleep (Alexa home screen)</strong> (default), Fire TV Home, or Do Nothing.
+  Volume Control: '<strong>Off</strong> (default): volume buttons are ignored. <strong>Alexa Cloud</strong>: volume through the Alexa web service (see Volume). <strong>Fire TV Key</strong>: sends Fire TV volume keys. The Echo Show ignores these (tested), but other Fire TV devices may not.'
+  MENU Button: 'What each button does: Home, Back, Menu, Guide (Fire TV <code>epg</code>), Backspace, Play/Pause, Fire TV Settings, Open Fire TV, Sleep or Do Nothing. Defaults: MENU Menu, GUIDE Home, INFO Menu, STAR Backspace, the others Do Nothing.'
+  GUIDE Button: 'What each button does: Home, Back, Menu, Guide (Fire TV <code>epg</code>), Backspace, Play/Pause, Fire TV Settings, Open Fire TV, Sleep or Do Nothing. Defaults: MENU Menu, GUIDE Home, INFO Menu, STAR Backspace, the others Do Nothing.'
+  INFO Button: 'What each button does: Home, Back, Menu, Guide (Fire TV <code>epg</code>), Backspace, Play/Pause, Fire TV Settings, Open Fire TV, Sleep or Do Nothing. Defaults: MENU Menu, GUIDE Home, INFO Menu, STAR Backspace, the others Do Nothing.'
+  Red Button: 'What each button does: Home, Back, Menu, Guide (Fire TV <code>epg</code>), Backspace, Play/Pause, Fire TV Settings, Open Fire TV, Sleep or Do Nothing. Defaults: MENU Menu, GUIDE Home, INFO Menu, STAR Backspace, the others Do Nothing.'
+  Green Button: 'What each button does: Home, Back, Menu, Guide (Fire TV <code>epg</code>), Backspace, Play/Pause, Fire TV Settings, Open Fire TV, Sleep or Do Nothing. Defaults: MENU Menu, GUIDE Home, INFO Menu, STAR Backspace, the others Do Nothing.'
+  Yellow Button: 'What each button does: Home, Back, Menu, Guide (Fire TV <code>epg</code>), Backspace, Play/Pause, Fire TV Settings, Open Fire TV, Sleep or Do Nothing. Defaults: MENU Menu, GUIDE Home, INFO Menu, STAR Backspace, the others Do Nothing.'
+  Blue Button: 'What each button does: Home, Back, Menu, Guide (Fire TV <code>epg</code>), Backspace, Play/Pause, Fire TV Settings, Open Fire TV, Sleep or Do Nothing. Defaults: MENU Menu, GUIDE Home, INFO Menu, STAR Backspace, the others Do Nothing.'
+  STAR Button: 'What each button does: Home, Back, Menu, Guide (Fire TV <code>epg</code>), Backspace, Play/Pause, Fire TV Settings, Open Fire TV, Sleep or Do Nothing. Defaults: MENU Menu, GUIDE Home, INFO Menu, STAR Backspace, the others Do Nothing.'
+  POUND Button: 'What each button does: Home, Back, Menu, Guide (Fire TV <code>epg</code>), Backspace, Play/Pause, Fire TV Settings, Open Fire TV, Sleep or Do Nothing. Defaults: MENU Menu, GUIDE Home, INFO Menu, STAR Backspace, the others Do Nothing.'
+  Number Buttons: '<strong>Type Digits</strong> (default): 0-9 type into the text field on screen (search, PIN). Do Nothing: ignored.'
+  Remote Tile Selects Echo Show: '<strong>On</strong> (default): opening the remote tile in a room makes the Echo Show that room''s source if it isn''t already. Off: the tile only opens the remote.'
+  Reselect Room Source: Off (default). Turn On only if the remote stops working inside an app launched from a minidriver. The Echo Show is then reselected as the room source so keys reach this driver directly.
+  Alexa Account: 'Where the Amazon sign-in is: the Alexa Account Agent, this driver (before the hand-over), or none.'
+  Alexa Account Agent: The agent this driver found and its state (connected, not signed in...). There is one agent per project and it is found by itself.
+  Alexa Region: Only shown while this driver still holds its own sign-in from an earlier version. Hidden once the agent has it.
+  Alexa Refresh Token: Only shown while this driver still holds its own sign-in from an earlier version. Hidden once the agent has it.
+  Volume Refresh: 'How often the driver reads the Echo''s volume while the room is on: Off, 15, 30 (default) or 60 seconds.'
+  Alexa Device: Drop-down of the Echo devices on the Amazon account (Echo, Echo Show, Echo Studio), filled in after sign-in. Choose this Echo Show. The choice is remembered. If the chosen device is removed from the account, the first Echo Show is used and Alexa Status says so.
+  Volume Step: 'Volume change per press: 1, 2, 5 (default) or 10.'
+  Volume Method: '<strong>Auto</strong> (default): direct speaker-volume call, routines if Amazon refuses it. <strong>Direct</strong> or <strong>Routine</strong>: always that method.'
+  Volume Level: The volume Control4 shows (0-100).
+  Alexa Status: Sign-in and volume status.
+  Do Not Disturb: On, Off, or Unknown before the first reading.
+  Keypad LED On Color: LED colours for the Do Not Disturb and Mute button links (default red / off).
+  Keypad LED Off Color: LED colours for the Do Not Disturb and Mute button links (default red / off).
+  Mini Apps: The apps bound to App 1-25 and the package each launches.
+  Last Commands Received: The last 10 commands from Control4, newest first.
+actions:
+  Toggle Do Not Disturb: Turns the Echo's Do Not Disturb on or off.
+  Show Pairing PIN on Echo: Starts pairing. Wakes the remote service and asks the Echo to show a PIN.
+  Unpair: Forgets the stored token.
+  Open Fire TV: Opens the Fire TV home screen.
+  Open Fire TV Settings: Opens the Fire TV settings.
+  Sleep (Alexa home screen): Sends sleep.
+  'Alexa: Read Volume Now': Reconnects and reads the current volume.
+  Print Installed Apps: Prints app names and package IDs reported by the Echo to the Lua tab. Some apps may be missing from this list.
+  Refresh Mini Apps: Re-reads the minidrivers bound to App 1-25.
+  Print Diagnostics: Prints the version, pairing, queue, mini app problems, the cloud volume state and the Echo's status reply. No addresses or account details are printed.
+commands:
+  Launch App: Launch an app by package name, for example <code>com.amazon.firetv.youtube</code>.
+  Open Fire TV: Open the Fire TV home screen.
+  Open Fire TV Settings: Open the Fire TV settings.
+  Send Text: Type text into the field on screen, for example a search. Fills the whole field when the Fire TV keyboard is showing, otherwise types one character at a time.
+  Sleep: Return the Echo to its Alexa home screen.
+  Set Volume: Set the volume to 0-100 (Volume Control must be Alexa Cloud).
+  Do Not Disturb: Do Not Disturb On, Off or Toggle (needs the Alexa sign-in).
+  Mute: Mute On, Off or Toggle (Alexa Cloud volume).
+  Volume Up: One Volume Step up or down (Alexa Cloud volume).
+  Volume Down: One Volume Step up or down (Alexa Cloud volume).
+  Send Key: 'Send one Fire TV key: home, back, menu, select, dpad_up/down/left/right, volume_up/down, mute, sleep, wakeup, epg, power, backspace.'
+events:
+  Paired: Pairing with the Echo Show succeeds.
+  Pairing Lost: The Echo rejected the token; pair again.
+  Do Not Disturb On: Do Not Disturb turns on.
+  Do Not Disturb Off: Do Not Disturb turns off.
+variables:
+  '*DO_NOT_DISTURB': True while Do Not Disturb is on.
+  '*MUTED': True while the Echo is muted.
+  '*VOLUME': Echo volume, 0 to 100.
+connections:
+  TV: TV (proxy)
+  Room Selection - Output: VIDEO_SELECTION, AUDIO_VOLUME, AUDIO_SELECTION
+  Fire TV: HDMI input (optional). Selecting it opens Fire TV.
+  'App #': RF_MINI_APP. Inputs above x099 raise no events on a TV proxy, so this range is used.
+  Do Not Disturb: 'BUTTON_LINK for keypad buttons (LED behaviour: Follow Connection).'
+  Mute: 'BUTTON_LINK for keypad buttons (LED behaviour: Follow Connection).'
+  Volume Up: 'BUTTON_LINK for keypad buttons (LED behaviour: Follow Connection).'
+  Volume Down: 'BUTTON_LINK for keypad buttons (LED behaviour: Follow Connection).'
+  UIBUTTON: UIBUTTON (uibutton proxy with web view). Its SELECT carries the room, used to select the Echo Show there.
+troubleshooting: |
+  <ul>
+  <li><strong>Status "No response"</strong>: check Device IP. The driver wakes the remote service and retries once on its own. The service closes when idle, so the first command after a while can take about half a second longer.</li>
+  <li><strong>Status "Pairing lost"</strong>: the token was revoked, for example after a factory reset or after other remotes were unpaired. Pair again.</li>
+  <li><strong>App does not launch</strong>: check the <em>Mini Apps</em> property and the package name with Print Installed Apps. The Echo Show cannot sideload apps, so the app must be installed from the Amazon Appstore.</li>
+  <li><strong>Keys do nothing inside an app</strong>: set Reselect Room Source to On.</li>
+  <li><strong>Alexa Status "Sign-in failed"</strong>: the token was revoked or the region is wrong. Check Alexa Region, or generate a new token.</li>
+  <li><strong>Alexa Status "Volume change failed"</strong>: Amazon rejected one change. The level shown goes back to the Echo's real level and the next press tries again. "Amazon is limiting requests - retrying in X s" means Amazon throttled the changes. The driver sends the newest level by itself when the wait ends, so there's nothing to do.</li>
+  <li><strong>Volume is slow or often limited</strong>: check <em>Volume Method</em> in Print Diagnostics. If it says routine, set Volume Method to Direct to test whether Amazon accepts the direct call for this Echo.</li>
+  <li><strong>Volume changes the wrong Echo</strong>: choose the right one in the Alexa Device drop-down. If the list is empty, run <em>Alexa: Test Sign-in and Read Volume</em> to refresh it.</li>
+  </ul>
+technical: |
+  <p><b>Driver Hub</b>: when the Driver Hub agent is installed, this driver sends it its log, state and reports while the hub's server is on. Tokens and serial numbers are masked. Reports: Echo Show Report, Read Echo Volume (both read only).</p>
+  <ul>
+  <li>HTTPS <code>:8080</code>, self-signed certificate (verification off), headers <code>x-api-key: 0987654321</code> and <code>x-client-token</code>.</li>
+  <li>Keys: <code>POST /v1/FireTV?action=&lt;key&gt;</code>. No body for a click, <code>{"keyActionType":"keyDown"|"keyUp"}</code> for hold.</li>
+  <li>Media: <code>POST /v1/media?action=play</code> (toggle), <code>?action=scan</code> with direction forward/back.</li>
+  <li>Text: <code>GET /v1/FireTV/keyboard</code>, then <code>POST /v1/FireTV/keyboard {"text":...}</code> or <code>POST /v1/FireTV/text</code> per character. Settings: <code>POST /v1/FireTV/app/settings</code>.</li>
+  <li>Apps: <code>POST /v1/FireTV/app/&lt;package&gt;</code>, list <code>GET /v1/FireTV/appsV2</code>.</li>
+  <li>Pairing: <code>POST /v1/FireTV/pin/display</code>, then <code>/pin/verify</code>, which returns the token in <code>description</code>.</li>
+  <li>Wake: <code>POST http://&lt;ip&gt;:8009/apps/FireTVRemote</code> (DIAL), used before pairing and to recover when the device does not answer.</li>
+  <li>Requests are sent one at a time, so key presses and releases stay in order.</li>
+  <li>Remote tile: uibutton proxy 5002 with <code>web_view_url</code> <code>controller://driver/echo_show_firetv/search/index.html</code> and <code>mobile_web_view_enabled</code>. The page sends <code>ECHO_UI</code> {ACTION, KEY, DIR, TEXT, PKG} with <code>C4.sendCommand(..., true, true)</code> to ExecuteCommand. The driver replies with <code>C4:SendDataToUI('ECHO_UI', {STATE = base64(json)})</code>. The driver file must stay named <code>echo_show_firetv.c4z</code>, because the page address uses that name.</li>
+  <li>Alexa Sign-in tab: <code>www/alexa/signin.html</code>, opened by Composer with <code>apihost</code>, <code>apitoken</code> and <code>driverid</code>. It builds the PKCE link in the page, sends <code>ALEXA_SIGNIN_COMPLETE</code> {ADDRESS, VERIFIER, DEVICE_ID} through <code>POST /api/v1/items/&lt;driverid&gt;/commands</code>, and gets status from <code>C4:SendDataToUI('ALEXA_SIGNIN', ...)</code> through the controller's datatoui subscription.</li>
+  <li>Alexa sign-in: Amazon device-registration login with PKCE (S256) on <code>www.amazon.com/ap/signin</code>, then <code>POST api.amazon.com/auth/register</code> with the authorization code, which returns the refresh token.</li>
+  <li>Alexa volume: <code>POST api.&lt;amazon&gt;/ap/exchangetoken/cookies</code> (refresh token to cookies), <code>GET /api/language</code> (csrf), <code>/api/users/me</code>, <code>/api/devices-v2/device</code>, <code>/api/devices/deviceType/dsn/audio/v1/allDeviceVolumes</code>, <code>POST /api/devices/&lt;deviceType&gt;/&lt;serial&gt;/audio/v2/speakerVolume</code> <code>{"dsn","deviceType","volume":0-100,"synchronous":true}</code> and <code>.../speakerVolume/mute</code> <code>{"dsn","deviceType","mute":true|false,"synchronous":true}</code>, with <code>POST /api/behaviors/preview</code> (<code>Alexa.DeviceControls.Volume</code>) as the fallback.</li>
+  <li>Do Not Disturb: <code>GET /api/dnd/device-status-list</code> (<code>doNotDisturbDeviceStatusList[]</code> with <code>deviceSerialNumber</code> and <code>enabled</code>), and <code>PUT /api/dnd/status</code> <code>{"deviceSerialNumber","deviceType","enabled":true|false}</code>.</li>
+  <li>Sign-in sharing: the Alexa Account Agent sends <code>ALEXA_SHARE_REQUEST</code> {AGENT_ID}; this driver answers <code>ALEXA_SHARE_TOKEN</code> {TOKEN, REGION} with <code>C4:SendToDevice</code>, only to a device running <code>alexa_account_agent.c4z</code>.</li>
+  </ul>
+history:
+- '2026.12.30.24: The Navigator remote shows only the buttons that work on an Echo Show: arrows and OK, Home, Back, Menu, Play/Pause, Rewind and Fast Forward. Channel, colour and other unused buttons are no longer offered there. Composer may need to refresh, or the driver re-added, for the Navigator to pick up the new layout.'
+- '2026.12.30.19: New action Toggle Do Not Disturb. Updater 1.2.0: Current Version shows the release status.'
+- '2026.12.30.4: Alexa Account Agent is now a read-only line showing the agent found and its state. The report shows whether this driver still keeps its own sign-in.'
+- '2026.12.30.3: The Amazon sign-in moves to the Alexa Account Agent. A driver that signed in by itself keeps working until the agent is connected, then hands the sign-in over. The Alexa Sign-in tab moved to the agent.'
+- '2026.12.30.2: Do Not Disturb: programming command, keypad button link with LED, variable and events, with feedback from the Echo. Keypad links for Mute and Volume Up/Down. Can hand its Amazon sign-in to the Alexa Account Agent. Now called Echo Show with FireTV.'
+- '2026.12.30.1: Volume rework. The level updates the moment you press, and the slider no longer jumps back while Amazon catches up. Volume goes through Amazon''s direct speaker-volume call (quick, with a real mute), falling back to routines if Amazon refuses it (Volume Method). Holding volume ramps smoothly. Control4 follows volume and mute changes made by voice, on the Echo or in the Alexa app (Volume Refresh). HTTP 429 honours Retry-After with shorter first waits. Date-based versions, updates from GitHub and Driver Hub reports.'
+- '10: The tile is now a full remote with Remote, Search and Apps tabs, so typing no longer means leaving the remote. Opening it makes the Echo Show the room''s source (Remote Tile Selects Echo Show).'
+- '9: Echo Show Search tile: a text screen in the Control4 app and on touchscreens that types into Fire TV search and text fields, with Backspace and Enter/OK.'
+- '8: Volume pacing for Amazon''s rate limit (HTTP 429): at most one change every 2 seconds, always the latest level. When throttled, the session is kept and the latest level is resent after 12, 30, then 60 seconds. Presses made while waiting still add up.'
+- '7: Volume reliability: a failed or unanswered Alexa request no longer stops volume control (25-second watchdog, safe reply handling). After a failure the next press signs in again and re-reads the real volume. Presses made while signing in share one sign-in. Rapid changes collapse to the latest level. Mute is only marked when Amazon accepts it, and notifies the room. Volume up/down while muted continues from the level before mute.'
+- '6: Alexa Device drop-down listing the account''s Echo devices (replaces the typed Alexa Device Name).'
+- '5: Signing in switches Volume Control to Alexa Cloud and connects. The status no longer shows "Not used" when a token is stored but Volume Control is off.'
+- '4: Alexa Sign-in tab in Composer: makes the sign-in link, opens Amazon, takes the pasted address and shows the result live.'
+- '3: Alexa sign-in inside the driver (sign-in link plus pasted address, no download). Send Text command. Number buttons type digits. Open Fire TV Settings action and command. MENU, GUIDE, INFO, colour, STAR and POUND buttons can be set to any of 10 functions. power added to Send Key.'
+- '2: Optional volume through the Alexa cloud (Volume Control = Alexa Cloud): up/down with step, mute, slider and Set Volume command. Volume Control now chooses Off / Alexa Cloud / Fire TV Key.'
+- '1: Initial release: TV proxy (always on), pairing, remote keys with hold, transport, Fire TV input, 25 mini app inputs, power on to Fire TV, power off to the Alexa home screen, programming commands, Debug Mode with 10-minute auto-off.'

@@ -1,22 +1,16 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<title>Alexa Account Agent</title>
-<style>
-body { font-family: -apple-system, Segoe UI, Arial, sans-serif; color: #1a1a1a; max-width: 46em; margin: 0 auto; padding: 24px; line-height: 1.45; }
-h1 { margin-bottom: 0.2em; } h2 { margin-top: 1.6em; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
-code { background: #f2f2f2; padding: 1px 4px; border-radius: 3px; font-size: 90%; }
-table { border-collapse: collapse; width: 100%; margin: 0.8em 0; }
-th, td { border: 1px solid #ccc; padding: 5px 8px; text-align: left; vertical-align: top; }
-th { background: #f5f5f5; }
-.note { background: #fff7e0; border-left: 4px solid #e0a800; padding: 8px 12px; }
-</style>
-</head>
-<body>
+<html><head><meta charset="utf-8"><title>Alexa Account Agent</title>
+<style>body{font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#222;max-width:880px;margin:16px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin-top:24px;padding-bottom:2px;border-bottom:1px solid #ccc}
+h3{font-size:15px;margin:16px 0 6px}p.meta{color:#666;margin:0 0 10px}
+table{border-collapse:collapse;width:100%;margin:6px 0}td,th{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:top}
+th{background:#f0f0f0}tr.grp td{background:#f7f7f7;font-weight:bold}td.n{white-space:nowrap}
+code{font-family:Consolas,monospace;font-size:14px}ul{padding-left:20px}nav{font-size:14px;color:#555;margin:8px 0 4px}
+nav a{color:#2a5db0;text-decoration:none}.note{background:#f7f7f7;border-left:3px solid #999;padding:6px 10px}</style>
+</head><body>
+<!-- Made by tools/docgen.py from doc.yaml, driver.xml and driver.lua. Edit doc.yaml, not this file. -->
 <h1>Alexa Account Agent</h1>
-<p>Version 2026.12.31.47 &middot; THEORY &middot; Steven Stogrin</p>
-
+<p class="meta">THEORY &middot; Steven Stogrin &middot; version 2026.12.31.48</p>
 <p>Holds the Amazon sign-in for every Echo driver in the project: <strong>Echo Show with FireTV</strong> and <strong>Echo Device</strong>. Add one agent, sign in once, and each Echo driver picks its Echo from a list.</p>
 <ul>
 <li>Every request to Amazon from the Echo drivers goes through the agent one at a time, so they are paced in one place.</li>
@@ -26,53 +20,16 @@ th { background: #f5f5f5; }
 <li>An Echo Show with FireTV that signed in by itself in an earlier version hands its sign-in to the agent, and clears its copy once the agent is connected.</li>
 </ul>
 <div class="note">This uses Amazon's Alexa web service, which Amazon does not publish. An Amazon change can stop it working.</div>
+<nav><a href="#setup">Setup</a> &middot; <a href="#s1">Speaker group behaviour</a> &middot; <a href="#properties">Properties</a> &middot; <a href="#actions">Actions</a> &middot; <a href="#updates">Updates</a> &middot; <a href="#technical">Technical reference</a> &middot; <a href="#history">Version history</a></nav>
 
-<h2>Setup</h2>
+<h2 id="setup">Setup</h2>
 <ol>
 <li>Add <strong>Alexa Account Agent</strong> to the project (Agents).</li>
 <li>If an <strong>Echo Show with FireTV</strong> driver signed in by itself in an earlier version, the agent takes that sign-in by itself. Otherwise open the agent's <strong>Alexa Sign-in</strong> tab, choose the <em>Alexa Region</em> first, sign in to Amazon in your browser and paste back the address of the page you land on. Your password never goes into Control4.</li>
 <li><em>Echo Devices</em> then lists the speakers on the account. Add an Echo Device driver for each Echo and pick it in that driver's <em>Alexa Device</em>.</li>
 </ol>
 
-<h2>Properties</h2>
-<table>
-<tr><th>Property</th><th>Description</th></tr>
-<tr><td>Alexa Status</td><td>Read only. Sign-in and connection status, with the number of Echo devices found.</td></tr>
-<tr><td>Signed In Since</td><td>Read only. When this sign-in was made (unknown for a sign-in made before 2026.12.31.28 or a token entered by hand) and when it last connected.</td></tr>
-<tr><td>Alexa Region</td><td>Amazon site for the account: amazon.ca (default), amazon.com, amazon.co.uk, amazon.com.au, amazon.de. Choose it before signing in.</td></tr>
-<tr><td>Alexa Sign-in Link</td><td>Read only. The link made by <i>Alexa: Create Sign-in Link</i>, for signing in without the Alexa Sign-in tab.</td></tr>
-<tr><td>Alexa Sign-in Address</td><td>Paste the address of the page Amazon shows after you sign in with that link. Cleared once used.</td></tr>
-<tr><td>Alexa Refresh Token</td><td>Password field. Filled in by sign-in; can also be pasted by hand. Cleared by Sign Out.</td></tr>
-<tr><td>Echo Devices</td><td>Read only. The Echos and saved speaker groups on the account, as Echo drivers list them.</td></tr>
-<tr><td>Linked Echo Drivers</td><td>Read only. How many Echo drivers (Echo Show with FireTV and Echo Device) use this agent.</td></tr>
-<tr><td>Make C4 Groups</td><td>On (default) / Off. When the rooms that should play together match no single Echo and no speaker group on the account, the agent makes a speaker group named "C4 - " plus the room names and moves the music there. Off: no group is made and the music stays where it is.</td></tr>
-<tr><td>When All Rooms Are Off</td><td>What happens to a group's paused music once every room playing it is off. <b>Keep the Group</b> (default): the music stays paused on the group; turning one room on with Resume Music then moves it to that room's Echo only. <b>Go Back to One Echo</b>: a few seconds after the stop the music is moved to the most used room's Echo and paused there.</td></tr>
-<tr><td>Resume Music After Dropout (minutes)</td><td>0 to 120, default 10; 0 = off. When a group's music pauses because one of its Echos dropped off or came back, or the internet went out, Play is sent once when things are steady again, if a room playing it is still on and within this many minutes. A pause by voice, in the Alexa app or from Control4 is never resumed.</td></tr>
-<tr><td>Purge C4 Groups After (days)</td><td>-1 to 9999, default 30. -1 = a C4 group is removed about a minute after its music ends; 0 = never removed (unless Amazon refuses a new group); 1 or more = removed after that many days unused. Only groups the agent made are ever removed; groups made in the Alexa app are never touched.</td></tr>
-<tr><td>Amazon Traffic</td><td>On (default) / Paused. Paused stops every request to Amazon (reads, commands, moves) until set back On, then the Echo list and groups are read again first.</td></tr>
-<tr><td>Feedback Refresh</td><td>How often volume, mute and Do Not Disturb are read for the linked Echos: Off, 15, 30 (default) or 60 seconds. Now playing is read every 8 seconds while an Echo Device shows playback.</td></tr>
-<tr><td>Current Version / Server Version</td><td>Read only. The installed version with its status, and the newest stable version on GitHub.</td></tr>
-<tr><td>Available Versions</td><td>Every version newer than the installed one, any status. Pick one and run Install Selected Version.</td></tr>
-<tr><td>Automatic Updates / Stable Days</td><td>Off (default) / On. When On, a stable release is installed by itself once it has been stable for Stable Days (0 to 90, default 7); a critical stable release installs right away.</td></tr>
-<tr><td>Update Status</td><td>Read only. Result of the last update check or install.</td></tr>
-<tr><td>Debug Mode</td><td>Off (default) / On. Prints details to the Lua output. Turns itself Off after 10 minutes.</td></tr>
-</table>
-
-<h2>Actions</h2>
-<table>
-<tr><th>Action</th><th>Description</th></tr>
-<tr><td>Alexa: Create Sign-in Link</td><td>Creates an Amazon sign-in link (the Alexa Sign-in tab does this for you).</td></tr>
-<tr><td>Use Sign-in From Echo Show with FireTV</td><td>Takes the sign-in an Echo Show with FireTV driver still holds from an earlier version, replacing the agent's own.</td></tr>
-<tr><td>Refresh Echo Devices</td><td>Signs in again and reads the Echos and speaker groups again.</td></tr>
-<tr><td>Sign Out</td><td>Forgets the sign-in, the waiting link and the saved identity. An Echo Show's old sign-in is then not taken over by itself.</td></tr>
-<tr><td>Print Diagnostics</td><td>Prints the sign-in state, device count and linked drivers. No account details.</td></tr>
-<tr><td>Move Music to the Rooms Still On</td><td>Moves the music now playing to the Echos whose rooms are on (the same move a room turning off makes).</td></tr>
-<tr><td>Purge C4 Groups</td><td>Removes every idle speaker group the agent made. Groups made in the Alexa app are never removed.</td></tr>
-<tr><td>Speaker Group Timing Test</td><td>Makes a test speaker group from two linked Echos, times it, and removes it. For troubleshooting.</td></tr>
-<tr><td>Check for Updates / Install Selected Version / Update to Latest Stable</td><td>Updates from GitHub (see Available Versions).</td></tr>
-</table>
-
-<h2>Speaker group behaviour</h2>
+<h2 id="s1">Speaker group behaviour</h2>
 <ul>
 <li>A zone is off until its Echo is seen playing. Paused or leftover Amazon sessions never link rooms; after an init, update or reboot rooms link again on the first read of music that is playing. A room turned on in Control4 counts straight away.</li>
 <li>A room whose selected source is an Echo Device (in Volume and Playback) is turned off in Control4 when that Echo is not playing, after a 30 s grace, also after an init. It stays on while its music is only paused after playing in that room. A room on another source, or with an Echo Device in Volume Only, is never touched. Report line "Room cleanup". So a room set to Do Nothing when it turns on goes off again after 30 s unless its Echo plays.</li>
@@ -82,10 +39,55 @@ th { background: #f5f5f5; }
 <li>Room usage (minutes each room was on with its music playing, last 30 days) picks the Echo kept after every room goes off with Go Back to One Echo.</li>
 </ul>
 
-<h2>Driver Hub actions</h2>
-<p>Read only: agent_report (full state: groups, combinations, moves, room usage, resume), np_probe (one Amazon now-playing read). Changing: amazon_traffic, move_music, group_test, screen_home_test.</p>
+<h2 id="properties">Properties</h2>
+<table><tr><th>Property</th><th>Values</th><th>Default</th><th>What it does</th></tr>
+<tr class="grp"><td colspan="4">Amazon account</td></tr>
+<tr><td class="n"><b>Alexa Status</b></td><td>Read-only</td><td></td><td>Sign-in and connection status, with the number of Echo devices found.</td></tr>
+<tr><td class="n"><b>Signed In Since</b></td><td>Read-only</td><td></td><td>When this sign-in was made (unknown for a sign-in made before 2026.12.31.28 or a token entered by hand) and when it last connected.</td></tr>
+<tr><td class="n"><b>Alexa Region</b></td><td>amazon.ca / amazon.com / amazon.co.uk / amazon.com.au / amazon.de</td><td>amazon.ca</td><td>Amazon site for the account: amazon.ca (default), amazon.com, amazon.co.uk, amazon.com.au, amazon.de. Choose it before signing in.</td></tr>
+<tr><td class="n"><b>Alexa Sign-in Link</b></td><td>Read-only</td><td></td><td>The link made by <i>Alexa: Create Sign-in Link</i>, for signing in without the Alexa Sign-in tab.</td></tr>
+<tr><td class="n"><b>Alexa Sign-in Address</b></td><td>Text</td><td></td><td>Paste the address of the page Amazon shows after you sign in with that link. Cleared once used.</td></tr>
+<tr><td class="n"><b>Alexa Refresh Token</b></td><td>Text</td><td></td><td>Password field. Filled in by sign-in; can also be pasted by hand. Cleared by Sign Out.</td></tr>
+<tr><td class="n"><b>Echo Devices</b></td><td>Read-only</td><td></td><td>The Echos and saved speaker groups on the account, as Echo drivers list them.</td></tr>
+<tr><td class="n"><b>Linked Echo Drivers</b></td><td>Read-only</td><td></td><td>How many Echo drivers (Echo Show with FireTV and Echo Device) use this agent.</td></tr>
+<tr><td class="n"><b>Make C4 Groups</b></td><td>On / Off</td><td>On</td><td>On (default) / Off. When the rooms that should play together match no single Echo and no speaker group on the account, the agent makes a speaker group named "C4 - " plus the room names and moves the music there. Off: no group is made and the music stays where it is.</td></tr>
+<tr><td class="n"><b>When All Rooms Are Off</b></td><td>Go Back to One Echo / Keep the Group</td><td>Keep the Group</td><td>What happens to a group's paused music once every room playing it is off. <b>Keep the Group</b> (default): the music stays paused on the group; turning one room on with Resume Music then moves it to that room's Echo only. <b>Go Back to One Echo</b>: a few seconds after the stop the music is moved to the most used room's Echo and paused there.</td></tr>
+<tr><td class="n"><b>Resume Music After Dropout (minutes)</b></td><td>0 to 120</td><td>10</td><td>0 to 120, default 10; 0 = off. When a group's music pauses because one of its Echos dropped off or came back, or the internet went out, Play is sent once when things are steady again, if a room playing it is still on and within this many minutes. A pause by voice, in the Alexa app or from Control4 is never resumed.</td></tr>
+<tr><td class="n"><b>Purge C4 Groups After (days)</b></td><td>-1 to 9999</td><td>30</td><td>-1 to 9999, default 30. -1 = a C4 group is removed about a minute after its music ends; 0 = never removed (unless Amazon refuses a new group); 1 or more = removed after that many days unused. Only groups the agent made are ever removed; groups made in the Alexa app are never touched.</td></tr>
+<tr><td class="n"><b>Amazon Traffic</b></td><td>On / Paused</td><td>On</td><td>On (default) / Paused. Paused stops every request to Amazon (reads, commands, moves) until set back On, then the Echo list and groups are read again first.</td></tr>
+<tr><td class="n"><b>Feedback Refresh</b></td><td>Off / 15 seconds / 30 seconds / 60 seconds</td><td>30 seconds</td><td>How often volume, mute and Do Not Disturb are read for the linked Echos: Off, 15, 30 (default) or 60 seconds. Now playing is read every 8 seconds while an Echo Device shows playback.</td></tr>
+<tr class="grp"><td colspan="4">Updates</td></tr>
+<tr><td class="n"><b>Current Version</b></td><td>Read-only</td><td></td><td>Version installed now.</td></tr>
+<tr><td class="n"><b>Server Version</b></td><td>Read-only</td><td></td><td>Newest stable version on GitHub (after a check).</td></tr>
+<tr><td class="n"><b>Available Versions</b></td><td>(none)</td><td>(none)</td><td>Every newer version on GitHub, beta included. Pick one, then run <b>Install Selected Version</b>.</td></tr>
+<tr><td class="n"><b>Automatic Updates</b></td><td>Off / On</td><td>Off</td><td>On installs a stable release by itself once it has been stable for <b>Stable Days</b>, between 2 and 5 AM.</td></tr>
+<tr><td class="n"><b>Stable Days</b></td><td>0 to 90</td><td>7</td><td>Days a release must have been stable before <b>Automatic Updates</b> installs it.</td></tr>
+<tr><td class="n"><b>Update Status</b></td><td>Read-only</td><td></td><td>Result of the last update check or install.</td></tr>
+<tr><td class="n"><b>Debug Mode</b></td><td>Off / On</td><td>Off</td><td>On writes detailed lines to the Lua output window. Turns itself Off after 10 minutes.</td></tr>
+</table>
 
-<h2>Technical reference</h2>
+<h2 id="actions">Actions</h2>
+<p>Buttons on the driver's Actions tab in Composer.</p>
+<table><tr><th>Action</th><th>What it does</th></tr>
+<tr><td class="n"><b>Alexa: Create Sign-in Link</b></td><td>Creates an Amazon sign-in link (the Alexa Sign-in tab does this for you).</td></tr>
+<tr><td class="n"><b>Use Sign-in From Echo Show with FireTV</b></td><td>Takes the sign-in an Echo Show with FireTV driver still holds from an earlier version, replacing the agent's own.</td></tr>
+<tr><td class="n"><b>Refresh Echo Devices</b></td><td>Signs in again and reads the Echos and speaker groups again.</td></tr>
+<tr><td class="n"><b>Sign Out</b></td><td>Forgets the sign-in, the waiting link and the saved identity. An Echo Show's old sign-in is then not taken over by itself.</td></tr>
+<tr><td class="n"><b>Print Diagnostics</b></td><td>Prints the sign-in state, device count and linked drivers. No account details.</td></tr>
+<tr><td class="n"><b>Move Music to the Rooms Still On</b></td><td>Moves the music now playing to the Echos whose rooms are on (the same move a room turning off makes).</td></tr>
+<tr><td class="n"><b>Purge C4 Groups</b></td><td>Removes every idle speaker group the agent made. Groups made in the Alexa app are never removed.</td></tr>
+<tr><td class="n"><b>Speaker Group Timing Test</b></td><td>Makes a test speaker group from two linked Echos, times it, and removes it. For troubleshooting.</td></tr>
+<tr><td class="n"><b>Check for Updates</b></td><td>Checks GitHub now and fills <b>Server Version</b> and <b>Available Versions</b>.</td></tr>
+<tr><td class="n"><b>Install Selected Version</b></td><td>Installs the version picked in <b>Available Versions</b>.</td></tr>
+<tr><td class="n"><b>Update to Latest Stable</b></td><td>Installs the newest stable version.</td></tr>
+</table>
+
+<h2 id="updates">Updates</h2>
+<p>The driver checks <a href="https://github.com/theoryav/control4-echo-show">github.com/theoryav/control4-echo-show</a> for new releases. Versions are dates, YYYY.MM.DD.N (N counts the builds made that day). Run <b>Check for Updates</b> to see what is there: <b>Server Version</b> shows the newest stable release and <b>Available Versions</b> lists every newer one, beta included. Pick one and run <b>Install Selected Version</b>, or run <b>Update to Latest Stable</b>. <b>Automatic Updates</b> (Off by default) installs stable releases once they have been stable for <b>Stable Days</b> days, between 2 and 5 AM. A release marked critical installs in the next 2 to 5 AM window. Every download is checked against its SHA-256 before it is installed.</p>
+
+<h2 id="technical">Technical reference</h2>
+<p><b>Driver Hub</b>: when the Driver Hub agent is installed, this driver sends it its log, state and reports while the hub's server is on. Tokens and serial numbers are masked. </p>
+<p>Read only: agent_report (full state: groups, combinations, moves, room usage, resume), np_probe (one Amazon now-playing read). Changing: amazon_traffic, move_music, group_test, screen_home_test.</p>
 <ul>
 <li>Sign-in and requests: see the Echo Show with FireTV documentation (same code, <code>alexa_account.lua</code>).</li>
 <li>Driver messages (<code>C4:SendToDevice</code>): from drivers <code>ALEXA_HELLO</code> {DEVICE_ID, LABEL, HAS_SIGNIN}, <code>ALEXA_SEND</code> {DEVICE_ID, REQ, LABEL, KIND level|mute|dnd, VALUE, PREF}, <code>ALEXA_READ</code> {DEVICE_ID, REQ, LABEL}, <code>ALEXA_BYE</code>; to drivers <code>ALEXA_DEVICES</code> {LIST, STATUS, SIGNED_IN, CONNECTED}, <code>ALEXA_RESULT</code> {REQ, CODE, RETRY_MS, METHOD}, <code>ALEXA_STATE</code> {LABEL, VOLUME, MUTED, DND}, <code>ALEXA_AGENT_HELLO</code> after the agent starts.</li>
@@ -93,65 +95,65 @@ th { background: #f5f5f5; }
 <li>Sign-in sharing: <code>ALEXA_SHARE_REQUEST</code> {AGENT_ID} to Echo Show with FireTV drivers, answered with <code>ALEXA_SHARE_TOKEN</code> {TOKEN, REGION}. Accepted only within 60 seconds of asking, and never over a sign-in made in the agent unless the action asked for it.</li>
 </ul>
 
-<h2>Version history</h2>
-<ul>
-<li>2026.12.31.47 - Now playing pushes carry Amazon's session id (TASK), so an Echo Device can tell new music from the music it stopped.</li>
-<li>2026.12.31.46 - A room whose selected source is an Echo Device (in Volume and Playback) is turned off in Control4 when that Echo is not playing, after a 30 s grace, also after an init. It stays on while its music is only paused after playing in that room. A room on another source, or with an Echo Device in Volume Only, is never touched. Report line "Room cleanup".</li>
-<li>2026.12.31.45 - Documentation: every property and action described, with options and defaults; speaker group behaviour and Driver Hub actions sections.</li>
-<li>2026.12.31.44 - A zone is off until its Echo is seen playing: paused or leftover sessions no longer link rooms, make followers or count in a target, also after an init, update or reboot. A room turned on in Control4 still counts straight away. A room-on resume moves the music to the Echos of the rooms just turned on.</li>
-<li>2026.12.31.43 - When All Rooms Are Off defaults to Keep the Group. A room turned on with Resume Music while its music is paused on a bigger group moves the music to the rooms that are on (one move, which starts it there; rooms turned on together share it), so rooms that are off stay quiet. If no move fits or Amazon refuses it, Play goes to the whole group as before, shown as FALLBACK in the report. Needs Echo Device 2026.12.31.29.</li>
-<li>2026.12.31.42 - After that move the state is read back; if the Echo is still playing it gets one more pause.</li>
-<li>2026.12.31.41 - After every room goes off, the music moved to one Echo is paused there (Amazon starts it playing after a move), and no room is put back while that move runs.</li>
-<li>2026.12.31.40 - When every room goes off and the music goes back to one Echo, it goes to the most used room's Echo in that music (time with music playing and the room on, last 30 days, kept across restarts); with no history or a tie, the group's lead Echo. The report shows room usage.</li>
-<li>2026.12.31.39 - Resume Music After Dropout (minutes, 0 = off, default 10): when a group's music pauses because one of its Echos dropped off or came back, or the internet went out, Play is sent once when things are steady again, if a room playing it is still on. A pause by voice, in the app or from Control4 is never resumed.</li>
-<li>2026.12.31.38 - Speaker groups use their full member list from Amazon's group list, so an offline Echo still counts and a group that only looks smaller is never taken as an exact match. Members that are not Echos count too. Groups Amazon makes and changes by itself (such as Everywhere) are never used as a match. The report lists every Echo on the account with online status and whether it has an Echo Device driver.</li>
-<li>2026.12.31.37 - A paused session no longer links Echos whose partner is playing something else. Echos playing with no Echo Device room in Control4 (for example an Echo Show used only for Fire TV) stay in the music when rooms are added or turned off.</li>
-<li>2026.12.31.36 - New setting When All Rooms Are Off: Go Back to One Echo (default) moves the paused music to one Echo after the group stops (the one whose room went off last), so the next Play or room-on plays there only; if another room turns on first, the music moves to that room's Echo before it plays. Keep the Group leaves it on the group. After a stop, every Echo that was playing is sent to its home screen, a few seconds apart. Hub action screen_home_test sends one home-screen request to one Echo, to find the one that works.</li>
-<li>2026.12.31.35 - Speaker group table: every combination of Echos with an Echo Device and the groups that hold exactly those Echos. The user's groups always come first; one of ours made redundant by a user group is removed once idle; ours renamed or edited in the Alexa app become the user's and are never purged; groups deleted in the app leave the table. The record of our groups is kept in the driver's own store. Report section "Combinations".</li>
-<li>2026.12.31.34 - Adding or turning off a room: the Echos the music should play on are the rooms Control4 shows on that music (linked, or on the group's source), plus or minus the room just changed, even if Amazon has stopped listing one of their Echos.</li>
-<li>2026.12.31.33 - The room rule works both ways: when an Echo leaves a speaker group's music by itself while the rest play on, its Control4 room (still on the group's source) is turned off after two checks in a row (about 16 s), never during a move. Nothing is sent to Amazon. Report line "Room turned off".</li>
-<li>2026.12.31.32 - Adding a room to playing music sends the same request as a room-off move (the agent's own sign-in as the controller, the group followed by its Echos) and reads the music back afterwards.</li>
-<li>2026.12.31.31 - Reports now hide every serial number in move requests, including the agent's own Alexa app sign-in.</li>
-<li>2026.12.31.30 - A room follows whether its Echo really plays: when a room in a speaker group is turned off but its Echo cannot be dropped from the music (no move possible, refused or failed), the room is put back on the group's source within a few seconds. Only the Control4 room selection changes; nothing is sent to Amazon. Report line "Room put back".</li>
-<li>2026.12.31.29 - Fixed: making a C4 group was refused by Amazon (wrong value in the request's category field).</li>
-<li>2026.12.31.28 - New read-only Signed In Since: the date and time of the sign-in (unknown for a sign-in made before this version or a token entered by hand) and when it last connected; also shown in the Alexa Sign-in tab and the report. After Sign Out, an Echo Show with FireTV's own sign-in is no longer taken over automatically (use the action Use Sign-in From Echo Show with FireTV to do it by hand).</li>
-<li>2026.12.31.27 - The link made by "Alexa: Create Sign-in Link" also appears in the Alexa Sign-in tab, whose button opens that same link; paste the final address in the tab or in Alexa Sign-in Address. Sign Out clears the sign-in, the waiting link and the saved identity. The sign-in and the Amazon Traffic pause are kept in the driver's own store, so a driver update cannot bring back older values.</li>
-<li>2026.12.31.26 - C4 groups are made with the same request the Alexa app uses for a multi-room music group (custom name and the app's request context added). The App identity line shows each sign-in's name.</li>
-<li>2026.12.31.25 - A move names this agent's own Amazon sign-in as the controller, as the Alexa app names itself (found in Amazon's device list: the one saved at sign-in, else the only Alexa app sign-in named Control4). If none is found, no move is sent. The move's targets are read as that sign-in too. A C4 group whose music grows back to a bigger group is removed (Amazon keeps listing it with that music, and the Alexa app then names the music after it).</li>
-<li>2026.12.31.24 - When Amazon Traffic is set back On, the Echo list and saved groups are read again before anything else, since groups may have changed in the Alexa app meanwhile.</li>
-<li>2026.12.31.23 - A move to a group now lists the group and each of its Echos as targets, as the Alexa app does (the group alone moved Amazon's record of the session but not the Echos). After Amazon refuses a move, no further move is sent for that music until a new session starts. Report lines Move refused and App identity (sign-ins of this kind Amazon lists; the serial is now saved at sign-in, for a later build).</li>
-<li>2026.12.31.22 - One move, straight to the matching saved group or C4 group (no detour through one Echo). The move names the controller by id, as the Alexa app does, and falls back to the single-Echo form only if Amazon rejects that request (HTTP 400). Saved Alexa groups are read again when music starts on a group and every 10 minutes while it plays. Report lines Groups read, Move request and Move answer (identifiers masked).</li>
-<li>2026.12.31.21 - C4 groups are made as stand-alone multi-room music groups, not as a room's speaker group (Amazon attached a room's speaker group to the music of a bigger group with the same Echos, so the app showed that music on the C4 group and a move could leave the music on both). No Alexa group "C4" is made any more; Purge C4 Groups removes the empty one earlier versions made. After each move the agent reads the session back and, if the music is still on another group too, moves it once more through one Echo. New report line Move check.</li>
-<li>2026.12.31.20 - Amazon does not move music cleanly from a bigger group straight to a smaller group of the same Echos (it lists that group as discouraged, and the move half happens, so every Echo keeps playing). The music now goes to one Echo of that group first and then on to the group (a few seconds longer). The agent report says when this happened.</li>
-<li>2026.12.31.19 - Adding a room: when a room with its own Echo Device picks another Echo Device's source while it plays, the music moves to one group of every Echo whose room is on it (a saved group, a C4 group made before, or a new C4 group). Rooms picked within 2 seconds become one group. The agent report shows Last room added.</li>
-<li>2026.12.31.18 - Requests to Amazon that delete something are now sent as deletes (they went out as POST), so C4 groups can really be removed.</li>
-<li>2026.12.31.17 - Purge C4 Groups After (days): -1 = dynamic (a C4 group is removed about a minute after its music ends), 0 = never (except to make room when Amazon refuses a new group), 1 or more = after that many unused days. Deleting a group now checks that Amazon really removed it and tries other ways if not.</li>
-<li>2026.12.31.16 - When the rooms still on match no single Echo and no saved group, the agent makes a speaker group named "C4 - " plus the room names (filed under the Alexa group C4) and moves the music there; later the same rooms reuse it. New properties Make C4 Groups (On) and Purge C4 Groups After (days) (30; 0 = never). Idle C4 groups past that age are deleted every 6 hours; Purge C4 Groups deletes every idle one now, then the empty Alexa group C4. If Amazon refuses a new group, the least recently used idle C4 group is removed and it tries once more; a name still taken gets " 2". The agent report lists C4 groups with their last use.</li>
-<li>2026.12.31.15 - Speaker Group Timing Test tries both forms of the C4 group id.</li>
-<li>2026.12.31.14 - Speaker Group Timing Test files its group under an Alexa group named "C4" (made once, with no Echos in it), as Amazon requires every speaker group to belong to an Alexa group.</li>
-<li>2026.12.31.13 - Speaker Group Timing Test can also be run from Driver Hub, and only counts the group it made.</li>
-<li>2026.12.31.12 - Move Music to the Rooms Still On can also be run from Driver Hub.</li>
-<li>2026.12.31.11 - The move names a single Echo of the playing music as its controller (Amazon refused the group there).</li>
-<li>2026.12.31.10 - Moving the music also names the speaker group now playing it, which Amazon requires. New actions: Move Music to the Rooms Still On (tries the move again) and Speaker Group Timing Test (creates a group named "C4 - Test" from two linked Echos, times how soon Amazon offers it for the playing music, then deletes it; the result shows in the agent report).</li>
-<li>2026.12.31.9 - Moving the music when a room turns off now sends the Echo or group exactly as Amazon lists it for the playing music (the shorter form was refused). The agent report shows Amazon's answer when a move fails.</li>
-<li>2026.12.31.8 - When one linked room turns off and the Echos of the rooms still on are exactly one Echo or one saved Alexa group, the music moves there, so the Echo of the room turned off stops. Otherwise every Echo keeps playing until the last linked room is off.</li>
-<li>2026.12.31.7 - Same as 2026.12.31.4, released with Echo Device 2026.12.31.23.</li>
-<li>2026.12.31.4 - Saved Alexa speaker groups in the Echo list (volume, mute and Do Not Disturb to every member). Rooms of Echo Devices whose Echos play together are linked; the music stops only when every linked room is off. Volume for every Echo playing together when an Echo Device asks for it. Every Echo Device gets the others' source and speaker so they can connect to each other.</li>
-<li>2026.12.31.3 - Shuffle, repeat and thumbs up/down for the Echo Device (sent to the speaker group when the Echo plays in one); now playing reports which of them the music service offers.</li>
-<li>2026.12.31.2 - For You leaves out sections that have nothing in them (for example a music service that is not linked).</li>
-<li>2026.12.31.1 - One shared now-playing check about every 8 s for all Echo Devices (one request answers for every Echo), pushed to each Echo Device set to Volume and Playback; backs off when Amazon asks to wait.</li>
-<li>2026.12.30.31 - Stop on one Echo is now just "go home" (the driver pauses first), retried once when Amazon asks to wait.</li>
-<li>2026.12.30.30 - Now playing: 256 px cover, and live radio shows the service name as the artist. For You sections carry the cover of their first item.</li>
-<li>2026.12.30.29 - Stop on one Echo is followed by "go home", so a screen Echo returns to its home screen.</li>
-<li>2026.12.30.27 - For You browsing for Echo Device: lists the Alexa app's For You sections and their items, and starts an item on an Echo. Stop on one Echo (the Echo goes back to its home screen), used when a room turns off.</li>
-<li>2026.12.30.26 - The probe can also read the items of one For You section and where a playing session can be moved. Read only.</li>
-<li>2026.12.30.25 - The Now Playing Probe Driver Hub action can also read the queue, recently played, playback history and what Amazon suggests, to prepare browsing from Control4. Read only.</li>
-<li>2026.12.30.22 - Playback commands go ahead of everything waiting in the request queue, the speaker group that worked is remembered, and the time each command took is reported to Echo Device.</li>
-<li>2026.12.30.21 - Play, pause, next and previous go to the speaker group when the Echo is playing as part of one (Amazon refused them on the Echo alone).</li>
-<li>2026.12.30.19 - Now playing and transport commands (play, pause, next, previous) for Echo Device drivers set to Volume and Playback, through the same request queue. Song titles keep accented and other non-English characters.</li>
-<li>2026.12.30.18 - Driver Hub action Now Playing Probe (read only): shows what Amazon reports as playing on one Echo, with identifiers masked. Updater 1.2.0 (Current Version shows the release status).</li>
-<li>2026.12.30.9 - Finds Echo Device drivers by their new file name, echo_device.c4z.</li>
-<li>2026.12.30.3 - First release.</li>
-</ul>
-</body>
-</html>
+<h2 id="history">Version history</h2>
+<table><tr><th>Version</th><th>Changes</th></tr>
+<tr><td class="n">2026.12.31.48</td><td>Documentation moved to the shared layout used by every THEORY driver: every property, action and connection listed in one place. Nothing else changed.</td></tr>
+<tr><td class="n">2026.12.31.47</td><td>Now playing pushes carry Amazon's session id (TASK), so an Echo Device can tell new music from the music it stopped.</td></tr>
+<tr><td class="n">2026.12.31.46</td><td>A room whose selected source is an Echo Device (in Volume and Playback) is turned off in Control4 when that Echo is not playing, after a 30 s grace, also after an init. It stays on while its music is only paused after playing in that room. A room on another source, or with an Echo Device in Volume Only, is never touched. Report line "Room cleanup".</td></tr>
+<tr><td class="n">2026.12.31.45</td><td>Documentation: every property and action described, with options and defaults; speaker group behaviour and Driver Hub actions sections.</td></tr>
+<tr><td class="n">2026.12.31.44</td><td>A zone is off until its Echo is seen playing: paused or leftover sessions no longer link rooms, make followers or count in a target, also after an init, update or reboot. A room turned on in Control4 still counts straight away. A room-on resume moves the music to the Echos of the rooms just turned on.</td></tr>
+<tr><td class="n">2026.12.31.43</td><td>When All Rooms Are Off defaults to Keep the Group. A room turned on with Resume Music while its music is paused on a bigger group moves the music to the rooms that are on (one move, which starts it there; rooms turned on together share it), so rooms that are off stay quiet. If no move fits or Amazon refuses it, Play goes to the whole group as before, shown as FALLBACK in the report. Needs Echo Device 2026.12.31.29.</td></tr>
+<tr><td class="n">2026.12.31.42</td><td>After that move the state is read back; if the Echo is still playing it gets one more pause.</td></tr>
+<tr><td class="n">2026.12.31.41</td><td>After every room goes off, the music moved to one Echo is paused there (Amazon starts it playing after a move), and no room is put back while that move runs.</td></tr>
+<tr><td class="n">2026.12.31.40</td><td>When every room goes off and the music goes back to one Echo, it goes to the most used room's Echo in that music (time with music playing and the room on, last 30 days, kept across restarts); with no history or a tie, the group's lead Echo. The report shows room usage.</td></tr>
+<tr><td class="n">2026.12.31.39</td><td>Resume Music After Dropout (minutes, 0 = off, default 10): when a group's music pauses because one of its Echos dropped off or came back, or the internet went out, Play is sent once when things are steady again, if a room playing it is still on. A pause by voice, in the app or from Control4 is never resumed.</td></tr>
+<tr><td class="n">2026.12.31.38</td><td>Speaker groups use their full member list from Amazon's group list, so an offline Echo still counts and a group that only looks smaller is never taken as an exact match. Members that are not Echos count too. Groups Amazon makes and changes by itself (such as Everywhere) are never used as a match. The report lists every Echo on the account with online status and whether it has an Echo Device driver.</td></tr>
+<tr><td class="n">2026.12.31.37</td><td>A paused session no longer links Echos whose partner is playing something else. Echos playing with no Echo Device room in Control4 (for example an Echo Show used only for Fire TV) stay in the music when rooms are added or turned off.</td></tr>
+<tr><td class="n">2026.12.31.36</td><td>New setting When All Rooms Are Off: Go Back to One Echo (default) moves the paused music to one Echo after the group stops (the one whose room went off last), so the next Play or room-on plays there only; if another room turns on first, the music moves to that room's Echo before it plays. Keep the Group leaves it on the group. After a stop, every Echo that was playing is sent to its home screen, a few seconds apart. Hub action screen_home_test sends one home-screen request to one Echo, to find the one that works.</td></tr>
+<tr><td class="n">2026.12.31.35</td><td>Speaker group table: every combination of Echos with an Echo Device and the groups that hold exactly those Echos. The user's groups always come first; one of ours made redundant by a user group is removed once idle; ours renamed or edited in the Alexa app become the user's and are never purged; groups deleted in the app leave the table. The record of our groups is kept in the driver's own store. Report section "Combinations".</td></tr>
+<tr><td class="n">2026.12.31.34</td><td>Adding or turning off a room: the Echos the music should play on are the rooms Control4 shows on that music (linked, or on the group's source), plus or minus the room just changed, even if Amazon has stopped listing one of their Echos.</td></tr>
+<tr><td class="n">2026.12.31.33</td><td>The room rule works both ways: when an Echo leaves a speaker group's music by itself while the rest play on, its Control4 room (still on the group's source) is turned off after two checks in a row (about 16 s), never during a move. Nothing is sent to Amazon. Report line "Room turned off".</td></tr>
+<tr><td class="n">2026.12.31.32</td><td>Adding a room to playing music sends the same request as a room-off move (the agent's own sign-in as the controller, the group followed by its Echos) and reads the music back afterwards.</td></tr>
+<tr><td class="n">2026.12.31.31</td><td>Reports now hide every serial number in move requests, including the agent's own Alexa app sign-in.</td></tr>
+<tr><td class="n">2026.12.31.30</td><td>A room follows whether its Echo really plays: when a room in a speaker group is turned off but its Echo cannot be dropped from the music (no move possible, refused or failed), the room is put back on the group's source within a few seconds. Only the Control4 room selection changes; nothing is sent to Amazon. Report line "Room put back".</td></tr>
+<tr><td class="n">2026.12.31.29</td><td>Fixed: making a C4 group was refused by Amazon (wrong value in the request's category field).</td></tr>
+<tr><td class="n">2026.12.31.28</td><td>New read-only Signed In Since: the date and time of the sign-in (unknown for a sign-in made before this version or a token entered by hand) and when it last connected; also shown in the Alexa Sign-in tab and the report. After Sign Out, an Echo Show with FireTV's own sign-in is no longer taken over automatically (use the action Use Sign-in From Echo Show with FireTV to do it by hand).</td></tr>
+<tr><td class="n">2026.12.31.27</td><td>The link made by "Alexa: Create Sign-in Link" also appears in the Alexa Sign-in tab, whose button opens that same link; paste the final address in the tab or in Alexa Sign-in Address. Sign Out clears the sign-in, the waiting link and the saved identity. The sign-in and the Amazon Traffic pause are kept in the driver's own store, so a driver update cannot bring back older values.</td></tr>
+<tr><td class="n">2026.12.31.26</td><td>C4 groups are made with the same request the Alexa app uses for a multi-room music group (custom name and the app's request context added). The App identity line shows each sign-in's name.</td></tr>
+<tr><td class="n">2026.12.31.25</td><td>A move names this agent's own Amazon sign-in as the controller, as the Alexa app names itself (found in Amazon's device list: the one saved at sign-in, else the only Alexa app sign-in named Control4). If none is found, no move is sent. The move's targets are read as that sign-in too. A C4 group whose music grows back to a bigger group is removed (Amazon keeps listing it with that music, and the Alexa app then names the music after it).</td></tr>
+<tr><td class="n">2026.12.31.24</td><td>When Amazon Traffic is set back On, the Echo list and saved groups are read again before anything else, since groups may have changed in the Alexa app meanwhile.</td></tr>
+<tr><td class="n">2026.12.31.23</td><td>A move to a group now lists the group and each of its Echos as targets, as the Alexa app does (the group alone moved Amazon's record of the session but not the Echos). After Amazon refuses a move, no further move is sent for that music until a new session starts. Report lines Move refused and App identity (sign-ins of this kind Amazon lists; the serial is now saved at sign-in, for a later build).</td></tr>
+<tr><td class="n">2026.12.31.22</td><td>One move, straight to the matching saved group or C4 group (no detour through one Echo). The move names the controller by id, as the Alexa app does, and falls back to the single-Echo form only if Amazon rejects that request (HTTP 400). Saved Alexa groups are read again when music starts on a group and every 10 minutes while it plays. Report lines Groups read, Move request and Move answer (identifiers masked).</td></tr>
+<tr><td class="n">2026.12.31.21</td><td>C4 groups are made as stand-alone multi-room music groups, not as a room's speaker group (Amazon attached a room's speaker group to the music of a bigger group with the same Echos, so the app showed that music on the C4 group and a move could leave the music on both). No Alexa group "C4" is made any more; Purge C4 Groups removes the empty one earlier versions made. After each move the agent reads the session back and, if the music is still on another group too, moves it once more through one Echo. New report line Move check.</td></tr>
+<tr><td class="n">2026.12.31.20</td><td>Amazon does not move music cleanly from a bigger group straight to a smaller group of the same Echos (it lists that group as discouraged, and the move half happens, so every Echo keeps playing). The music now goes to one Echo of that group first and then on to the group (a few seconds longer). The agent report says when this happened.</td></tr>
+<tr><td class="n">2026.12.31.19</td><td>Adding a room: when a room with its own Echo Device picks another Echo Device's source while it plays, the music moves to one group of every Echo whose room is on it (a saved group, a C4 group made before, or a new C4 group). Rooms picked within 2 seconds become one group. The agent report shows Last room added.</td></tr>
+<tr><td class="n">2026.12.31.18</td><td>Requests to Amazon that delete something are now sent as deletes (they went out as POST), so C4 groups can really be removed.</td></tr>
+<tr><td class="n">2026.12.31.17</td><td>Purge C4 Groups After (days): -1 = dynamic (a C4 group is removed about a minute after its music ends), 0 = never (except to make room when Amazon refuses a new group), 1 or more = after that many unused days. Deleting a group now checks that Amazon really removed it and tries other ways if not.</td></tr>
+<tr><td class="n">2026.12.31.16</td><td>When the rooms still on match no single Echo and no saved group, the agent makes a speaker group named "C4 - " plus the room names (filed under the Alexa group C4) and moves the music there; later the same rooms reuse it. New properties Make C4 Groups (On) and Purge C4 Groups After (days) (30; 0 = never). Idle C4 groups past that age are deleted every 6 hours; Purge C4 Groups deletes every idle one now, then the empty Alexa group C4. If Amazon refuses a new group, the least recently used idle C4 group is removed and it tries once more; a name still taken gets " 2". The agent report lists C4 groups with their last use.</td></tr>
+<tr><td class="n">2026.12.31.15</td><td>Speaker Group Timing Test tries both forms of the C4 group id.</td></tr>
+<tr><td class="n">2026.12.31.14</td><td>Speaker Group Timing Test files its group under an Alexa group named "C4" (made once, with no Echos in it), as Amazon requires every speaker group to belong to an Alexa group.</td></tr>
+<tr><td class="n">2026.12.31.13</td><td>Speaker Group Timing Test can also be run from Driver Hub, and only counts the group it made.</td></tr>
+<tr><td class="n">2026.12.31.12</td><td>Move Music to the Rooms Still On can also be run from Driver Hub.</td></tr>
+<tr><td class="n">2026.12.31.11</td><td>The move names a single Echo of the playing music as its controller (Amazon refused the group there).</td></tr>
+<tr><td class="n">2026.12.31.10</td><td>Moving the music also names the speaker group now playing it, which Amazon requires. New actions: Move Music to the Rooms Still On (tries the move again) and Speaker Group Timing Test (creates a group named "C4 - Test" from two linked Echos, times how soon Amazon offers it for the playing music, then deletes it; the result shows in the agent report).</td></tr>
+<tr><td class="n">2026.12.31.9</td><td>Moving the music when a room turns off now sends the Echo or group exactly as Amazon lists it for the playing music (the shorter form was refused). The agent report shows Amazon's answer when a move fails.</td></tr>
+<tr><td class="n">2026.12.31.8</td><td>When one linked room turns off and the Echos of the rooms still on are exactly one Echo or one saved Alexa group, the music moves there, so the Echo of the room turned off stops. Otherwise every Echo keeps playing until the last linked room is off.</td></tr>
+<tr><td class="n">2026.12.31.7</td><td>Same as 2026.12.31.4, released with Echo Device 2026.12.31.23.</td></tr>
+<tr><td class="n">2026.12.31.4</td><td>Saved Alexa speaker groups in the Echo list (volume, mute and Do Not Disturb to every member). Rooms of Echo Devices whose Echos play together are linked; the music stops only when every linked room is off. Volume for every Echo playing together when an Echo Device asks for it. Every Echo Device gets the others' source and speaker so they can connect to each other.</td></tr>
+<tr><td class="n">2026.12.31.3</td><td>Shuffle, repeat and thumbs up/down for the Echo Device (sent to the speaker group when the Echo plays in one); now playing reports which of them the music service offers.</td></tr>
+<tr><td class="n">2026.12.31.2</td><td>For You leaves out sections that have nothing in them (for example a music service that is not linked).</td></tr>
+<tr><td class="n">2026.12.31.1</td><td>One shared now-playing check about every 8 s for all Echo Devices (one request answers for every Echo), pushed to each Echo Device set to Volume and Playback; backs off when Amazon asks to wait.</td></tr>
+<tr><td class="n">2026.12.30.31</td><td>Stop on one Echo is now just "go home" (the driver pauses first), retried once when Amazon asks to wait.</td></tr>
+<tr><td class="n">2026.12.30.30</td><td>Now playing: 256 px cover, and live radio shows the service name as the artist. For You sections carry the cover of their first item.</td></tr>
+<tr><td class="n">2026.12.30.29</td><td>Stop on one Echo is followed by "go home", so a screen Echo returns to its home screen.</td></tr>
+<tr><td class="n">2026.12.30.27</td><td>For You browsing for Echo Device: lists the Alexa app's For You sections and their items, and starts an item on an Echo. Stop on one Echo (the Echo goes back to its home screen), used when a room turns off.</td></tr>
+<tr><td class="n">2026.12.30.26</td><td>The probe can also read the items of one For You section and where a playing session can be moved. Read only.</td></tr>
+<tr><td class="n">2026.12.30.25</td><td>The Now Playing Probe Driver Hub action can also read the queue, recently played, playback history and what Amazon suggests, to prepare browsing from Control4. Read only.</td></tr>
+<tr><td class="n">2026.12.30.22</td><td>Playback commands go ahead of everything waiting in the request queue, the speaker group that worked is remembered, and the time each command took is reported to Echo Device.</td></tr>
+<tr><td class="n">2026.12.30.21</td><td>Play, pause, next and previous go to the speaker group when the Echo is playing as part of one (Amazon refused them on the Echo alone).</td></tr>
+<tr><td class="n">2026.12.30.19</td><td>Now playing and transport commands (play, pause, next, previous) for Echo Device drivers set to Volume and Playback, through the same request queue. Song titles keep accented and other non-English characters.</td></tr>
+<tr><td class="n">2026.12.30.18</td><td>Driver Hub action Now Playing Probe (read only): shows what Amazon reports as playing on one Echo, with identifiers masked. Updater 1.2.0 (Current Version shows the release status).</td></tr>
+<tr><td class="n">2026.12.30.9</td><td>Finds Echo Device drivers by their new file name, echo_device.c4z.</td></tr>
+<tr><td class="n">2026.12.30.3</td><td>First release.</td></tr>
+</table>
+</body></html>

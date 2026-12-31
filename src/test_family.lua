@@ -524,7 +524,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.47' and dot.DRIVER_VERSION == '2026.12.31.33' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.47, Show .24, Echo Device 2026.12.31.33)')
+check(agent.DRIVER_VERSION == '2026.12.31.48' and dot.DRIVER_VERSION == '2026.12.31.34' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.48, Show .24, Echo Device 2026.12.31.34)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -2025,7 +2025,7 @@ do
 		local xml, doc = read(drv .. '/driver.xml'), read(drv .. '/www/documentation.html')
 		if (xml and doc) then
 			doc = unescape(doc)
-			local cut = doc:find('Version history', 1, true)
+			local cut = doc:find('<h2 id="history"', 1, true) or doc:find('Version history', 1, true)
 			if (cut) then doc = doc:sub(1, cut) end
 			doc = doc:gsub('<[^>]*>', ' ')
 			local missing = {}

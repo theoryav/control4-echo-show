@@ -48,6 +48,9 @@ def build(name, folder, shared, outdir):
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
+    import subprocess
+    if subprocess.call([sys.executable, os.path.join(ROOT, 'tools', 'docgen.py'), '--check', ROOT]) != 0:
+        sys.exit('documentation check failed: run tools/docgen.py and fix doc.yaml')
     outdir = os.path.join(ROOT, 'c4z', sys.argv[1])
     os.makedirs(outdir, exist_ok=True)
     for name, (folder, shared) in PACKAGES.items():

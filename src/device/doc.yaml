@@ -1,0 +1,157 @@
+summary: |
+  <p>An Amazon Echo without Fire TV (Echo, Echo Dot, Echo Studio, Echo Show...) as a listen source in its Control4 room, with volume, mute and Do Not Disturb. Selecting the Echo turns the room's audio on, and the room's volume slider, buttons and mute then control the Echo. With Control Mode set to Volume and Playback it also shows and controls what the Echo plays. It uses Amazon's Alexa web service through the <strong>Alexa Account Agent</strong>, which holds the Amazon sign-in.</p>
+  <div class="note">This uses Amazon's Alexa web service, which Amazon does not publish. An Amazon change can stop it working.</div>
+setup: |
+  <ol>
+  <li>Add the <strong>Alexa Account Agent</strong> and sign it in (see its documentation). One agent serves every Echo.</li>
+  <li>Add <strong>Echo Device</strong> for each Echo and choose the Echo in <em>Alexa Device</em>. <em>Status</em> shows Connected.</li>
+  <li>The driver adds two devices: <em>Echo Device</em> (the listen source) and <em>Echo Device Speaker</em> (the Echo's own speaker, which takes the room's volume slider, buttons and mute). When the driver is first added, once its start-up has finished, it makes these connections where they are still empty: Echo Device <em>Audio Out</em> (4100) to Echo Device Speaker <em>Audio In</em>, and the speaker's <em>Room Selection - Speaker</em> to the room's <em>Audio End-Point</em> and <em>Audio Volume</em>. It never replaces a connection that already has a device, and it only runs once, so a connection you remove stays removed. <em>Room Connections</em> shows the result. Run <em>Connect to Room</em> to make the empty ones again, or connect them in Connections.</li>
+  <li>A room does not pass the volume slider's exact level to a source device (only volume up/down and mute), which is why the speaker is a separate amplifier device. The speaker is hidden from the Navigators in every room once, when the driver starts (also on an update from an earlier version). If you show it again in Composer, it stays shown. <em>Hide Speaker from Navigators</em> hides it again.</li>
+  <li>For a keypad, connect a button to <em>Do Not Disturb</em>, <em>Mute</em>, <em>Volume Up</em>, <em>Volume Down</em>, <em>Play/Pause</em>, <em>Next</em>, <em>Previous</em>, <em>Thumbs Up</em>, <em>Thumbs Down</em>, <em>Shuffle</em> or <em>Repeat</em>, and set its LED behaviour to <em>Follow Connection</em>.</li>
+  <li><strong>Which entry to pick in Alexa Device.</strong> Pick the Echo itself. If it is part of an Alexa speaker group that plays as one zone (for example two Echos in one room), picking one of them is enough: commands go to the whole group while it plays, and now playing covers it. Set <em>Volume Controls</em> to <em>All Echos Playing Together</em> if the slider should move them all. Saved Alexa groups are also listed as "<em>name</em> (group)": pick one only when the group should be a single device in Control4 with no Echo of its own picked anywhere else.</li>
+  <li><strong>Group connections.</strong> When there are several Echo Devices, each one connects every other Echo Device's <em>Group Out</em> to its own speaker's <em>Group In</em> (once per Echo Device; one you remove stays removed). That lets a room play another Echo Device's source when their Echos play together. <em>Connect Other Echo Devices</em> makes them again.</li>
+  </ol>
+sections:
+- heading: How it works
+  html: |
+    <ul>
+    <li><strong>Instant feedback.</strong> Presses, holds and the slider change the level Control4 shows straight away. The Echo follows as fast as Amazon allows, always to the newest level.</li>
+    <li><strong>Holding</strong> volume up or down ramps one <em>Volume Step</em> about every third of a second until you let go.</li>
+    <li><strong>Mute</strong> uses the Echo's own mute. Volume up or down while muted unmutes.</li>
+    <li><strong>Do Not Disturb</strong> can be turned on, off or toggled from programming or a keypad button, and the LED follows it.</li>
+    <li><strong>Feedback.</strong> Volume, mute and Do Not Disturb changes made by voice, on the Echo or in the Alexa app show up within the agent's <em>Feedback Refresh</em> time. A change you just made is never undone by an older reading.</li>
+    <li><strong>Volume Method.</strong> <em>Auto</em> (default) uses Amazon's direct speaker-volume call, and switches to one-step Alexa routines if Amazon refuses it for this Echo. Routines are slower and mute then means volume 0. <em>Direct</em> and <em>Routine</em> force one method.</li>
+    <li><strong>For You.</strong> The Navigator's For You tab lists what the Alexa app's For You screen offers for the account (Recently Played, stations, recommendations). Tap a list to open it and an item to start it on the Echo. Items that only open another app are left out.</li>
+    <li><strong>Speaker groups as linked rooms.</strong> When the Echos of several Echo Devices play together in an Alexa speaker group, the agent links their rooms: one Echo Device leads, and the other rooms (with <em>Room Follows Echo</em> On) switch to its source, so Control4 shows them playing together. Each room keeps its own volume. An Echo Device set to a saved group always leads. Turning one linked room off leaves the others playing; when every linked room is off, the music stops (as set in <em>When Room Turns Off</em>). An Echo Device set to a saved group stops the whole group when its own room turns off. The Echo of a room turned off on its own keeps playing with the group.</li>
+    <li><strong>Rate limits.</strong> If Amazon answers HTTP 429, the driver keeps the shown level, waits as long as Amazon asks and then sends the newest level.</li>
+    </ul>
+properties:
+  Status: Connected, or what is missing.
+  Room Connections: Which connections the driver made, and any it left for you.
+  Alexa Account Agent: The agent this driver found and its state (connected, not signed in...). There is one agent per project and it is found by itself.
+  Alexa Device: The Echo this driver controls, from the agent's device list. The choice is remembered.
+  Volume Step: 'Volume change per press: 1, 2, 5 (default) or 10.'
+  Control Mode: '<em>Volume Only</em>: volume, mute and Do Not Disturb only, with no transport buttons, no now-playing information and no now-playing requests to Amazon. <em>Volume and Playback</em> (default for a new device): adds play, pause, next and previous on the Navigator''s transport bar (only the buttons that do something right now) and the title, artist, album and cover art of what the Echo is playing. A device updated from a version without playback stays on Volume Only until you change it. Now playing is read every 10 seconds while playing and every 60 seconds otherwise, through the Alexa Account Agent, and less often if Amazon limits the requests.'
+  Room Follows Echo: 'Volume and Playback only. <em>On</em> (default): when the Echo starts playing by voice or from the Alexa app and this driver''s room is off, the room turns on with Echo Device as its source. A room already using another source is left alone. Each Echo Device follows its own Echo, so in a speaker group every room with a following Echo Device turns on.'
+  When Room Turns Off: 'Volume and Playback only. <em>Stop Music (Whole Speaker Group)</em> (default): when the room turns off or changes to another source while the Echo plays, the music is paused (the whole group when the Echo plays in a speaker group) and the Echo goes back to its home screen. <em>Keep Playing</em>: nothing is sent.'
+  Set Volume When Room Turns On: '<em>Off</em> (default): the volume is left as it is. <em>On</em>: selecting Echo Device in the room sets the Echo to Room On Volume, before any music resumes. Not used when music started on the Echo turned the room on (the volume picked at the Echo stays).'
+  Room On Volume: 0-100, default 30.
+  Night Mode: <em>Off</em> (default) or <em>On</em>. While On, between Night Mode Start and Night Mode End, turning the room on sets Night Volume instead (even if Set Volume When Room Turns On is Off).
+  Night Volume: 0-100, default 15.
+  Night Mode Start: Controller time, 24 h (22:00) or AM/PM (10:00 PM). The window may cross midnight. Defaults 22:00 to 07:00.
+  Night Mode End: Controller time, 24 h (22:00) or AM/PM (10:00 PM). The window may cross midnight. Defaults 22:00 to 07:00.
+  When Room Turns On: 'Volume and Playback only. <em>Resume Music</em> (default): selecting Echo Device in the room sends play. When there is nothing to resume, the first Recently Played item starts. <em>Do Nothing</em>: nothing is sent.'
+  Volume Controls: '<em>This Echo Only</em> (default): the slider, mute, Room On Volume and Night Volume change this Echo. <em>All Echos Playing Together</em>: while this Echo plays in a speaker group, they also change the group''s other Echos, all by the same amount (a louder one stays louder). An Echo that has its own Echo Device is left to that room. An Echo Device set to a saved group always changes every member. Do Not Disturb stays on this Echo.'
+  Volume Method: Auto (default), Direct or Routine.
+  Volume Level: The volume Control4 shows (0-100).
+  Do Not Disturb: On, Off, or Unknown before the first reading.
+  Keypad LED On Color: LED colours for the keypad button links.
+  Keypad LED Off Color: LED colours for the keypad button links.
+  Last Commands Received: The last 10 commands from Control4.
+actions:
+  Read Volume Now: Reads the Echo's volume and Do Not Disturb now and prints the volume.
+  Toggle Do Not Disturb: Turns Do Not Disturb on or off on the Echo.
+  Night Mode Toggle: Changes the Night Mode setting.
+  Night Mode On: Changes the Night Mode setting.
+  Night Mode Off: Changes the Night Mode setting.
+  Read Now Playing: Reads what the Echo is playing now (Volume and Playback only) and prints it to the Lua output.
+  Play: Transport commands to the Echo (Volume and Playback only).
+  Pause: Transport commands to the Echo (Volume and Playback only).
+  Next Track: Transport commands to the Echo (Volume and Playback only).
+  Previous Track: Transport commands to the Echo (Volume and Playback only).
+  Hide Speaker from Navigators: Hides Echo Device Speaker from the Navigators in every room. Echo Device stays visible as the source.
+  Connect Other Echo Devices: Connects every other Echo Device's Group Out to this speaker's Group In where still empty.
+  Connect to Room: Makes the connections that are still empty (source to speaker, room Audio End-Point and Audio Volume). Never replaces one.
+  Reconnect to Agent: Links to the agent again.
+  Print Diagnostics: Prints the link, volume, mute and Do Not Disturb state. No account details.
+commands:
+  Set Volume: Set the volume to 0-100.
+  Do Not Disturb: On, Off or Toggle.
+  Mute: On, Off or Toggle.
+  Night Mode: On, Off or Toggle (for example from a keypad button or a schedule).
+  Volume Up: One Volume Step up or down.
+  Volume Down: One Volume Step up or down.
+events:
+  Do Not Disturb On: Do Not Disturb turns on.
+  Do Not Disturb Off: Do Not Disturb turns off.
+variables:
+  '*DO_NOT_DISTURB': True while Do Not Disturb is on.
+  '*MUTED': True while the Echo is muted.
+  '*VOLUME': Echo volume, 0 to 100.
+  NIGHT_MODE: True while Night Mode is on.
+connections:
+  Echo Device: Media player proxy (listen source)
+  Echo Device Speaker: Amplifier proxy (volume slider, buttons and mute)
+  Speaker Out: SPEAKER. The one output of the speaker, paired with its room output 7000. Nothing needs to be connected to it.
+  Audio Out: STEREO, to the speaker's Audio In
+  Audio In: STEREO
+  Room Selection - Speaker: AUDIO_SELECTION, AUDIO_VOLUME
+  'Group Out #': STEREO, to other Echo Devices' Group In
+  'Group In #': STEREO, from other Echo Devices' Group Out
+  Do Not Disturb: BUTTON_LINK for keypad buttons.
+  Mute: BUTTON_LINK for keypad buttons.
+  Volume Up: BUTTON_LINK for keypad buttons.
+  Volume Down: BUTTON_LINK for keypad buttons.
+  Play/Pause: BUTTON_LINK. The Play/Pause LED is on while playing.
+  Next: BUTTON_LINK. The Play/Pause LED is on while playing.
+  Previous: BUTTON_LINK. The Play/Pause LED is on while playing.
+  Thumbs Up: BUTTON_LINK. The LED is on while the thumb is given or the mode is on.
+  Thumbs Down: BUTTON_LINK. The LED is on while the thumb is given or the mode is on.
+  Shuffle: BUTTON_LINK. The LED is on while the thumb is given or the mode is on.
+  Repeat: BUTTON_LINK. The LED is on while the thumb is given or the mode is on.
+troubleshooting: |
+  <ul>
+  <li><strong>Status "Add the Alexa Account Agent to the project"</strong>: add the agent. The driver finds it by itself.</li>
+  <li><strong>Status "Sign in on the Alexa Account Agent"</strong>: the agent has no Amazon sign-in yet.</li>
+  <li><strong>Status "Choose the Echo in Alexa Device"</strong>: pick the Echo in the drop-down.</li>
+  <li><strong>Volume or Do Not Disturb change failed</strong>: Amazon rejected one change. Control4 shows the Echo's real state again, and the next press tries again.</li>
+  </ul>
+history:
+- '2026.12.31.34: Documentation moved to the shared layout used by every THEORY driver: every property, action, command, event, variable and connection listed in one place. Nothing else changed.'
+- '2026.12.31.33: The 30 s wait after a stop only holds back the music that was stopped: a different Amazon session (new music by voice or in the app) turns the room on straight away. Report line "Session". Needs Alexa Account Agent 2026.12.31.47.'
+- '2026.12.31.32: After an init, update or reboot, an Echo already playing turns its room on at the first read (Room Follows Echo).'
+- '2026.12.31.31: Fixed: music started by voice or in the app within 30 s after the room was turned off never turned the room back on (Room Follows Echo waited out the quiet time and then forgot). The room now follows on the first read after the quiet time if the Echo is still playing.'
+- '2026.12.31.30: Documentation: every property and action named in full.'
+- '2026.12.31.29: The Play sent when a room turns on with Resume Music is marked as a room-on resume, so the agent can move the music to the rooms that are on instead of starting the whole speaker group. Needs Alexa Account Agent 2026.12.31.43.'
+- '2026.12.31.28: A room that was dropped from a speaker group and is put back on that group''s source asks the agent to add its Echo back to the music (nothing is resumed on this Echo). Needs Alexa Account Agent 2026.12.31.32.'
+- '2026.12.31.27: When this room picks another Echo Device''s source while that Echo plays, the agent adds this room''s Echo to the music (to a saved group with those Echos, or a C4 group it makes). Needs Alexa Account Agent 2026.12.31.19.'
+- '2026.12.31.26: When a connection is made while this Echo plays in a speaker group (for example the room''s audio now goes to this Echo Device), the room joins the group''s source again without restarting the music.'
+- '2026.12.31.24: A room whose selected source was deleted from the project counts as free, so it can follow its Echo or join a speaker group.'
+- '2026.12.31.23: Pressing a solid thumb again does nothing (Amazon offers no way to take a thumb back).'
+- '2026.12.31.20: Includes 2026.12.31.19 (every button, state and icon has its own name and icon files, so thumb changes show on an open Navigator straight away). Needs delete and re-add. Speaker groups as linked rooms (with Alexa Account Agent 2026.12.31.4), Group Out/Group In connections made between Echo Devices, saved Alexa groups as one Echo Device, Volume Controls setting, keypad buttons for Play/Pause, Next, Previous, Thumbs Up, Thumbs Down, Shuffle and Repeat with LEDs.'
+- '2026.12.31.11: Thumbs, shuffle and repeat change their icon as soon as they are pressed and keep it while Amazon catches up; it goes back only if Amazon refuses the press. The report shows the last press and Amazon''s answer.'
+- '2026.12.31.10: Echo Device Report shows what Amazon reports for shuffle, repeat and thumbs on the current song. A thumb shows solid blue when Amazon reports it as given, or after pressing it.'
+- '2026.12.31.9: Transport bar: thumbs down, previous, play/pause, next, thumbs up. Shuffle, repeat and both thumbs are in the menu on the Queue screen (the music note button on Now Playing).'
+- '2026.12.31.8: Transport bar: shuffle, previous, play/pause, next, repeat (phones show five buttons). Thumbs up and down moved to the current track''s menu on the Now Playing screen. After play or pause, the button keeps the new state for 6 seconds while a speaker group catches up.'
+- '2026.12.31.7: Shuffle, Repeat, Thumbs Up and Thumbs Down are also on the transport bar (beside previous, play/pause and next), and the Now Playing values are sent again whenever a Navigator asks for the transport bar.'
+- '2026.12.31.6: Now Playing: Shuffle, Repeat, Thumbs Up and Thumbs Down buttons, shown only when the music service offers them, with the icon showing when shuffle or repeat is on. The artist line shows "Artist - Album" (artist alone when there is no album). Needs Alexa Account Agent 2026.12.31.3.'
+- '2026.12.31.5 (test): Removed the Grid test rows (the app shows media service screens as lists) and the Album Art Test action. Everything else as 2026.12.31.3.'
+- '2026.12.31.4 (test): Layout test: For You ends with Grid test A to D, which open the first section in four different forms (list screen, collection screen, pictures and titles only, items marked as albums) to find one the app shows as tiles. Will be removed once the answer is known.'
+- '2026.12.31.3 (test): Every row in For You and on Now Playing has a picture: the cover from Amazon when there is one, otherwise a default picture for the music service (Amazon Music, Spotify, iHeartRadio, Audible, Apple Music, TuneIn, SiriusXM, Pandora, Deezer, Tidal), for Recently Played, radio, books and lists, or a general one for other services. The pictures are loaded from this driver''s GitHub repository. Needs Alexa Account Agent 2026.12.31.2.'
+- '2026.12.31.2 (test): For You starts with a Now Playing row (when When Room Turns On is Resume Music) that shows the current or last music and opens the Now Playing screen without changing it. New Set Volume When Room Turns On, Room On Volume and Night Mode (own volume, start and end time; action, programming command and NIGHT_MODE variable). The volume is set before the music resumes.'
+- '2026.12.31.1 (test): Cover art now shows on the Now Playing screen (the address is sent Base64 encoded, the form the Album Art Test found). Now playing comes from one shared check in the Alexa Account Agent about every 8 s, so music started on the Echo shows sooner; the driver''s own reads slow to once a minute while those arrive. Needs Alexa Account Agent 2026.12.31.1.'
+- '2026.12.30.31 (test): New action Album Art Test: shows six forms of the cover on the Now Playing screen, titled Art test A to F, to find the one the Navigator displays. Room off: "go home" is retried once when Amazon asks to wait. Needs Alexa Account Agent 2026.12.30.31.'
+- '2026.12.30.30 (test): Cover art: image addresses fully percent-encoded and the 256 px size used. Live radio shows the station name with the service as the artist, and the station logo. Picking an item in For You goes to Now Playing once it starts (or says why it could not). Each For You list shows the cover of its first item. Needs Alexa Account Agent 2026.12.30.30.'
+- '2026.12.30.29 (test): Room off: after stopping, the Echo is told to go home, so a screen Echo leaves the music screen. The report keeps the last five room events. Needs Alexa Account Agent 2026.12.30.29. Installs over 2026.12.30.27 or later (Update Driver).'
+- '2026.12.30.28 (test): Cover art while playing: image addresses with a + sign are sent percent-encoded. Now playing goes only to the media service. Installs over 2026.12.30.27 (Update Driver).'
+- '2026.12.30.27 (test): The source is now a media service, so the Navigators show the title, artist and cover art. New For You tab: Recently Played, radio stations and recommendations from the Alexa app, started on the Echo with one tap. New room settings: Room Follows Echo, When Room Turns Off and When Room Turns On. Needs Alexa Account Agent 2026.12.30.27. Delete and re-add the driver (the source type changed).'
+- '2026.12.30.23: Now playing also goes to a room that selects the Echo with SELECT_SOURCE; room off stops it.'
+- '2026.12.30.22: The report shows how long the last playback command took (queue and Amazon). Use with Alexa Account Agent 2026.12.30.22.'
+- '2026.12.30.20: Transport buttons also declared in the media player form, and now playing also sent to the room where the Echo is the selected source, so the Navigator can show them. Installs over 2026.12.30.19.'
+- '2026.12.30.19: New Control Mode setting: Volume and Playback adds play, pause, next and previous and the now-playing title, artist, album and cover art in the Navigators; Volume Only keeps the driver as it was. New actions Toggle Do Not Disturb, Read Now Playing, Play, Pause, Next Track and Previous Track. Needs Alexa Account Agent 2026.12.30.19.'
+- '2026.12.30.17: Test build: Echo Device Speaker is laid out as a one-zone amplifier: one input (3000), one speaker output (4000) and one room output (7000), with counts of 1 in, 1 out and no video. Echo Device''s Audio Out moves to 4100. Delete and re-add the driver.'
+- '2026.12.30.16: Test build for Composer''s control page for Echo Device Speaker (video output count error): the audio output count now matches the speaker''s own outputs (2) instead of all three. Delete and re-add may be needed for Composer to read the new count.'
+- '2026.12.30.15: Hides Echo Device Speaker from the Navigators once (every room), so only Echo Device shows as the source. New action Hide Speaker from Navigators. Installs over 2026.12.30.14 with no re-add.'
+- '2026.12.30.14: Echo Device Speaker gets a stereo (line level) output and a speaker-level output; capability counts match (3 audio outputs, 1 audio input, no video). Delete and re-add the driver to move to this version from 2026.12.30.11 or earlier.'
+- '2026.12.30.12: Aimed at the room''s volume slider: the room does not pass slider levels to a media player, so the Echo''s speaker is a separate amplifier device behind the source (with its own output and matching counts). Current Version shows the release status. Delete and re-add the driver to move to this version.'
+- '2026.12.30.11: Two Driver Hub test actions (not read-only): set the Echo to a level from the driver, and send a level to the room as the volume slider would. Both are capped at 50 and put the old level back. Installs over 2026.12.30.10.'
+- '2026.12.30.10: Declares the same volume and mute capabilities as the Echo Show with FireTV (up/down volume and toggle mute as well as discrete), to try to get the room''s volume slider passed on.'
+- '2026.12.30.9: Renamed from Echo Device - Volume Only to Echo Device, file echo_device.c4z (was echo_device_volume.c4z). Add it as a new driver.'
+- '2026.12.30.8: Adds a stereo Audio Out, so Control4 sees the Echo as an audio source. Delete and re-add the driver to move to this version.'
+- '2026.12.30.7: One media player proxy that is its own room audio end point and volume device (the separate speaker device is gone). Delete and re-add the driver to move to this version.'
+- '2026.12.30.6: The Echo is now a listen source (media player proxy) with its own speaker (amplifier proxy), so selecting it turns the room''s audio on. Capability counts match the connections. Makes its connections once, after start-up, without replacing any. Room Volume is now Room Connections, and the action is Connect to Room. Delete and re-add the driver to move to this version.'
+- '2026.12.30.5: Uses the amplifier proxy (was AV switch), with no inputs. Connects to its room''s Audio Volume when first added. New Room Volume status and Connect to Room Volume action. Delete and re-add the driver to move to this version.'
+- '2026.12.30.4: Alexa Account Agent is now a read-only line showing the agent found and its state.'
+- '2026.12.30.3: First release.'
+technical: |
+  <p><b>Driver Hub</b>: when the Driver Hub agent is installed, this driver sends it its log, state and reports while the hub's server is on. Tokens and serial numbers are masked. Read only: Echo Device Report, Now Playing Report. Tests that change the Echo: Test: Set Echo Volume, Test: Room Volume to Driver, Test: Playback Command.</p>
