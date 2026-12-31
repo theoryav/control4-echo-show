@@ -15,7 +15,7 @@ th { background: #f5f5f5; }
 </head>
 <body>
 <h1>Alexa Account Agent</h1>
-<p>Version 2026.12.31.28 &middot; THEORY &middot; Steven Stogrin</p>
+<p>Version 2026.12.31.29 &middot; THEORY &middot; Steven Stogrin</p>
 
 <p>Holds the Amazon sign-in for every Echo driver in the project: <strong>Echo Show with FireTV</strong> and <strong>Echo Device</strong>. Add one agent, sign in once, and each Echo driver picks its Echo from a list.</p>
 <ul>
@@ -69,6 +69,7 @@ th { background: #f5f5f5; }
 
 <h2>Version history</h2>
 <ul>
+<li>2026.12.31.29 - Fixed: making a C4 group was refused by Amazon (wrong value in the request's category field).</li>
 <li>2026.12.31.28 - New read-only Signed In Since: the date and time of the sign-in (unknown for a sign-in made before this version or a token entered by hand) and when it last connected; also shown in the Alexa Sign-in tab and the report. After Sign Out, an Echo Show with FireTV's own sign-in is no longer taken over automatically (use the action Use Sign-in From Echo Show with FireTV to do it by hand).</li>
 <li>2026.12.31.27 - The link made by "Alexa: Create Sign-in Link" also appears in the Alexa Sign-in tab, whose button opens that same link; paste the final address in the tab or in Alexa Sign-in Address. Sign Out clears the sign-in, the waiting link and the saved identity. The sign-in and the Amazon Traffic pause are kept in the driver's own store, so a driver update cannot bring back older values.</li>
 <li>2026.12.31.26 - C4 groups are made with the same request the Alexa app uses for a multi-room music group (custom name and the app's request context added). The App identity line shows each sign-in's name.</li>

@@ -805,7 +805,7 @@ function AlexaApi.groupBody(name, members, spaceId)
 	end
 	-- the Alexa app's multi-room music group: name, type, custom name, members, and
 	-- the request context it adds (made by hand in the app)
-	return string.format('{"name":"%s","groupType":"%s","isCustomName":true,"members":[%s],"createOrUpdateClusterRequestContext":{"ingressMetadata":{"platform":"APP","category":"MANUAL"}}}',
+	return string.format('{"name":"%s","groupType":"%s","isCustomName":true,"members":[%s],"createOrUpdateClusterRequestContext":{"ingressMetadata":{"platform":"APP","category":"UserCreated"}}}',
 		jsonEscape(tostring(name)), AlexaApi.GROUP_TYPE, table.concat(list, ','))
 end
 function AlexaApi.raw(method, path, body, done)
