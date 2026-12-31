@@ -260,17 +260,27 @@ function P.applyModes(np, p)
 	for _, k in ipairs({ { 'shuffle', p.SHUFFLE }, { 'repeat', p.REPEAT } }) do
 		local name, v = k[1], k[2]
 		np['can_' .. name] = offered(v)
-		if (v == 'SELECTED') then m[name .. 'Seen'] = true end
-		if (m[name .. 'Seen']) then np[name .. 'On'] = (v == 'SELECTED') else np[name .. 'On'] = (m[name] == true) end
+		local held = m.hold and m.hold.which == name and os.time() < m.hold.untilT
+		if (v == 'SELECTED' and not held) then m[name .. 'Seen'] = true end
+		if (held) then np[name .. 'On'] = (m[name] == true)
+		elseif (m[name .. 'Seen']) then np[name .. 'On'] = (v == 'SELECTED') else np[name .. 'On'] = (m[name] == true) end
 	end
 	np.can_thumbs = offered(p.THUMBS_UP) or offered(p.THUMBS_DOWN)
 	local track = tostring(np.title or '') .. '\1' .. tostring(np.artist or '')
 	if (m.thumbTrack ~= track) then m.thumbTrack, m.thumb = track, nil end
-	np.thumbUp = (p.THUMBS_UP == 'SELECTED') or m.thumb == 'up'
-	np.thumbDown = (p.THUMBS_DOWN == 'SELECTED') or m.thumb == 'down'
+	local held = m.hold and (m.hold.which == 'up' or m.hold.which == 'down') and os.time() < m.hold.untilT
+	if (held) then
+		np.thumbUp, np.thumbDown = (m.thumb == 'up'), (m.thumb == 'down')
+	else
+		np.thumbUp = (p.THUMBS_UP == 'SELECTED' and m.thumb ~= 'down') or m.thumb == 'up'
+		np.thumbDown = (p.THUMBS_DOWN == 'SELECTED' and m.thumb ~= 'up') or m.thumb == 'down'
+	end
 end
 
 -- Now Playing actions (Shuffle, Repeat, Thumbs): pressed on the Navigator.
+-- Amazon's own values can lag a press by a long time: for MODE_HOLD_S after a
+-- press, the pressed state is shown whatever Amazon reports.
+P.MODE_HOLD_S = 30
 function P.modeCommand(which)
 	local np = P.np or {}
 	P.modes = P.modes or {}
@@ -280,14 +290,34 @@ function P.modeCommand(which)
 	elseif (which == 'up') then cmd = 'ThumbsUp'
 	elseif (which == 'down') then cmd = 'ThumbsDown' end
 	if (cmd == nil) then return end
-	P.command(cmd, function(code)
-		if (not ok2xx(code) or P.np == nil) then return end
-		local m = P.modes
-		if (which == 'shuffle') then m.shuffle = (cmd == 'ShuffleOn') P.np.shuffleOn = m.shuffle
-		elseif (which == 'repeat') then m['repeat'] = (cmd == 'RepeatOn') P.np.repeatOn = m['repeat']
-		else m.thumb = which P.np.thumbUp, P.np.thumbDown = (which == 'up'), (which == 'down') end
+	-- show the new state right away (Amazon reports it late); put it back
+	-- only when Amazon refuses (an HTTP error, not a missing answer)
+	local m = P.modes
+	local before = { shuffle = m.shuffle, ['repeat'] = m['repeat'], thumb = m.thumb, shuffleSeen = m.shuffleSeen, repeatSeen = m.repeatSeen }
+	local function show(st)
+		m.shuffle, m['repeat'], m.thumb = st.shuffle, st['repeat'], st.thumb
+		m.shuffleSeen, m.repeatSeen = st.shuffleSeen, st.repeatSeen
+		if (P.np) then
+			if (not m.shuffleSeen) then P.np.shuffleOn = (m.shuffle == true) end
+			if (not m.repeatSeen) then P.np.repeatOn = (m['repeat'] == true) end
+			P.np.thumbUp, P.np.thumbDown = (m.thumb == 'up'), (m.thumb == 'down')
+		end
 		P.updateQueue()
-		P.updateDashboard(false)
+		P.updateDashboard(true)
+	end
+	local after = { shuffle = before.shuffle, ['repeat'] = before['repeat'], thumb = before.thumb }
+	if (which == 'shuffle') then after.shuffle = (cmd == 'ShuffleOn')
+	elseif (which == 'repeat') then after['repeat'] = (cmd == 'RepeatOn')
+	else after.thumb = which end
+	-- until Amazon shows SELECTED again, trust what was pressed
+	after.shuffleSeen = (which ~= 'shuffle') and before.shuffleSeen or nil
+	after.repeatSeen = (which ~= 'repeat') and before.repeatSeen or nil
+	m.hold = { which = which, untilT = os.time() + P.MODE_HOLD_S }
+	show(after)
+	P.command(cmd, function(code)
+		P.lastMode = string.format('%s %s -> HTTP %s', os.date('%H:%M:%S'), cmd, tostring(code))
+		log('%s', P.lastMode)
+		if (code and code >= 400) then m.hold = nil show(before) end
 	end)
 end
 
@@ -719,6 +749,7 @@ function P.report()
 		'Read failures   : ' .. tostring(P.failures or 0),
 		'Agent pushes    : ' .. tostring(P.pushes or 0) .. (P.pushAt and (' (last ' .. os.date('%H:%M:%S', P.pushAt) .. ')') or ''),
 		'Last command    : ' .. tostring(P.lastCommand or 'none'),
+		'Last mode press : ' .. tostring(P.lastMode or 'none'),
 		'Room watched    : ' .. tostring(P.watchedRoom ~= nil) .. ' (follows: ' .. tostring(setting('Room Follows Echo')) ..
 			', off: ' .. tostring(setting('When Room Turns Off')) .. ', on: ' .. tostring(setting('When Room Turns On')) .. ')',
 		'Room on volume  : ' .. (function() local v, w = P.onVolume() return v and (tostring(v) .. ' (' .. w .. ')') or 'leave as is' end)() ..

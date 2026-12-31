@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.11",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Echo Device: thumbs, shuffle and repeat show their new state as soon as they're pressed (back only if Amazon refuses); report shows the last press. Needs Alexa Account Agent 2026.12.31.3. Copies on 2026.12.30.23 or earlier must be deleted and re-added.",
+      "files": {
+        "echo_device.c4z": {
+          "version": "2026.12.31.10",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.11/echo_device.c4z",
+          "sha256": "7bd8b2342987326bf7f1d82abc4c332c5a9b247da519e3d85a2d6dc0c24151a7"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.10",
       "status": "beta",
       "critical": false,

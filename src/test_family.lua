@@ -1153,6 +1153,29 @@ do
 		w.AlexaLink.npRead = function(done) done({ CODE = '200', STATE = 'PLAYING', TITLE = 'Radio', ARTIST = 'R', SHUFFLE = 'HIDDEN', REPEAT = 'DISABLED' }) end
 		w.EchoPlayback.read()
 		check(string.find(P.nowPlayingTags(), '<can_shuffle>false</can_shuffle>', 1, true) and string.find(P.nowPlayingTags(), '<can_repeat>false</can_repeat>', 1, true), 'modes: hidden for a source that does not offer them')
+		-- a press shows at once and stays while Amazon still reports the old value
+		P.modes = nil
+		w.AlexaLink.npRead = function(done) done({ CODE = '200', STATE = 'PLAYING', TITLE = 'Song B', ARTIST = 'A', SHUFFLE = 'ENABLED', REPEAT = 'ENABLED', THUMBS_UP = 'ENABLED', THUMBS_DOWN = 'ENABLED' }) end
+		w.EchoPlayback.read()
+		local later
+		w.AlexaLink.npCommand = function(cmd, done) later = done end
+		w.ReceivedFromProxy(5001, 'ThumbUp', {})
+		check(P.np.thumbUp and string.find(P.dashboardItems(), 'ThumbUpOn', 1, true), 'modes: thumbs up blue as soon as it is pressed')
+		later(200)
+		w.EchoPlayback.read()
+		check(P.np.thumbUp and string.find(P.dashboardItems(), 'ThumbUpOn', 1, true), 'modes: stays blue while Amazon still says ENABLED')
+		w.ReceivedFromProxy(5001, 'ThumbDown', {})
+		later(400)
+		check(P.np.thumbUp and not P.np.thumbDown, 'modes: refused press goes back to what was shown')
+		w.ReceivedFromProxy(5001, 'ToggleRepeat', {})
+		later(nil)
+		check(P.np.repeatOn, 'modes: no answer (timeout) keeps the press')
+		w.AlexaLink.npRead = function(done) done({ CODE = '200', STATE = 'PLAYING', TITLE = 'Song B', ARTIST = 'A', SHUFFLE = 'ENABLED', REPEAT = 'ENABLED', THUMBS_UP = 'SELECTED', THUMBS_DOWN = 'ENABLED' }) end
+		w.ReceivedFromProxy(5001, 'ThumbDown', {})
+		later(200)
+		w.EchoPlayback.read()
+		check(P.np.thumbDown and not P.np.thumbUp, 'modes: thumbs down shown even while Amazon still reports the old thumbs up')
+		P.modes.hold = nil
 		-- agent request bodies
 		local dev = { serial = 'S', deviceType = 'T', npMediaId = 'm:1' }
 		local p1, b1 = agent.AlexaApi.npBody('ShuffleOn', dev, dev)
