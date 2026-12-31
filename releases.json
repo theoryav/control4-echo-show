@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.60",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.42: all rooms off ends with one Echo paused (pause after the move, checked, paused again if needed, no room put back); room usage picks that Echo; dropout resume setting.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.42",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.60/alexa_account_agent.c4z",
+          "sha256": "8ff64aaaaaccc356e037e7a452ada8f8f0d32a400d556cbcd1380e6c93d1c274"
+        },
+        "echo_device.c4z": {
+          "version": "2026.12.31.28",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.60/echo_device.c4z",
+          "sha256": "e68cb08fb77b23485be622f80e087fa4b9989ba9d64e9d0727bead5eb70d3790"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.59",
       "status": "beta",
       "critical": false,

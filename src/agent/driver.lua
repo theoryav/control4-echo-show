@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.41'
+DRIVER_VERSION = '2026.12.31.42'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -1539,7 +1539,22 @@ function Agent.parkMove(task, target, dev, why, after)
 			if (Agent.npCheck) then pcall(Agent.npCheck) end
 			C4:SetTimer(1500, function()
 				local d = target.label and Agent.devs[target.label]
-				Agent.parkNote = Agent.parkNote .. '; state after the move: ' .. tostring(d and d.npState or 'unknown')
+				local st = d and d.npState or 'unknown'
+				Agent.parkNote = Agent.parkNote .. '; state after the move: ' .. tostring(st)
+				if (ok and st == 'PLAYING' and not after) then
+					-- still playing: one more pause, then read it once more
+					Agent.parkingUntil, Agent.controlAt = os.time() + 15, os.time()
+					AlexaApi.npCommand({ serial = target.serial, deviceType = target.deviceType }, 'Pause', function(pc)
+						Agent.parkNote = Agent.parkNote .. '; still playing, paused again (HTTP ' .. tostring(pc) .. ')'
+						C4:SetTimer(4000, function()
+							if (Agent.npCheck) then pcall(Agent.npCheck) end
+							C4:SetTimer(1500, function()
+								local d2 = target.label and Agent.devs[target.label]
+								Agent.parkNote = Agent.parkNote .. '; then: ' .. tostring(d2 and d2.npState or 'unknown')
+							end)
+						end)
+					end)
+				end
 				if (after) then after(ok) end
 			end)
 		end)

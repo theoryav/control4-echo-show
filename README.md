@@ -14,7 +14,7 @@ Control4 drivers for Amazon Echo devices.
 |---|---|---|---|---|
 | Echo Show with FireTV | `echo_show_firetv.c4z` | TV proxy, plus a UI Button tile | 2026.12.30.24 | One per Echo Show with Fire TV. Power, Fire TV remote keys, app inputs for minidrivers, an on-screen remote with search, and optional cloud volume and Do Not Disturb through the agent |
 | Echo Device | `echo_device.c4z` | Media service (source) and amplifier (speaker) proxies | 2026.12.31.28 | One per Echo without Fire TV. Volume, mute and Do Not Disturb, with keypad buttons and LEDs; optional For You browsing, transport, now playing with cover art, and room behaviour (follow the Echo, stop on room off, resume and set volume on room on, Night Mode) |
-| Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2026.12.31.41 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
+| Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2026.12.31.42 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
 
 Each driver updates itself from this repo on its own. A release can change one driver without offering an update to the others.
 
@@ -99,7 +99,7 @@ The agent keeps a table of every combination of two or more Echos that have an E
 
 The agent setting **When All Rooms Are Off** decides what happens to a group's paused music once every room playing it is off and the music is stopped:
 
-- **Go Back to One Echo** (default): a few seconds after the stop, the paused music is moved to one Echo: the Echo of the most used room in that music (the agent counts the time each Echo Device room is on with its music playing, over the last 30 days, kept across restarts and updates, and shows it in the report), or the group's lead Echo with no history yet or on a tie, with the same move request as any other. The next Play on a screen or room turning on then plays on that Echo only. If a different room turns on first, the music is moved to that room's Echo before it plays. Amazon starts the music playing on the Echo it is moved to (seen in testing), so the agent pauses it there right after the move, and puts no room back on while the move runs. The state after the move is read back and shown in the agent report.
+- **Go Back to One Echo** (default): a few seconds after the stop, the paused music is moved to one Echo: the Echo of the most used room in that music (the agent counts the time each Echo Device room is on with its music playing, over the last 30 days, kept across restarts and updates, and shows it in the report), or the group's lead Echo with no history yet or on a tie, with the same move request as any other. The next Play on a screen or room turning on then plays on that Echo only. If a different room turns on first, the music is moved to that room's Echo before it plays. Amazon starts the music playing on the Echo it is moved to (seen in testing), so the agent pauses it there right after the move, and puts no room back on while the move runs. The Alexa app's move request has no way to keep the music paused (it carries only the session, the targets and the controller). The state after the move is read back; if the Echo is still playing it gets one more pause, and both are shown in the agent report.
 - **Keep the Group**: the paused music stays on the group, so Play on any of its screens, or one room turning on with Resume Music, starts every Echo in the group again (and Room Follows Echo turns their rooms back on).
 
 ### Measured timings
