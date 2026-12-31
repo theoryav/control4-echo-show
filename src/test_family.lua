@@ -1139,7 +1139,7 @@ do
 		local sent = {}
 		w.AlexaLink.npCommand = function(cmd, done) sent[#sent + 1] = cmd done(200) end
 		w.ReceivedFromProxy(5001, 'ToggleShuffle', {})
-		check(P.dashboardItems() == 'ThumbDown ShuffleOff Pause RepeatOn ThumbUp' or (sent[1] == nil and false), 'modes: transport bar buttons in Alexa app order: ' .. tostring(P.dashboardItems()))
+		check(P.dashboardItems() == 'ShuffleOff Pause RepeatOn', 'modes: transport bar: shuffle, play/pause, repeat (thumbs on the menu): ' .. tostring(P.dashboardItems()))
 		check(sent[1] == 'ShuffleOn' and P.np.shuffleOn == true and string.find(P.nowPlayingTags(), '<shufflemode>true</shufflemode>', 1, true), 'modes: shuffle on, icon follows')
 		w.EchoPlayback.read() -- Amazon still says ENABLED: keep what the driver set
 		w.ReceivedFromProxy(5001, 'ToggleShuffle', {})
@@ -1163,6 +1163,21 @@ do
 		local np = agent.AlexaApi.npPick(agent.AlexaJsonDecode('{"mediaSessionList":[{"endpointList":[{"id":{"deviceSerialNumber":"SER1","deviceType":"T1"}}],"nowPlayingData":{"playerState":"PLAYING","mediaId":"q:3","infoText":{"title":"x"},"transport":{"shuffle":"ENABLED","repeat":"SELECTED","thumbsUp":"ENABLED","thumbsDown":"ENABLED"}}}]}'), { serial = 'SER1' })
 		check(np.shuffle == 'ENABLED' and np['repeat'] == 'SELECTED' and np.mediaId == 'q:3', 'agent: transport modes and media id read')
 		P.followedAt, P.np, P.modes, P.stoppedAt = nil, nil, nil, nil
+	end
+
+	-- play/pause state held while the speaker group catches up
+	do
+		local P = w.EchoPlayback
+		w.AlexaLink.npRead = function(done) done({ CODE = '200', STATE = 'PAUSED', TITLE = 'T', ARTIST = 'A' }) end
+		w.EchoPlayback.read()
+		w.AlexaLink.npCommand = function(cmd, done) done(200) end
+		P.command('Play')
+		w.EchoPlayback.read() -- Amazon still says PAUSED a moment later
+		check(P.np.state == 'PLAYING' and string.find(P.dashboardItems(), 'Pause', 1, true), 'state hold: Play stays shown as playing while the group catches up')
+		P.stateHold.untilT = os.time() - 1
+		w.EchoPlayback.read()
+		check(P.np.state == 'PAUSED' and P.stateHold == nil, 'state hold: Amazon\'s state wins after the hold')
+		P.followedAt, P.np, P.modes, P.stoppedAt, P.stateHold = nil, nil, nil, nil, nil
 	end
 
 	-- default pictures and empty sections

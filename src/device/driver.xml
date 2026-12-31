@@ -622,7 +622,7 @@
 				</Screen>
 			</Screens>
 			<NowPlaying>
-				<ActionIds>ThumbDown Shuffle Repeat ThumbUp</ActionIds>
+				<ActionIds>ThumbUp ThumbDown</ActionIds>
 				<List>
 						<ItemDefaultActionProperty>default_action</ItemDefaultActionProperty>
 						<ItemActionIdsProperty>actions_list</ItemActionIdsProperty>

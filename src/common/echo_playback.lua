@@ -106,13 +106,16 @@ local function clock(sec)
 	return string.format('%d:%02d', math.floor(sec / 60), sec % 60)
 end
 
--- Transport bar: only buttons that do something now.
+-- Transport bar: only buttons that do something now. Phones show five, so
+-- the thumbs are on the Now Playing screen's menu instead (THUMBS_ON_BAR false).
+P.THUMBS_ON_BAR = false
 function P.dashboardItems()
 	local np = P.np
 	if (not P.playbackOn() or np == nil or np.state == nil or np.state == '') then return '' end
 	local items = {}
 	-- order as in the Alexa app: thumbs down, shuffle, previous, play/pause, next, repeat, thumbs up
-	if (np.can_thumbs) then items[#items + 1] = np.thumbDown and 'ThumbDownOn' or 'ThumbDown' end
+	local thumbs = np.can_thumbs and P.THUMBS_ON_BAR
+	if (thumbs) then items[#items + 1] = np.thumbDown and 'ThumbDownOn' or 'ThumbDown' end
 	if (np.can_shuffle) then items[#items + 1] = np.shuffleOn and 'ShuffleOff' or 'ShuffleOn' end
 	if (np.previous) then items[#items + 1] = 'SkipRev' end
 	if (np.playPause ~= false) then
@@ -120,7 +123,7 @@ function P.dashboardItems()
 	end
 	if (np.next) then items[#items + 1] = 'SkipFwd' end
 	if (np.can_repeat) then items[#items + 1] = np.repeatOn and 'RepeatOff' or 'RepeatOn' end
-	if (np.can_thumbs) then items[#items + 1] = np.thumbUp and 'ThumbUpOn' or 'ThumbUp' end
+	if (thumbs) then items[#items + 1] = np.thumbUp and 'ThumbUpOn' or 'ThumbUp' end
 	return table.concat(items, ' ')
 end
 
@@ -238,6 +241,9 @@ function P.apply(p)
 		np.playPause = (p.PLAYPAUSE ~= 'False')
 		P.applyModes(np, p)
 	end
+	local h = P.stateHold
+	if (h and os.time() < h.untilT and np.state ~= '' and np.state ~= h.state) then np.state = h.state
+	elseif (h and (os.time() >= h.untilT or np.state == h.state)) then P.stateHold = nil end
 	local was = P.np
 	P.np = np
 	P.readAt = os.time()
@@ -285,6 +291,8 @@ function P.modeCommand(which)
 		P.updateDashboard(false)
 	end)
 end
+
+P.STATE_HOLD_S = 6
 
 -- One now-playing read. done() optional.
 function P.read(done)
@@ -375,6 +383,9 @@ function P.command(cmd, done)
 			tostring(info.to or '?'), AlexaNowMsLocal() - t0, tostring(info.wait or '?'), tostring(info.amazon or '?'))
 		if (code and code >= 200 and code < 300 and P.np) then
 			if (cmd == 'Play') then P.np.state = 'PLAYING' elseif (cmd == 'Pause') then P.np.state = 'PAUSED' end
+			-- a speaker group takes a few seconds to change: keep the new state
+			-- for a moment so a read in between does not flip the button back
+			if (cmd == 'Play' or cmd == 'Pause') then P.stateHold = { state = P.np.state, untilT = os.time() + P.STATE_HOLD_S } end
 			P.updateDashboard(false)
 		end
 		P.schedule(AFTER_COMMAND_MS)
