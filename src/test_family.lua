@@ -524,7 +524,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.43' and dot.DRIVER_VERSION == '2026.12.31.29' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.43, Show .24, Echo Device 2026.12.31.29)')
+check(agent.DRIVER_VERSION == '2026.12.31.44' and dot.DRIVER_VERSION == '2026.12.31.29' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.44, Show .24, Echo Device 2026.12.31.29)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1457,6 +1457,21 @@ do
 	check(clusters.G9 and #clusters.G9.members == 2 and clusters.G9.state == 'PLAYING' and clusters.E3 == nil, 'links: groups read from the sessions')
 	local lk = A.Agent.computeLinks({ P = { members = { { serial = 'E1' }, { serial = 'E2' } }, state = 'PAUSED' }, K = { members = { { serial = 'E2' }, { serial = 'E9' } }, state = 'PLAYING' } })
 	check(lk[501] == nil, 'links: a paused session no longer holds an Echo whose partner is playing something else')
+	-- zones are off until seen playing: a paused (or leftover) session links nothing
+	local lkP = A.Agent.computeLinks({ P = { members = { { serial = 'E1' }, { serial = 'E2' } }, state = 'PAUSED' } })
+	check(next(lkP) == nil, 'links: a paused or leftover session links no rooms (zone off until seen playing)')
+	-- after an init or update links start empty and come back on the first read of music playing, with no room turned off
+	local keepLinks = A.Agent.links
+	A.Agent.links = {}
+	local lkG = A.Agent.computeLinks({ P = { members = { { serial = 'E1' }, { serial = 'E2' } }, state = 'PLAYING' } })
+	check(lkG[501] ~= nil and lkG[502] ~= nil, 'links: after an init, music seen playing links its rooms again on the first read')
+	local offsI, sendWas = 0, A.C4.SendToDevice
+	A.C4.SendToDevice = function(self, id, cmd, p) if (cmd == 'ROOM_OFF') then offsI = offsI + 1 end end
+	A.Agent.links = lkG
+	A.Agent.roomsLeft({})
+	A.C4.SendToDevice = sendWas
+	check(offsI == 0, 'links: an update while music plays turns no room off')
+	A.Agent.links = keepLinks
 
 	-- room off: one linked room off keeps the group playing, all off stops it
 	local told = {}
@@ -1683,6 +1698,19 @@ do
 		A.Agent.resumeOnRooms(503, d503, 'R2')
 		advance(2100)
 		check(plays == 1 and string.find(A.Agent.resumeNote or '', 'FALLBACK', 1, true) ~= nil, 'room on resume: move refused -> Play to the whole group, logged as FALLBACK')
+		-- two rooms turned on together: one move to the group with exactly their Echos
+		advance(30000)
+		local rc2 = {}
+		A.AlexaApi.cast = function(task, target, done) rc2[#rc2 + 1] = target done(200, 'group') end
+		A.Agent.clusters.CL1 = { state = 'PAUSED', task = 'TS7', members = { { serial = e[leaderCid].serial }, { serial = e[503].serial }, { serial = e[502].serial } } }
+		local d502 = e[502] d502.npTask = 'TS7'
+		A.Agent.devs['Two (group)'] = { label = 'Two (group)', name = 'Two', serial = 'G2X', deviceType = 'TG', group = true, members = { { serial = d503.serial }, { serial = d502.serial } } }
+		A.Agent.resumeOnRooms(503, d503, 'R4')
+		A.Agent.resumeOnRooms(502, d502, 'R5')
+		advance(2100)
+		check(#rc2 == 1 and rc2[1].serial == 'G2X', 'room on resume: two rooms turned on together -> one move to the group with exactly their Echos')
+		A.Agent.devs['Two (group)'] = nil
+		A.AlexaApi.cast = function(task, target, done) done(404, 'single', 'gone') end
 		-- music playing (not paused): not taken, ordinary Play
 		A.Agent.clusters.CL1.state = 'PLAYING'
 		check(A.Agent.resumeOnRooms(503, d503, 'R3') == false, 'room on resume: not when the music is already playing')

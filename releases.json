@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2026.12.31.62",
+      "status": "beta",
+      "critical": false,
+      "published": "2026-12-31",
+      "stable_since": null,
+      "notes": "Alexa Account Agent 2026.12.31.44 + Echo Device 2026.12.31.29: a zone is off until its Echo is seen playing (paused/leftover sessions link nothing); room-on resume moves music to the rooms just turned on.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2026.12.31.44",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.62/alexa_account_agent.c4z",
+          "sha256": "6bece33b6c2b9f520fa18534c01ad9be21156b97325474a234b85293acf0f2a7"
+        },
+        "echo_device.c4z": {
+          "version": "2026.12.31.29",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2026.12.31.62/echo_device.c4z",
+          "sha256": "da3b4f4240f52ca8550f31698ce009f9f6450ad497dc2c838cae3e05d2677cd0"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.61",
       "status": "beta",
       "critical": false,
