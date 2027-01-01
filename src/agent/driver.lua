@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2027.01.01.15'
+DRIVER_VERSION = '2027.01.01.16'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -3322,8 +3322,9 @@ function Agent.prepareAnnouncement(devs, text, go)
 	if (not Agent.anyLevel() and not Agent.anyBypass()) then go(nil) return end
 	AlexaApi.readVolumes(function(vols)
 		AlexaApi.readDnd(function(dnds)
-			AlexaApi.get('/api/np/list-media-sessions', function(code, body)
+			AlexaApi.get(AlexaApi.allSessionsPath(), function(code, body)
 				local playing = {}
+				local known = (code == 200)
 				local data = (code == 200) and AlexaJsonDecode(body or '') or nil
 				for _, sess in ipairs(type(data) == 'table' and type(data.mediaSessionList) == 'table' and data.mediaSessionList or {}) do
 					local np = type(sess) == 'table' and sess.nowPlayingData
@@ -3356,7 +3357,7 @@ function Agent.prepareAnnouncement(devs, text, go)
 							steps[#steps + 1] = { dev = d, kind = 'dnd', value = false }
 							dndOff = dndOff + 1
 						end
-						if (level > 0 and v and not playing[d.serial]) then
+						if (level > 0 and v and known and not playing[d.serial]) then -- music or unknown: leave it
 							if (not e.raised and v.volume < level) then e.raised, e.orig = true, v.volume end
 							if (e.raised and v.volume < level) then steps[#steps + 1] = { dev = d, kind = 'level', value = level } raised = raised + 1 end
 						end

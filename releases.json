@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2027.01.01.17",
+      "status": "beta",
+      "critical": false,
+      "published": "2027-01-01",
+      "stable_since": null,
+      "notes": "Fixed Capture What's Playing (HTTP 400) and Announcement Volume's check for Echos playing music. Agent 2027.01.01.16 only.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2027.01.01.16",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.17/alexa_account_agent.c4z",
+          "sha256": "18b84faf12eab400c9bd0b2ad334a6087682d20b29a31716391316d724fe7717"
+        }
+      }
+    },
+    {
       "version": "2027.01.01.16",
       "status": "beta",
       "critical": false,

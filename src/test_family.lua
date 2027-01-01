@@ -556,7 +556,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2027.01.01.15' and dot.DRIVER_VERSION == '2027.01.01.8' and show.DRIVER_VERSION == '2027.01.01.8', 'versions (agent 2027.01.01.15, Show and Echo Device 2027.01.01.8)')
+check(agent.DRIVER_VERSION == '2027.01.01.16' and dot.DRIVER_VERSION == '2027.01.01.8' and show.DRIVER_VERSION == '2027.01.01.8', 'versions (agent 2027.01.01.16, Show and Echo Device 2027.01.01.8)')
 do
 	local vc = show.Properties['Volume Control']
 	show.Properties['Volume Control'] = 'Fire TV Key' show.OnPropertyChanged('Volume Control')
@@ -1056,7 +1056,7 @@ do
 		'{"nowPlayingData":{"playerState":"PLAYING","infoText":{"title":"boom 97.3"},"provider":{"providerName":"iHeartRadio"}}},' ..
 		'{"nowPlayingData":{"playerState":"PLAYING","infoText":{"title":"Song","subText1":"A","subText2":"Album"},"provider":{"providerName":"Amazon Music"},"mediaReference":{"value":"{\\"content\\":{\\"metadataType\\":\\"ALBUM\\"}}"}}}]}'
 	agent.AlexaApi.get = function(path, cb)
-		if (path == '/api/np/list-media-sessions') then cb(200, sessions)
+		if (string.find(path, '^/api/np/list%-media%-sessions%?deviceSerialNumber=')) then cb(200, sessions)
 		elseif (path == '/api/entertainment/v1/screen') then cb(200, screen2)
 		elseif (string.find(path, 'contentToken=TOKA', 1, true)) then cb(200, recentBody)
 		elseif (string.find(path, 'contentToken=TOKM', 1, true)) then cb(200, am)
@@ -1191,7 +1191,7 @@ do
 		A.readDnd = function(cb) cb({}) end
 		A.send = function(dev, kind, value, pref, done) sets[#sets + 1] = dev.serial .. '=' .. value vols[dev.serial] = { volume = value } done(200) end
 		A.get = function(path, cb)
-			if (path == '/api/np/list-media-sessions' and dC) then cb(200, '{"mediaSessionList":[{"endpointList":[{"id":{"deviceSerialNumber":"' .. dC.serial .. '"}}],"nowPlayingData":{"playerState":"PLAYING"}}]}')
+			if (string.find(path, '^/api/np/list%-media%-sessions') and dC) then cb(200, '{"mediaSessionList":[{"endpointList":[{"id":{"deviceSerialNumber":"' .. dC.serial .. '"}}],"nowPlayingData":{"playerState":"PLAYING"}}]}')
 			else cb(200, '{"mediaSessionList":[]}') end
 		end
 		ap['Announcement Volume (Echos Without a Driver)'] = 50 ap['Use Announcement Volume (Echos Without a Driver)'] = 'On'
@@ -1205,6 +1205,15 @@ do
 		vols[dA.serial] = { volume = 20 }
 		agent.ExecuteCommand('Announce Text', { Text = 'Per echo', Echo = dA.label })
 		check(sets[1] == dA.serial .. '=35', 'announce volume: each Echo Device or Echo Show sets its own level: ' .. table.concat(sets, ','))
+		-- sessions can't be read: nobody is turned up (it might be playing music)
+		local realGet3 = A.get
+		A.get = function(path, cb) cb(400, '') end
+		advance(20000)
+		sets = {} agent.Agent.annVol = {}
+		vols[dA.serial] = { volume = 20 }
+		agent.ExecuteCommand('Announce Text', { Text = 'Unknown', Echo = dA.label })
+		check(#sets == 0, 'announce volume: when playback can\'t be read, the volume is left alone')
+		A.get = realGet3
 		-- Use Announcement Volume Off (sent as 0): the volume is left alone
 		agent.Agent.consumers[998].annVol = 0
 		advance(20000)

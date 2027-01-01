@@ -10,7 +10,7 @@ nav a{color:#2a5db0;text-decoration:none}.note{background:#f7f7f7;border-left:3p
 </head><body>
 <!-- Made by tools/docgen.py from doc.yaml, driver.xml and driver.lua. Edit doc.yaml, not this file. -->
 <h1>Alexa Account Agent</h1>
-<p class="meta">THEORY &middot; Steven Stogrin &middot; version 2027.01.01.15</p>
+<p class="meta">THEORY &middot; Steven Stogrin &middot; version 2027.01.01.16</p>
 <p>Holds the Amazon sign-in for every Echo driver in the project: <strong>Echo Show with FireTV</strong> and <strong>Echo Device</strong>. Add one agent, sign in once, and each Echo driver picks its Echo from a list.</p>
 <ul>
 <li>Every request to Amazon from the Echo drivers goes through the agent one at a time, so they are paced in one place.</li>
@@ -166,6 +166,7 @@ nav a{color:#2a5db0;text-decoration:none}.note{background:#f7f7f7;border-left:3p
 
 <h2 id="history">Version history</h2>
 <table><tr><th>Version</th><th>Changes</th></tr>
+<tr><td class="n">2027.01.01.16</td><td>Fixed: Capture What's Playing failed (Amazon answered 400), and Announcement Volume could not see which Echos were playing music, so it could turn up an Echo that was playing. The household's sessions are now read the way Amazon accepts them, and when they can't be read no Echo is turned up.</td></tr>
 <tr><td class="n">2027.01.01.15</td><td>New setting Use Announcement Volume (Echos Without a Driver), Off by default: announcements on Echos without a driver leave their volume alone unless it is On. A volume saved as 0 comes up as Off. The report's put-back line shows the level each Echo was turned up to.</td></tr>
 <tr><td class="n">2027.01.01.14</td><td>Announcement Volume moved to each Echo Device and Echo Show driver, so each Echo can have its own level. The agent's setting is now Announcement Volume (Echos Without a Driver), used only for Echos with no driver.</td></tr>
 <tr><td class="n">2027.01.01.13</td><td>Announcements can go to your own Alexa groups (not the agent's C4 groups or Amazon's automatic ones); a group speaks on its Echos as they are at that moment. Echos and groups are kept by id (shown as Name [id]), so a rename in the Alexa app breaks no programming or settings; names saved before still work. Linked Echo Device and Echo Show drivers follow their Echo when it is renamed. Live values remember a device's id, so a rename in Composer doesn't break them. Settings regrouped: Account (with Feedback Refresh and Amazon Traffic), Speaker Groups, Music, Captured Stations, Announcements.</td></tr>

@@ -1281,8 +1281,18 @@ function AlexaApi.captureParse(np)
 	return { name = name, provider = provider }, service
 end
 
+-- Every session in the household: Amazon wants one Echo named in the request
+-- (400 without), and the answer lists the sessions on every Echo.
+function AlexaApi.allSessionsPath()
+	for _, d in ipairs(Alexa.devices or {}) do
+		if (not d.group and d.serial and d.deviceType) then
+			return '/api/np/list-media-sessions?deviceSerialNumber=' .. tostring(d.serial) .. '&deviceType=' .. tostring(d.deviceType)
+		end
+	end
+	return '/api/np/list-media-sessions'
+end
 function AlexaApi.captureNow(max, done)
-	AlexaApi.get('/api/np/list-media-sessions', function(code, body)
+	AlexaApi.get(AlexaApi.allSessionsPath(), function(code, body)
 		local data = (code == 200) and jsonDecode(body or '') or nil
 		if (type(data) ~= 'table') then done(0, { 'Amazon did not answer (HTTP ' .. tostring(code) .. ')' }) return end
 		local rows, lines, added = AlexaApi.captured(), {}, 0
