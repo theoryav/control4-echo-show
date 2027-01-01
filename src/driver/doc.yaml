@@ -208,6 +208,7 @@ technical: |
   <li>Sign-in sharing: the Alexa Account Agent sends <code>ALEXA_SHARE_REQUEST</code> {AGENT_ID}; this driver answers <code>ALEXA_SHARE_TOKEN</code> {TOKEN, REGION} with <code>C4:SendToDevice</code>, only to a device running <code>alexa_account_agent.c4z</code>.</li>
   </ul>
 history:
+- '2027.01.01.8: DND Bypass moved under the Announcements header, with the other announcement settings. Nothing else changed.'
 - '2027.01.01.7: New setting Use Announcement Volume, Off by default: the Echo''s volume is left alone around announcements unless it is On (Announcement Volume shows only then). A volume saved as 0 comes up as Off. Needs Alexa Account Agent 2027.01.01.15.'
 - '2027.01.01.6: New setting Announcement Volume (default 50, 0 = off): this Echo''s own level for announcements. Announcement Volume is under its own Announcements header. Needs Alexa Account Agent 2027.01.01.14.'
 - '2027.01.01.5: Follows its Echo by id when the Echo is renamed in the Alexa app (Alexa Device updates by itself). Volume settings moved under their own Volume header. Needs Alexa Account Agent 2027.01.01.13.'

@@ -121,6 +121,7 @@ troubleshooting: |
   <li><strong>Volume or Do Not Disturb change failed</strong>: Amazon rejected one change. Control4 shows the Echo's real state again, and the next press tries again.</li>
   </ul>
 history:
+- '2027.01.01.8: DND Bypass moved under the Announcements header, with the other announcement settings. Nothing else changed.'
 - '2027.01.01.7: New setting Use Announcement Volume, Off by default: the Echo''s volume is left alone around announcements unless it is On (Announcement Volume shows only then). A volume saved as 0 comes up as Off. Needs Alexa Account Agent 2027.01.01.15.'
 - '2027.01.01.6: New setting Announcement Volume (default 50, 0 = off): this Echo''s own level for announcements. Settings regrouped: Set Volume When Room Turns On and Room On Volume moved under Room and Playback; Announcement Volume under its own Announcements header. Needs Alexa Account Agent 2027.01.01.14.'
 - '2027.01.01.5: Follows its Echo by id when the Echo is renamed in the Alexa app (Alexa Device updates by itself). Needs Alexa Account Agent 2027.01.01.13.'

@@ -4,8 +4,8 @@
 	<model>Echo Show 15 / 21 with Fire TV</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/10/2026 19:00</created>
-	<modified>01/01/2027 5:50 PM</modified>
-	<version>2027010107</version>
+	<modified>01/01/2027 5:55 PM</modified>
+	<version>2027010108</version>
 	<control>lua_gen</control>
 	<controlmethod>ip</controlmethod>
 	<driver>DriverWorks</driver>
@@ -394,16 +394,6 @@
 				<readonly>true</readonly>
 			</property>
 			<property>
-				<name>DND Bypass</name>
-				<type>LIST</type>
-				<items>
-					<item>Off</item>
-					<item>On</item>
-				</items>
-				<default>Off</default>
-				<readonly>false</readonly>
-			</property>
-			<property>
 				<name>Keypad LED On Color</name>
 				<type>COLOR_SELECTOR</type>
 				<default>255,0,0</default>
@@ -434,6 +424,16 @@
 				<minimum>0</minimum>
 				<maximum>100</maximum>
 				<default>50</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>DND Bypass</name>
+				<type>LIST</type>
+				<items>
+					<item>Off</item>
+					<item>On</item>
+				</items>
+				<default>Off</default>
 				<readonly>false</readonly>
 			</property>
 			<property>

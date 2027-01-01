@@ -10,7 +10,7 @@ nav a{color:#2a5db0;text-decoration:none}.note{background:#f7f7f7;border-left:3p
 </head><body>
 <!-- Made by tools/docgen.py from doc.yaml, driver.xml and driver.lua. Edit doc.yaml, not this file. -->
 <h1>Echo Show with FireTV</h1>
-<p class="meta">THEORY &middot; Steven Stogrin &middot; version 2027.01.01.7</p>
+<p class="meta">THEORY &middot; Steven Stogrin &middot; version 2027.01.01.8</p>
 <p>Controls an Amazon <strong>Echo Show 15</strong> or <strong>Echo Show 21</strong> as an always-on Control4 television.
 The built-in Fire TV is the TV's input, and Fire TV apps are launched through Control4 Universal Minidrivers bound to the driver's App inputs.</p>
 
@@ -143,12 +143,12 @@ The driver appears in your Amazon account as a registered device named "Control4
 <tr><td class="n"><b>Volume Level</b></td><td>Read-only</td><td></td><td>The volume Control4 shows (0-100).</td></tr>
 <tr class="grp"><td colspan="4">Do Not Disturb and Keypads</td></tr>
 <tr><td class="n"><b>Do Not Disturb</b></td><td>Read-only</td><td></td><td>On, Off, or Unknown before the first reading.</td></tr>
-<tr><td class="n"><b>DND Bypass</b></td><td>Off / On</td><td>Off</td><td>Off (default) or On. On: when an announcement from the Alexa Account Agent is made on this Echo while Do Not Disturb is on, Do Not Disturb is turned off just before it (and checked), then turned back on once the announcement is over, also after a failed announcement or an agent restart in between. The Do Not Disturb events, variable and keypad LED don't change while that happens. Off: an Echo on Do Not Disturb stays quiet (Alexa doesn't say announcements there).</td></tr>
 <tr><td class="n"><b>Keypad LED On Color</b></td><td>Color</td><td>255,0,0</td><td>LED colours for the Do Not Disturb and Mute button links (default red / off).</td></tr>
 <tr><td class="n"><b>Keypad LED Off Color</b></td><td>Color</td><td>0,0,0</td><td>LED colours for the Do Not Disturb and Mute button links (default red / off).</td></tr>
 <tr class="grp"><td colspan="4">Announcements</td></tr>
 <tr><td class="n"><b>Use Announcement Volume</b></td><td>Off / On</td><td>Off</td><td>Off (default) or On. On: for an announcement from the Alexa Account Agent this Echo is turned up to Announcement Volume and put back afterwards. Off: its volume is never read, set or put back around an announcement.</td></tr>
 <tr><td class="n"><b>Announcement Volume</b></td><td>0 to 100</td><td>50</td><td>Volume (1-100, default 50) this Echo is turned up to for announcements from the Alexa Account Agent, then put back. Only used while the Echo is quieter than this and not playing music; it goes back to its old volume once the announcement is over, unless someone changed the volume in the meantime. It never turns the Echo down. <i>Shown only when <b>Use Announcement Volume</b> is On.</i></td></tr>
+<tr><td class="n"><b>DND Bypass</b></td><td>Off / On</td><td>Off</td><td>Off (default) or On. On: when an announcement from the Alexa Account Agent is made on this Echo while Do Not Disturb is on, Do Not Disturb is turned off just before it (and checked), then turned back on once the announcement is over, also after a failed announcement or an agent restart in between. The Do Not Disturb events, variable and keypad LED don't change while that happens. Off: an Echo on Do Not Disturb stays quiet (Alexa doesn't say announcements there).</td></tr>
 <tr class="grp"><td colspan="4">Diagnostics</td></tr>
 <tr><td class="n"><b>Mini Apps</b></td><td>Read-only</td><td></td><td>The apps bound to App 1-25 and the package each launches.</td></tr>
 <tr><td class="n"><b>Last Commands Received</b></td><td>Read-only</td><td></td><td>The last 10 commands from Control4, newest first.</td></tr>
@@ -258,6 +258,7 @@ The driver appears in your Amazon account as a registered device named "Control4
 
 <h2 id="history">Version history</h2>
 <table><tr><th>Version</th><th>Changes</th></tr>
+<tr><td class="n">2027.01.01.8</td><td>DND Bypass moved under the Announcements header, with the other announcement settings. Nothing else changed.</td></tr>
 <tr><td class="n">2027.01.01.7</td><td>New setting Use Announcement Volume, Off by default: the Echo's volume is left alone around announcements unless it is On (Announcement Volume shows only then). A volume saved as 0 comes up as Off. Needs Alexa Account Agent 2027.01.01.15.</td></tr>
 <tr><td class="n">2027.01.01.6</td><td>New setting Announcement Volume (default 50, 0 = off): this Echo's own level for announcements. Announcement Volume is under its own Announcements header. Needs Alexa Account Agent 2027.01.01.14.</td></tr>
 <tr><td class="n">2027.01.01.5</td><td>Follows its Echo by id when the Echo is renamed in the Alexa app (Alexa Device updates by itself). Volume settings moved under their own Volume header. Needs Alexa Account Agent 2027.01.01.13.</td></tr>

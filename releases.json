@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2027.01.01.16",
+      "status": "beta",
+      "critical": false,
+      "published": "2027-01-01",
+      "stable_since": null,
+      "notes": "DND Bypass moved under the Announcements header on the Echo Device and Echo Show. Nothing else changed. Echo Device and Echo Show 2027.01.01.8 (use with Alexa Account Agent 2027.01.01.15).",
+      "files": {
+        "echo_device.c4z": {
+          "version": "2027.01.01.8",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.16/echo_device.c4z",
+          "sha256": "606b385408c85c54f48f039707b3fcb8f6624cac66a1b2f65e5df4045b2b99a0"
+        },
+        "echo_show_firetv.c4z": {
+          "version": "2027.01.01.8",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.16/echo_show_firetv.c4z",
+          "sha256": "5ab84fcd7e5620c4a654f4e71062c72c452afd730a99ed0f60e067924e0a6e6c"
+        }
+      }
+    },
+    {
       "version": "2027.01.01.15",
       "status": "beta",
       "critical": false,
