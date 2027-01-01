@@ -46,6 +46,7 @@ properties:
   Volume Method: Auto (default), Direct or Routine.
   Volume Level: The volume Control4 shows (0-100).
   Do Not Disturb: On, Off, or Unknown before the first reading.
+  DND Bypass: 'Off (default) or On. On: when an announcement from the Alexa Account Agent is made on this Echo while Do Not Disturb is on, Do Not Disturb is turned off just before it (and checked), then turned back on once the announcement is over, also after a failed announcement or an agent restart in between. The Do Not Disturb events, variable and keypad LED don''t change while that happens. Off: an Echo on Do Not Disturb stays quiet (Alexa doesn''t say announcements there).'
   Keypad LED On Color: LED colours for the keypad button links.
   Keypad LED Off Color: LED colours for the keypad button links.
   Last Commands Received: The last 10 commands from Control4.
@@ -117,6 +118,7 @@ troubleshooting: |
   <li><strong>Volume or Do Not Disturb change failed</strong>: Amazon rejected one change. Control4 shows the Echo's real state again, and the next press tries again.</li>
   </ul>
 history:
+- '2027.01.01.4: New setting DND Bypass under Do Not Disturb: announcements from the Alexa Account Agent get through Do Not Disturb, which is turned back on afterwards. Settings regrouped under their own headers: Volume, Room and Playback, Night Mode, Do Not Disturb (saved values are kept). Needs Alexa Account Agent 2027.01.01.12.'
 - '2027.01.01.3: Settings that only matter when another setting turns them on are hidden until it does: the room playback settings on Volume Only, Room On Volume while Set Volume When Room Turns On is Off, the night settings while Night Mode is Off, and Stable Days while Automatic Updates is Off.'
 - '2027.01.01.2: Documentation: Turn Room Off After Pause says plainly that a room set to 0 still goes off with its group. Nothing else changed.'
 - '2027.01.01.1: New setting Turn Room Off After Pause (minutes), default 10, 0 = off. Rooms playing together all go off on the shortest timer. Needs Alexa Account Agent 2027.01.01.1.'

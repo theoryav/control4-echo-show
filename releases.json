@@ -2,6 +2,31 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2027.01.01.12",
+      "status": "beta",
+      "critical": false,
+      "published": "2027-01-01",
+      "stable_since": null,
+      "notes": "Announcements: Announcement Volume turns quiet Echos up and puts the volume back; DND Bypass on each Echo driver lets announcements through Do Not Disturb and turns it back on; Test Announcement takes a typed Echo name. Echo Device settings grouped under headers. Agent 2027.01.01.12, Echo Device and Echo Show 2027.01.01.4.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2027.01.01.12",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.12/alexa_account_agent.c4z",
+          "sha256": "ade84a48d21e18009094e47d691a8a9671b685d5ea991ef7900094d56328335b"
+        },
+        "echo_device.c4z": {
+          "version": "2027.01.01.4",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.12/echo_device.c4z",
+          "sha256": "588ddbb9de3000f44541c23e412bf4ec3930f349ebe6b206de53bebf88c06734"
+        },
+        "echo_show_firetv.c4z": {
+          "version": "2027.01.01.4",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.12/echo_show_firetv.c4z",
+          "sha256": "9b2d6dd35bb77534d2c050edfaf6c79895fd2d3992be56bf4ecfa4ca5c7336cb"
+        }
+      }
+    },
+    {
       "version": "2027.01.01.11",
       "status": "beta",
       "critical": false,

@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2027.01.01.3'
+DRIVER_VERSION = '2027.01.01.4'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -831,7 +831,7 @@ end
 
 AlexaLink.setup({
 	label = chosenLabel,
-	helloExtra = function() return { HAS_SIGNIN = ownSignIn() and 'Yes' or 'No' } end,
+	helloExtra = function() return { HAS_SIGNIN = ownSignIn() and 'Yes' or 'No', DND_BYPASS = (Properties['DND Bypass'] == 'On') and 'Yes' or 'No' } end,
 	onDevices = onAgentDevices,
 	onState = function(entry, dnd)
 		if (AccountMode() ~= 'agent') then return end
@@ -1108,6 +1108,7 @@ end
 function OnPropertyChanged(strProperty)
 	local value = Properties[strProperty]
 	if (strProperty == 'Volume Control') then hideOldSignInProperties() end
+	if (strProperty == 'DND Bypass') then pcall(AlexaLink.hello) end
 	if (strProperty == 'Debug Mode') then
 		SetDebug(value)
 	elseif (strProperty == 'Pairing PIN') then

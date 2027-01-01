@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2027.01.01.11'
+DRIVER_VERSION = '2027.01.01.12'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -185,6 +185,10 @@ local function stateFor(label, vols, dnds)
 	local v = vols and vols[dev.serial]
 	local d = dnds and dnds[dev.serial]
 	if (dev.group) then v, d = groupState(dev, vols, dnds) end
+	-- changed for an announcement: keep telling the drivers what it was
+	local ann = Agent.annVol and Agent.annVol[dev.serial]
+	if (ann and ann.dnd) then d = true end
+	if (ann and ann.raised and v) then v = { volume = ann.orig, muted = v.muted } end
 	return {
 		LABEL = label,
 		VOLUME = v and tostring(v.volume) or '',
@@ -2875,7 +2879,7 @@ function AgentReport()
 		'Room usage      : ' .. (function() local l = Usage.reportLines() return (#l > 0) and (table.concat(l, ', ') .. ' (music playing with the room on, last ' .. Usage.days .. ' days)') or 'none' end)(),
 		'Room cleanup    : ' .. tostring(Agent.cleanupNote or 'nothing turned off yet') .. ' (rooms on an Echo Device source with nothing playing, after ' .. Agent.ROOM_CLEANUP_S .. ' s)',
 		'Room on resume  : ' .. tostring(Agent.resumeNote or 'nothing yet'),
-		'Announcements   : ' .. tostring(#Agent.announcements()) .. ' saved | last: ' .. tostring(Agent.announceNote or 'none'),
+		'Announcements   : ' .. tostring(#Agent.announcements()) .. ' saved | volume ' .. (Agent.announceLevel() > 0 and Agent.announceLevel() or 'left alone') .. ' | last: ' .. tostring(Agent.announceNote or 'none') .. ' | put back: ' .. tostring(Agent.annRestoreNote or 'none'),
 		'Captured        : ' .. tostring(#AlexaApi.captured()) .. ' station(s) | My Likes and My Soundtrack: ' .. AlexaApi.placement() .. ' | last capture: ' .. tostring(Agent.captureNote or 'none'),
 		'Dropout resume  : ' .. (Agent.resumeMinutes() > 0 and ('within ' .. Agent.resumeMinutes() .. ' min') or 'off') .. ' | ' .. tostring(Agent.resume.note or 'nothing yet'),
 		'Screen test     : ' .. tostring(Agent.screenTest or 'not run') .. ' (stop uses: ' .. Agent.HOME_WAY .. ')',
@@ -2956,7 +2960,7 @@ function ExecuteCommand(strCommand, tParams)
 			if (label == '' or label == 'none') then label = nil end
 			Agent.consumers[id] = { label = label, seen = os.time(), np = (tParams.NP == 'Yes'),
 				src = tonumber(tParams.SRC), spk = tonumber(tParams.SPK), room = tonumber(tParams.ROOM),
-				pauseOff = tonumber(tParams.PAUSE_OFF) or 0 }
+				pauseOff = tonumber(tParams.PAUSE_OFF) or 0, dndBypass = (tParams.DND_BYPASS == 'Yes') }
 			updateCounts()
 			Agent.peersSent = nil
 			Agent.broadcastPeers()
@@ -3003,7 +3007,9 @@ function ExecuteCommand(strCommand, tParams)
 		elseif (strCommand == 'ALEXA_ANNOUNCE') then Agent.announce(tParams.TEXT, tParams.ECHO)
 		elseif (strCommand == 'TEST_ANNOUNCEMENT') then
 			local n = tonumber(tParams.Announcement) or 1
-			Agent.announce(Properties['Announcement ' .. n], Properties['Test Announcement Echo'] or Agent.ALL_ECHOS, function(_, note) print('Test Announcement: ' .. note) end)
+			local typed = tostring(tParams['Echo name (blank: Test Announcement Echo setting)'] or ''):gsub('^%s+', ''):gsub('%s+$', '')
+			local echo = (typed ~= '') and typed or (Properties['Test Announcement Echo'] or Agent.ALL_ECHOS)
+			Agent.announce(Properties['Announcement ' .. n], echo, function(_, note) print('Test Announcement: ' .. note) end)
 		elseif (strCommand == 'CAPTURE_NOW') then Agent.capture(function(_, lines) print('Capture What\'s Playing: ' .. table.concat(lines, ' | ')) end)
 		else
 			dbg('unhandled command: %s', tostring(strCommand))
@@ -3129,16 +3135,182 @@ function Agent.announce(text, echo, cb)
 	local gaps = (#missing > 0) and (' (not found: ' .. table.concat(missing, ', ') .. ')') or ''
 	if (string.len(text) > 250) then text = string.sub(text, 1, 250) end
 	local devs = {}
-	echo = tostring(echo or '')
-	for _, d in ipairs(Alexa.devices or {}) do
-		if (not d.group and d.serial and (echo == '' or echo == Agent.ALL_ECHOS or d.label == echo)) then devs[#devs + 1] = d end
+	echo = tostring(echo or ''):gsub('^%s+', ''):gsub('%s+$', '')
+	if (string.lower(echo) == string.lower(Agent.ALL_ECHOS)) then echo = Agent.ALL_ECHOS end
+	for _, d in ipairs(Alexa.devices or {}) do -- a typed name matches in any case
+		if (not d.group and d.serial and (echo == '' or echo == Agent.ALL_ECHOS or string.lower(tostring(d.label)) == string.lower(echo))) then devs[#devs + 1] = d end
 	end
 	if (#devs == 0) then fin(false, 'no Echo found for "' .. echo .. '"') return end
 	local where = (echo == '' or echo == Agent.ALL_ECHOS) and ('all ' .. #devs .. ' Echos') or echo
-	AlexaApi.announce(devs, text, function(code)
-		local ok = code and code >= 200 and code < 300
-		fin(ok, string.format('"%s" on %s: HTTP %s%s', text, where, tostring(code), gaps))
+	Agent.prepareAnnouncement(devs, text, function(raisedNote)
+		AlexaApi.announce(devs, text, function(code)
+			local ok = code and code >= 200 and code < 300
+			fin(ok, string.format('"%s" on %s: HTTP %s%s%s', text, where, tostring(code), gaps, raisedNote or ''))
+		end)
 	end)
+end
+
+--[[
+	Before and after an announcement, for each chosen Echo:
+	  Announcement Volume (0 = leave volumes alone): an Echo quieter than that
+	  level and not playing music is turned up to it, and goes back to its old
+	  volume afterwards unless someone changed the volume in the meantime. It only
+	  ever turns an Echo up, never down.
+	  DND Bypass (set on each Echo Device / Echo Show driver, Off by default): an
+	  Echo with Do Not Disturb on has it turned off (and checked) before the
+	  announcement, and on again afterwards, always, also after a failed
+	  announcement. With it Off, or for an Echo with no driver, an Echo on Do Not
+	  Disturb is left alone.
+	"Afterwards" is once the announcement should be over (chime plus about 80 ms
+	a character). A second announcement before the first is over keeps what the
+	first saved and moves the put-back later. What was changed is kept in
+	PersistData, so a restart in between still puts it back. While changed, the
+	Echo drivers keep being told the old volume and Do Not Disturb on, so their
+	Do Not Disturb events and keypad LEDs don't react.
+]]
+Agent.annVol = Agent.annVol or {}
+function Agent.announceLevel()
+	return math.max(0, math.min(100, math.floor(tonumber(Properties['Announcement Volume']) or 0)))
+end
+-- DND Bypass is set per Echo, on its Echo Device or Echo Show driver
+function Agent.dndBypass(serial)
+	for _, c in pairs(Agent.consumers) do
+		local d = c.label and Agent.devs[c.label]
+		if (c.dndBypass and d and d.serial == serial) then return true end
+	end
+	return false
+end
+function Agent.anyBypass()
+	for _, c in pairs(Agent.consumers) do if (c.dndBypass) then return true end end
+	return false
+end
+local function annSave()
+	PersistData = PersistData or {}
+	local keep = {}
+	for serial, e in pairs(Agent.annVol) do keep[serial] = { orig = e.orig, level = e.level, raised = e.raised, dnd = e.dnd, deviceType = e.deviceType, label = e.label } end
+	PersistData.annRestore = keep
+end
+function Agent.annDurationMs(text)
+	return math.max(6000, 5000 + 80 * string.len(tostring(text or '')))
+end
+function Agent.prepareAnnouncement(devs, text, go)
+	local level = Agent.announceLevel()
+	if (level <= 0 and not Agent.anyBypass()) then go(nil) return end
+	AlexaApi.readVolumes(function(vols)
+		AlexaApi.readDnd(function(dnds)
+			AlexaApi.get('/api/np/list-media-sessions', function(code, body)
+				local playing = {}
+				local data = (code == 200) and AlexaJsonDecode(body or '') or nil
+				for _, sess in ipairs(type(data) == 'table' and type(data.mediaSessionList) == 'table' and data.mediaSessionList or {}) do
+					local np = type(sess) == 'table' and sess.nowPlayingData
+					if (type(np) == 'table' and np.playerState == 'PLAYING') then
+						for _, ep in ipairs(type(sess.endpointList) == 'table' and sess.endpointList or {}) do
+							if (type(ep) == 'table' and type(ep.id) == 'table' and ep.id.deviceSerialNumber) then playing[ep.id.deviceSerialNumber] = true end
+							for _, m in ipairs(type(ep) == 'table' and type(ep.memberList) == 'table' and ep.memberList or {}) do
+								if (type(m) == 'table' and m.deviceSerialNumber) then playing[m.deviceSerialNumber] = true end
+							end
+						end
+					end
+				end
+				local steps, raised, dndOff, skipped = {}, 0, 0, 0
+				local untilMs = AlexaNowMs() + Agent.annDurationMs(text)
+				for _, d in ipairs(devs) do
+					local v = type(vols) == 'table' and vols[d.serial] or nil
+					local dndOn = type(dnds) == 'table' and dnds[d.serial] == true
+					local e = Agent.annVol[d.serial]
+					local override = Agent.dndBypass(d.serial)
+					if (dndOn and not override and not (e and e.dnd)) then
+						skipped = skipped + 1 -- on Do Not Disturb: it won't speak, leave it alone
+					else
+						if (e == nil) then
+							e = { level = level, deviceType = d.deviceType, label = d.label }
+						end
+						e.untilMs = math.max(e.untilMs or 0, untilMs) -- a second announcement keeps what the first saved
+						if (dndOn and override and not e.dnd) then
+							e.dnd = true
+							steps[#steps + 1] = { dev = d, kind = 'dnd', value = false }
+							dndOff = dndOff + 1
+						end
+						if (level > 0 and v and not playing[d.serial]) then
+							if (not e.raised and v.volume < level) then e.raised, e.orig = true, v.volume end
+							if (e.raised and v.volume < level) then steps[#steps + 1] = { dev = d, kind = 'level', value = level } raised = raised + 1 end
+						end
+						if (e.raised or e.dnd) then Agent.annVol[d.serial] = e end
+					end
+				end
+				annSave()
+				local i = 0
+				local function nextStep()
+					i = i + 1
+					local st = steps[i]
+					if (st == nil) then
+						local function done(check)
+							Agent.scheduleRestore()
+							go(string.format(' (turned up: %d, Do Not Disturb off: %d%s, left alone: %d)', raised, dndOff, check or '', skipped))
+						end
+						if (dndOff == 0) then done() return end
+						AlexaApi.readDnd(function(after) -- check it really is off
+							local still = 0
+							for serial, e in pairs(Agent.annVol) do if (e.dnd and type(after) == 'table' and after[serial]) then still = still + 1 end end
+							done(still > 0 and (', still on: ' .. still) or ', checked')
+						end)
+						return
+					end
+					AlexaApi.send({ serial = st.dev.serial, deviceType = st.dev.deviceType }, st.kind, st.value, 'Auto', function() nextStep() end)
+				end
+				nextStep()
+			end)
+		end)
+	end)
+end
+function Agent.scheduleRestore()
+	if (Agent.restoreTimer) then pcall(function() Agent.restoreTimer:Cancel() end) Agent.restoreTimer = nil end
+	local soonest
+	for _, e in pairs(Agent.annVol) do if (soonest == nil or (e.untilMs or 0) < soonest) then soonest = e.untilMs or 0 end end
+	if (soonest == nil) then return end
+	local wait = math.max(500, soonest - AlexaNowMs())
+	Agent.restoreTimer = C4:SetTimer(wait, function() Agent.restoreTimer = nil pcall(Agent.restoreVolumes) end)
+end
+function Agent.restoreVolumes()
+	local now = AlexaNowMs()
+	local due = {}
+	for serial, e in pairs(Agent.annVol) do if ((e.untilMs or 0) <= now) then due[serial] = e end end
+	if (next(due) == nil) then Agent.scheduleRestore() return end
+	AlexaApi.readVolumes(function(vols)
+		local notes = {}
+		for serial, e in pairs(due) do
+			Agent.annVol[serial] = nil
+			local name = tostring(e.label or serial:sub(-2))
+			if (e.dnd) then
+				AlexaApi.send({ serial = serial, deviceType = e.deviceType }, 'dnd', true, 'Auto', function() end)
+				notes[#notes + 1] = name .. ' Do Not Disturb back on'
+			end
+			if (e.raised) then
+				local v = type(vols) == 'table' and vols[serial]
+				if (v and v.volume == e.level) then
+					AlexaApi.send({ serial = serial, deviceType = e.deviceType }, 'level', e.orig, 'Auto', function() end)
+					notes[#notes + 1] = name .. ' volume back to ' .. tostring(e.orig)
+				else
+					notes[#notes + 1] = name .. ' volume left (changed meanwhile)'
+				end
+			end
+		end
+		annSave()
+		Agent.annRestoreNote = os.date('%H:%M:%S') .. ' ' .. table.concat(notes, ', ')
+		Agent.scheduleRestore()
+	end)
+end
+-- after a restart: what was changed before it is put back once the Echos are read
+function Agent.resumeRestore()
+	local kept = PersistData and PersistData.annRestore
+	if (type(kept) ~= 'table') then return end
+	for serial, e in pairs(kept) do
+		if (Agent.annVol[serial] == nil) then
+			Agent.annVol[serial] = { orig = tonumber(e.orig), level = tonumber(e.level), raised = e.raised, dnd = e.dnd,
+				deviceType = e.deviceType, label = e.label, untilMs = AlexaNowMs() + 20000 }
+		end
+	end
+	Agent.scheduleRestore()
 end
 
 -- Test Announcement Echo: All Echos + each Echo (a property, because Composer
@@ -3290,6 +3462,7 @@ function OnDriverLateInit()
 		AgentSaveToken()
 	end
 	AgentShowSince()
+	pcall(Agent.resumeRestore)
 	Agent.showAnnouncements()
 	Agent.showCaptured()
 	if (Agent.purgeTimer) then Agent.purgeTimer:Cancel() end

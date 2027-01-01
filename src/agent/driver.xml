@@ -4,8 +4,8 @@
 	<model>Amazon Alexa account</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/30/2026 19:00</created>
-	<modified>01/01/2027 13:50</modified>
-	<version>2027010111</version>
+	<modified>01/01/2027 1:40 PM</modified>
+	<version>2027010112</version>
 	<control>lua_gen</control>
 	<controlmethod>IP</controlmethod>
 	<driver>DriverWorks</driver>
@@ -263,6 +263,14 @@
 				<readonly>false</readonly>
 			</property>
 			<property>
+				<name>Announcement Volume</name>
+				<type>RANGED_INTEGER</type>
+				<minimum>0</minimum>
+				<maximum>100</maximum>
+				<default>50</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
 				<name>Test Announcement Echo</name>
 				<type>DYNAMIC_LIST</type>
 				<readonly>false</readonly>
@@ -393,6 +401,11 @@
 						<minimum>1</minimum>
 						<maximum>10</maximum>
 						<default>1</default>
+					</param>
+					<param>
+						<name>Echo name (blank: Test Announcement Echo setting)</name>
+						<type>STRING</type>
+						<default></default>
 					</param>
 				</params>
 			</action>

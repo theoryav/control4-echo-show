@@ -4,8 +4,8 @@
 	<model>Amazon Echo (no Fire TV)</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/30/2026 19:00</created>
-	<modified>01/01/2027 12:40</modified>
-	<version>2027010103</version>
+	<modified>01/01/2027 1:40 PM</modified>
+	<version>2027010104</version>
 	<control>lua_gen</control>
 	<controlmethod>ip</controlmethod>
 	<driver>DriverWorks</driver>
@@ -69,6 +69,56 @@
 				<readonly>false</readonly>
 			</property>
 			<property>
+				<name>Volume Controls</name>
+				<type>LIST</type>
+				<items>
+					<item>This Echo Only</item>
+					<item>All Echos Playing Together</item>
+				</items>
+				<default>This Echo Only</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Volume Method</name>
+				<type>LIST</type>
+				<items>
+					<item>Auto</item>
+					<item>Direct</item>
+					<item>Routine</item>
+				</items>
+				<default>Auto</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Volume Level</name>
+				<type>STRING</type>
+				<default>unknown</default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Set Volume When Room Turns On</name>
+				<type>LIST</type>
+				<items>
+					<item>Off</item>
+					<item>On</item>
+				</items>
+				<default>Off</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Room On Volume</name>
+				<type>RANGED_INTEGER</type>
+				<minimum>0</minimum>
+				<maximum>100</maximum>
+				<default>30</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Header Room</name>
+				<type>LABEL</type>
+				<default>Room and Playback</default>
+			</property>
+			<property>
 				<name>Control Mode</name>
 				<type>LIST</type>
 				<items>
@@ -117,22 +167,9 @@
 				<readonly>false</readonly>
 			</property>
 			<property>
-				<name>Set Volume When Room Turns On</name>
-				<type>LIST</type>
-				<items>
-					<item>Off</item>
-					<item>On</item>
-				</items>
-				<default>Off</default>
-				<readonly>false</readonly>
-			</property>
-			<property>
-				<name>Room On Volume</name>
-				<type>RANGED_INTEGER</type>
-				<minimum>0</minimum>
-				<maximum>100</maximum>
-				<default>30</default>
-				<readonly>false</readonly>
+				<name>Header Night Mode</name>
+				<type>LABEL</type>
+				<default>Night Mode</default>
 			</property>
 			<property>
 				<name>Night Mode</name>
@@ -165,33 +202,6 @@
 				<readonly>false</readonly>
 			</property>
 			<property>
-				<name>Volume Controls</name>
-				<type>LIST</type>
-				<items>
-					<item>This Echo Only</item>
-					<item>All Echos Playing Together</item>
-				</items>
-				<default>This Echo Only</default>
-				<readonly>false</readonly>
-			</property>
-			<property>
-				<name>Volume Method</name>
-				<type>LIST</type>
-				<items>
-					<item>Auto</item>
-					<item>Direct</item>
-					<item>Routine</item>
-				</items>
-				<default>Auto</default>
-				<readonly>false</readonly>
-			</property>
-			<property>
-				<name>Volume Level</name>
-				<type>STRING</type>
-				<default>unknown</default>
-				<readonly>true</readonly>
-			</property>
-			<property>
 				<name>Header Do Not Disturb</name>
 				<type>LABEL</type>
 				<default>Do Not Disturb and Keypads</default>
@@ -201,6 +211,16 @@
 				<type>STRING</type>
 				<default>Unknown</default>
 				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>DND Bypass</name>
+				<type>LIST</type>
+				<items>
+					<item>Off</item>
+					<item>On</item>
+				</items>
+				<default>Off</default>
+				<readonly>false</readonly>
 			</property>
 			<property>
 				<name>Keypad LED On Color</name>

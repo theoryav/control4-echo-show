@@ -531,7 +531,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2027.01.01.11' and dot.DRIVER_VERSION == '2027.01.01.3' and show.DRIVER_VERSION == '2027.01.01.3', 'versions (agent 2027.01.01.11, Show and Echo Device 2027.01.01.3)')
+check(agent.DRIVER_VERSION == '2027.01.01.12' and dot.DRIVER_VERSION == '2027.01.01.4' and show.DRIVER_VERSION == '2027.01.01.4', 'versions (agent 2027.01.01.12, Show and Echo Device 2027.01.01.4)')
 do
 	local vc = show.Properties['Volume Control']
 	show.Properties['Volume Control'] = 'Fire TV Key' show.OnPropertyChanged('Volume Control')
@@ -1070,6 +1070,7 @@ do
 	agent.Agent.showCaptured()
 	-- announcements
 	for i = 1, 10 do ap['Announcement ' .. i] = '' end
+	ap['Announcement Volume'] = 0
 	agent.Agent.showAnnouncements()
 	check(at['Announcement 1'] == 0 and at['Announcement 2'] == 1, 'announce: only the first field shows while all are empty')
 	ap['Announcement 1'] = 'Dinner is ready' agent.OnPropertyChanged('Announcement 1')
@@ -1096,12 +1097,82 @@ do
 	ap['Test Announcement Echo'] = echos[2]
 	agent.ExecuteCommand('LUA_ACTION', { ACTION = 'TEST_ANNOUNCEMENT', Announcement = '1' })
 	check(sent and sent.text == 'Dinner is ready' and sent.n == 1 and sent.first == echos[2], 'announce: Test Announcement says the chosen field on the Echo picked in Test Announcement Echo')
+	sent = nil
+	agent.ExecuteCommand('LUA_ACTION', { ACTION = 'TEST_ANNOUNCEMENT', Announcement = '1', ['Echo name (blank: Test Announcement Echo setting)'] = ' ' .. string.upper(echos[3] or echos[2]) })
+	check(sent and sent.n == 1 and sent.first == (echos[3] or echos[2]), 'announce: an Echo name typed in Test Announcement wins over the setting, any case')
 	-- values from other drivers in the text
 	agent.C4.GetDeviceVariables = function(_, id) if (id == 712) then return { ['1001'] = { name = 'PROBE_TEMP', value = '195.50' }, ['1002'] = { name = 'STATE', value = 'Cooking' } } end end
 	agent.C4.GetProjectItems = function() return '<item><id>712</id><name>Traeger Grill</name><type>6</type></item><item><id>5</id><name>Kitchen</name></item>' end
 	agent.ExecuteCommand('Announce Text', { Text = 'The brisket is at {Traeger Grill:PROBE_TEMP} degrees, {712:1002}, {Nope:X}', Echo = 'All Echos' })
 	check(sent.text == 'The brisket is at 195.5 degrees, Cooking, unknown' and string.find(agent.Agent.announceNote, 'not found: Nope:X', 1, true),
 		'announce: {device:variable} filled from other drivers by name or number: ' .. tostring(sent.text))
+	-- announcement volume: quiet idle Echos turned up, then back
+	do
+		local devsAll = {}
+		for _, d in ipairs(agent.Alexa.devices or {}) do if (not d.group and d.serial) then devsAll[#devsAll + 1] = d end end
+		local dA, dB, dC = devsAll[1], devsAll[2], devsAll[3]
+		local vols = { [dA.serial] = { volume = 20 }, [dB.serial] = { volume = 70 } }
+		if (dC) then vols[dC.serial] = { volume = 10 } end
+		local realRV, realRD, realSend, realGet2 = A.readVolumes, A.readDnd, A.send, A.get
+		local sets = {}
+		A.readVolumes = function(cb) cb(vols) end
+		A.readDnd = function(cb) cb({}) end
+		A.send = function(dev, kind, value, pref, done) sets[#sets + 1] = dev.serial .. '=' .. value vols[dev.serial] = { volume = value } done(200) end
+		A.get = function(path, cb)
+			if (path == '/api/np/list-media-sessions' and dC) then cb(200, '{"mediaSessionList":[{"endpointList":[{"id":{"deviceSerialNumber":"' .. dC.serial .. '"}}],"nowPlayingData":{"playerState":"PLAYING"}}]}')
+			else cb(200, '{"mediaSessionList":[]}') end
+		end
+		ap['Announcement Volume'] = 50
+		agent.Agent.annVol = {}
+		agent.ExecuteCommand('Announce Text', { Text = 'Hello there', Echo = 'All Echos' })
+		check(sets[1] == dA.serial .. '=50' and #sets == 1, 'announce volume: only a quiet Echo not playing music is turned up (not louder ones, not one playing): ' .. table.concat(sets, ','))
+		check(agent.Agent.annVol[dA.serial] and agent.Agent.annVol[dA.serial].orig == 20 and agent.PersistData.annRestore[dA.serial].orig == 20, 'announce volume: old volume kept, also across a restart')
+		-- a second announcement before the first is over keeps the first saved volume
+		agent.ExecuteCommand('Announce Text', { Text = 'Again', Echo = 'All Echos' })
+		check(agent.Agent.annVol[dA.serial].orig == 20, 'announce volume: a second announcement keeps the original volume')
+		advance(20000)
+		check(sets[#sets] == dA.serial .. '=20' and agent.Agent.annVol[dA.serial] == nil and next(agent.PersistData.annRestore) == nil, 'announce volume: put back when it is over: ' .. table.concat(sets, ','))
+		-- changed meanwhile: left alone
+		sets = {}
+		agent.ExecuteCommand('Announce Text', { Text = 'Hi', Echo = 'All Echos' })
+		vols[dA.serial] = { volume = 35 }
+		advance(20000)
+		check(#sets == 1 and string.find(agent.Agent.annRestoreNote, 'changed meanwhile', 1, true), 'announce volume: not put back when someone changed it meanwhile')
+		-- restart with a saved volume
+		sets = {}
+		vols[dA.serial] = { volume = 50 }
+		agent.Agent.annVol = {}
+		agent.PersistData.annRestore = { [dA.serial] = { orig = 15, level = 50, raised = true, deviceType = dA.deviceType } }
+		agent.Agent.resumeRestore()
+		advance(25000)
+		check(sets[1] == dA.serial .. '=15', 'announce volume: a restart in between still puts the volume back')
+		-- DND Bypass: Do Not Disturb off before, back on after; drivers keep seeing it on
+		sets = {}
+		agent.Agent.annVol = {}
+		vols[dA.serial] = { volume = 60 }
+		local dnd = { [dA.serial] = true }
+		A.readDnd = function(cb) local c = {} for k, v in pairs(dnd) do c[k] = v end cb(c) end
+		local realSend2 = A.send
+		A.send = function(dev, kind, value, pref, done) sets[#sets + 1] = dev.serial .. ':' .. kind .. '=' .. tostring(value) if (kind == 'dnd') then dnd[dev.serial] = value end done(200) end
+		local function setBypass(on) for _, c in pairs(agent.Agent.consumers) do c.dndBypass = false end
+			for _, c in pairs(agent.Agent.consumers) do if (c.label == dA.label) then c.dndBypass = on end end end
+		local hasConsumer = false
+		for _, c in pairs(agent.Agent.consumers) do if (c.label == dA.label) then hasConsumer = true end end
+		if (not hasConsumer) then agent.Agent.consumers[999] = { label = dA.label } end
+		setBypass(false)
+		agent.ExecuteCommand('Announce Text', { Text = 'Quiet', Echo = dA.label })
+		check(#sets == 0, 'DND Bypass Off: an Echo on Do Not Disturb is left alone')
+		setBypass(true)
+		agent.ExecuteCommand('Announce Text', { Text = 'Loud', Echo = dA.label })
+		check(sets[1] == dA.serial .. ':dnd=false' and string.find(agent.Agent.announceNote, 'checked', 1, true), 'DND Bypass: Do Not Disturb turned off and checked before the announcement: ' .. table.concat(sets, ','))
+		check(agent.PersistData.annRestore[dA.serial].dnd == true, 'DND Bypass: kept across a restart')
+		advance(20000)
+		check(sets[#sets] == dA.serial .. ':dnd=true' and dnd[dA.serial] == true, 'DND Bypass: Do Not Disturb back on afterwards: ' .. table.concat(sets, ','))
+		setBypass(false) agent.Agent.consumers[999] = nil
+		A.send = realSend2
+		ap['Announcement Volume'] = 0
+		A.readVolumes, A.readDnd, A.send, A.get = realRV, realRD, realSend, realGet2
+	end
 	A.announce = realAnn
 	ap['Announcement 1'] = ''
 	agent.AlexaApi.get = realGet
