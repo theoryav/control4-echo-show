@@ -1312,6 +1312,34 @@ function AlexaApi.captureNow(max, done)
 	end)
 end
 
+-- Announcement: typed text that Alexa says on one or more Echos (the routine
+-- announcement step). devs = { {serial, deviceType}, ... }. done(code)
+function AlexaApi.announce(devs, text, done, retried)
+	withSession(function(ok)
+		if (not ok) then done(nil) return end
+		local _, r = region()
+		local targets = {}
+		for _, d in ipairs(devs) do
+			targets[#targets + 1] = string.format('{"deviceSerialNumber":"%s","deviceTypeId":"%s"}', jsonEscape(tostring(d.serial)), jsonEscape(tostring(d.deviceType)))
+		end
+		local t = jsonEscape(text)
+		local cid = jsonEscape(tostring(Alexa.customerId))
+		local payload = string.format('{"expireAfter":"PT5S","content":[{"locale":"%s","display":{"title":"Control4","body":"%s"},"speak":{"type":"text","value":"%s"}}],' ..
+			'"target":{"customerId":"%s","devices":[%s]},"customerId":"%s"}', r.locale, t, t, cid, table.concat(targets, ','), cid)
+		local node = '{"@type":"com.amazon.alexa.behaviors.model.OpaquePayloadOperationNode","type":"AlexaAnnouncement","skillId":"amzn1.ask.1p.routines.messaging","operationPayload":' .. payload .. '}'
+		local seq = '{"@type":"com.amazon.alexa.behaviors.model.Sequence","startNode":{"@type":"com.amazon.alexa.behaviors.model.ParallelNode","nodesToExecute":[' .. node .. ']}}'
+		local body = '{"behaviorId":"PREVIEW","sequenceJson":"' .. jsonEscape(seq) .. '","status":"ENABLED"}'
+		alexaRequest('POST', alexaBase() .. '/api/behaviors/preview', body, webHeaders(true), function(code, _, responses)
+			if ((code == 401 or code == 403) and not retried) then
+				Alexa.session = nil
+				AlexaApi.announce(devs, text, done, true)
+				return
+			end
+			done(code, retryAfterMs(responses))
+		end, true)
+	end)
+end
+
 -- Play music on one Echo by name from a music service, the routine music step
 -- (checked with Amazon first, as the Alexa app does when a routine is saved).
 -- done(code)

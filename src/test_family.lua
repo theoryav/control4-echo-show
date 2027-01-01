@@ -531,7 +531,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2027.01.01.6' and dot.DRIVER_VERSION == '2027.01.01.3' and show.DRIVER_VERSION == '2027.01.01.3', 'versions (agent 2027.01.01.6, Show and Echo Device 2027.01.01.3)')
+check(agent.DRIVER_VERSION == '2027.01.01.7' and dot.DRIVER_VERSION == '2027.01.01.3' and show.DRIVER_VERSION == '2027.01.01.3', 'versions (agent 2027.01.01.7, Show and Echo Device 2027.01.01.3)')
 do
 	local vc = show.Properties['Volume Control']
 	show.Properties['Volume Control'] = 'Fire TV Key' show.OnPropertyChanged('Volume Control')
@@ -1068,6 +1068,31 @@ do
 	check(#A.captured() == 1 and ap['Captured Station 1'] == 'boom 97.3' and at['Captured Station 2'] == 1, 'captured: clearing a field removes it and the rest move up')
 	agent.PersistData.capturedRows = nil
 	agent.Agent.showCaptured()
+	-- announcements
+	for i = 1, 10 do ap['Announcement ' .. i] = '' end
+	agent.Agent.showAnnouncements()
+	check(at['Announcement 1'] == 0 and at['Announcement 2'] == 1, 'announce: only the first field shows while all are empty')
+	ap['Announcement 1'] = 'Dinner is ready' agent.OnPropertyChanged('Announcement 1')
+	check(at['Announcement 2'] == 0 and at['Announcement 3'] == 1, 'announce: filling one shows the next field')
+	local echos = agent.GetCommandParamList('Announce', 'Echo')
+	local saved = agent.GetCommandParamList('Announce', 'Announcement')
+	check(echos[1] == 'All Echos' and #echos > 1 and saved[1] == 'Dinner is ready' and #saved == 1, 'announce: programming lists All Echos + each Echo, and the saved announcements')
+	local realAnn, sent = A.announce, nil
+	A.announce = function(devs, text, done) sent = { n = #devs, text = text, first = devs[1] and devs[1].label } done(200) end
+	agent.ExecuteCommand('Announce', { Announcement = 'Dinner is ready', Echo = 'All Echos' })
+	local all = sent and sent.n
+	check(sent and sent.text == 'Dinner is ready' and all == #echos - 1, 'announce: All Echos speaks on every Echo (not groups)')
+	agent.ExecuteCommand('Announce Text', { Text = 'Hello', Echo = echos[2] })
+	check(sent.text == 'Hello' and sent.n == 1 and sent.first == echos[2], 'announce: typed text on one Echo')
+	agent.ExecuteCommand('ALEXA_ANNOUNCE', { TEXT = 'Water the plants', ECHO = '' })
+	check(sent.text == 'Water the plants' and sent.n == all, 'announce: other drivers can send ALEXA_ANNOUNCE (no Echo = all)')
+	sent = nil
+	agent.ExecuteCommand('LUA_ACTION', { ACTION = 'TEST_ANNOUNCEMENT', Announcement = '2', Echo = 'All Echos' })
+	check(sent == nil and string.find(tostring(agent.Agent.announceNote), 'empty', 1, true), 'announce: an empty announcement is not sent')
+	agent.ExecuteCommand('LUA_ACTION', { ACTION = 'TEST_ANNOUNCEMENT', Announcement = '1', Echo = 'All Echos' })
+	check(sent and sent.text == 'Dinner is ready', 'announce: Test Announcement says the chosen field')
+	A.announce = realAnn
+	ap['Announcement 1'] = ''
 	agent.AlexaApi.get = realGet
 
 	-- device: Browse and SelectItem from the Navigator

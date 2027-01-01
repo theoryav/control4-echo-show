@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2027.01.01.7",
+      "status": "beta",
+      "critical": false,
+      "published": "2027-01-01",
+      "stable_since": null,
+      "notes": "Agent only: everything in 2027.01.01.6 (Capture What's Playing, Captured Stations, placement setting) plus Announcements: saved typed text Alexa says on one Echo or all (Announce / Announce Text commands, Test Announcement action, ALEXA_ANNOUNCE for other drivers).",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2027.01.01.7",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.7/alexa_account_agent.c4z",
+          "sha256": "7986f04ad3fc35c346d8b2a0457336a5b187cdb6952be2625044d2decd6b345c"
+        }
+      }
+    },
+    {
       "version": "2027.01.01.6",
       "status": "beta",
       "critical": false,

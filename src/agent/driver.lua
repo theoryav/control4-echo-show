@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2027.01.01.6'
+DRIVER_VERSION = '2027.01.01.7'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -2874,6 +2874,7 @@ function AgentReport()
 		'Room usage      : ' .. (function() local l = Usage.reportLines() return (#l > 0) and (table.concat(l, ', ') .. ' (music playing with the room on, last ' .. Usage.days .. ' days)') or 'none' end)(),
 		'Room cleanup    : ' .. tostring(Agent.cleanupNote or 'nothing turned off yet') .. ' (rooms on an Echo Device source with nothing playing, after ' .. Agent.ROOM_CLEANUP_S .. ' s)',
 		'Room on resume  : ' .. tostring(Agent.resumeNote or 'nothing yet'),
+		'Announcements   : ' .. tostring(#Agent.announcements()) .. ' saved | last: ' .. tostring(Agent.announceNote or 'none'),
 		'Captured        : ' .. tostring(#AlexaApi.captured()) .. ' station(s) | My Likes and My Soundtrack: ' .. AlexaApi.placement() .. ' | last capture: ' .. tostring(Agent.captureNote or 'none'),
 		'Dropout resume  : ' .. (Agent.resumeMinutes() > 0 and ('within ' .. Agent.resumeMinutes() .. ' min') or 'off') .. ' | ' .. tostring(Agent.resume.note or 'nothing yet'),
 		'Screen test     : ' .. tostring(Agent.screenTest or 'not run') .. ' (stop uses: ' .. Agent.HOME_WAY .. ')',
@@ -2996,6 +2997,12 @@ function ExecuteCommand(strCommand, tParams)
 		elseif (strCommand == 'GROUP_TIMING_TEST') then print(AgentGroupTest())
 		elseif (strCommand == 'MOVE_MUSIC') then print(AgentMoveMusic())
 		elseif (strCommand == 'PURGE_C4_GROUPS') then C4Groups.purge(true, function(m) print(m) end)
+		elseif (strCommand == 'Announce') then Agent.announce(tParams.Announcement, tParams.Echo)
+		elseif (strCommand == 'Announce Text') then Agent.announce(tParams.Text, tParams.Echo)
+		elseif (strCommand == 'ALEXA_ANNOUNCE') then Agent.announce(tParams.TEXT, tParams.ECHO)
+		elseif (strCommand == 'TEST_ANNOUNCEMENT') then
+			local n = tonumber(tParams.Announcement) or 1
+			Agent.announce(Properties['Announcement ' .. n], tParams.Echo, function(_, note) print('Test Announcement: ' .. note) end)
 		elseif (strCommand == 'CAPTURE_NOW') then Agent.capture(function(_, lines) print('Capture What\'s Playing: ' .. table.concat(lines, ' | ')) end)
 		else
 			dbg('unhandled command: %s', tostring(strCommand))
@@ -3038,6 +3045,70 @@ function Agent.capture(cb)
 	end)
 end
 
+-- Announcements: fixed fields "Announcement 1".."N"; the next empty one shows
+-- once the one before it is filled in.
+Agent.ANNOUNCE_MAX = 10
+Agent.ALL_ECHOS = 'All Echos'
+function Agent.showAnnouncements()
+	local prevFilled = true
+	for i = 1, Agent.ANNOUNCE_MAX do
+		local name = 'Announcement ' .. i
+		local filled = tostring(Properties[name] or '') ~= ''
+		pcall(function() C4:SetPropertyAttribs(name, (filled or prevFilled) and 0 or 1) end)
+		prevFilled = filled
+	end
+end
+function Agent.announcements()
+	local list = {}
+	for i = 1, Agent.ANNOUNCE_MAX do
+		local t = tostring(Properties['Announcement ' .. i] or ''):gsub('^%s+', ''):gsub('%s+$', '')
+		if (t ~= '') then list[#list + 1] = t end
+	end
+	return list
+end
+-- Echos on the account (not groups), by label
+function Agent.echoLabels()
+	local labels = {}
+	for _, d in ipairs(Alexa.devices or {}) do
+		if (not d.group and d.label and d.serial) then labels[#labels + 1] = d.label end
+	end
+	table.sort(labels)
+	return labels
+end
+-- Say text on one Echo (by label) or on every Echo on the account.
+function Agent.announce(text, echo, cb)
+	text = tostring(text or ''):gsub('^%s+', ''):gsub('%s+$', '')
+	local function fin(ok, note)
+		Agent.announceNote = os.date('%H:%M:%S') .. ' ' .. note
+		dbg('announcement: %s', Agent.announceNote)
+		if (cb) then cb(ok, note) end
+	end
+	if (text == '') then fin(false, 'nothing to say (empty announcement)') return end
+	if (string.len(text) > 250) then text = string.sub(text, 1, 250) end
+	local devs = {}
+	echo = tostring(echo or '')
+	for _, d in ipairs(Alexa.devices or {}) do
+		if (not d.group and d.serial and (echo == '' or echo == Agent.ALL_ECHOS or d.label == echo)) then devs[#devs + 1] = d end
+	end
+	if (#devs == 0) then fin(false, 'no Echo found for "' .. echo .. '"') return end
+	local where = (echo == '' or echo == Agent.ALL_ECHOS) and ('all ' .. #devs .. ' Echos') or echo
+	AlexaApi.announce(devs, text, function(code)
+		local ok = code and code >= 200 and code < 300
+		fin(ok, string.format('"%s" on %s: HTTP %s', text, where, tostring(code)))
+	end)
+end
+
+function GetCommandParamList(commandName, paramName)
+	if (paramName == 'Echo') then
+		local list = { Agent.ALL_ECHOS }
+		for _, l in ipairs(Agent.echoLabels()) do list[#list + 1] = l end
+		return list
+	elseif (paramName == 'Announcement') then
+		return Agent.announcements()
+	end
+	return {}
+end
+
 function OnPropertyChanged(strProperty)
 	local value = Properties[strProperty]
 	if (strProperty == 'Debug Mode') then
@@ -3060,6 +3131,8 @@ function OnPropertyChanged(strProperty)
 		AgentStartPoll()
 	elseif (strProperty == 'Amazon Traffic') then
 		AgentSetPaused(value == 'Paused')
+	elseif (string.match(strProperty, '^Announcement %d+$')) then
+		Agent.showAnnouncements()
 	elseif (string.match(strProperty, '^Captured Station (%d+)$')) then
 		Agent.capturedEdited(tonumber(string.match(strProperty, '(%d+)$')))
 	end
@@ -3160,6 +3233,7 @@ function OnDriverLateInit()
 		AgentSaveToken()
 	end
 	AgentShowSince()
+	Agent.showAnnouncements()
 	Agent.showCaptured()
 	if (Agent.purgeTimer) then Agent.purgeTimer:Cancel() end
 	Agent.purgeTimer = C4:SetTimer(6 * 3600 * 1000, function() pcall(C4Groups.purge, false) end, true)
