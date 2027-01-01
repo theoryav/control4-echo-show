@@ -106,6 +106,8 @@ local function newDriver(id, dir, file, persist)
 	function C4:url() return newUrl() end
 	function C4:SetTimer(ms, fn, rep) return T_set(ms, fn, rep) end
 	function C4:UpdateProperty(k, v) env.Properties[k] = v end
+	env.attribs = {}
+	function C4:SetPropertyAttribs(k, v) env.attribs[k] = v end
 	function C4:UpdatePropertyList(k, list, v) env.Properties[k] = v env.lists = env.lists or {} env.lists[k] = list end
 	function C4:SendToProxy(b, cmd, params, kind) env.notes[#env.notes + 1] = { b = b, cmd = cmd, params = params } end
 	function C4:GetDeviceID() return id end
@@ -529,7 +531,16 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2027.01.01.2' and dot.DRIVER_VERSION == '2027.01.01.2' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2027.01.01.2, Show .24, Echo Device 2027.01.01.2)')
+check(agent.DRIVER_VERSION == '2027.01.01.3' and dot.DRIVER_VERSION == '2027.01.01.3' and show.DRIVER_VERSION == '2027.01.01.3', 'versions (all 2027.01.01.3)')
+do
+	local vc = show.Properties['Volume Control']
+	show.Properties['Volume Control'] = 'Fire TV Key' show.OnPropertyChanged('Volume Control')
+	check(show.attribs['Volume Step'] == 1 and show.attribs['Volume Method'] == 1, 'hidden: Show volume settings hidden unless Volume Control is Alexa Cloud')
+	show.Properties['Volume Control'] = 'Alexa Cloud' show.OnPropertyChanged('Volume Control')
+	check(show.attribs['Volume Step'] == 0 and show.attribs['Volume Method'] == 0, 'hidden: Show volume settings shown on Alexa Cloud')
+	show.Properties['Volume Control'] = vc show.OnPropertyChanged('Volume Control')
+	check(agent.attribs['Stable Days'] == 1, 'hidden: agent Stable Days hidden while Automatic Updates is Off')
+end
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -1119,6 +1130,29 @@ do
 		local on1 = props['Night Mode']
 		w.ExecuteCommand('Night Mode', { State = 'Toggle' })
 		check(on1 == 'On' and props['Night Mode'] == 'Off', 'night: programming command On and Toggle')
+		-- settings that only matter when another setting turns them on are hidden
+		local a = w.attribs
+		check(a['Night Volume'] == 1 and a['Night Mode Start'] == 1 and a['Night Mode End'] == 1, 'hidden: night settings hidden when Night Mode turns Off')
+		w.ExecuteCommand('NIGHT_MODE_ON', {})
+		check(a['Night Volume'] == 0 and a['Night Mode Start'] == 0 and a['Night Mode End'] == 0, 'hidden: night settings shown when Night Mode turns On')
+		props['Night Mode'] = 'Off' w.OnPropertyChanged('Night Mode')
+		check(a['Night Volume'] == 1, 'hidden: night settings hidden again from the property')
+		props['Set Volume When Room Turns On'] = 'On' w.OnPropertyChanged('Set Volume When Room Turns On')
+		check(a['Room On Volume'] == 0, 'hidden: Room On Volume shown when Set Volume When Room Turns On is On')
+		props['Set Volume When Room Turns On'] = 'Off' w.OnPropertyChanged('Set Volume When Room Turns On')
+		check(a['Room On Volume'] == 1, 'hidden: Room On Volume hidden when it is Off')
+		local mode = props['Control Mode']
+		props['Control Mode'] = 'Volume Only' w.OnPropertyChanged('Control Mode')
+		check(a['Room Follows Echo'] == 1 and a['When Room Turns Off'] == 1 and a['When Room Turns On'] == 1 and a['Turn Room Off After Pause (minutes)'] == 1,
+			'hidden: room playback settings hidden on Volume Only')
+		props['Control Mode'] = 'Volume and Playback' w.OnPropertyChanged('Control Mode')
+		check(a['Room Follows Echo'] == 0 and a['When Room Turns Off'] == 0 and a['When Room Turns On'] == 0 and a['Turn Room Off After Pause (minutes)'] == 0,
+			'hidden: room playback settings shown on Volume and Playback')
+		props['Control Mode'] = mode w.OnPropertyChanged('Control Mode')
+		props['Automatic Updates'] = 'On' w.OnPropertyChanged('Automatic Updates')
+		check(a['Stable Days'] == 0, 'hidden: Stable Days shown when Automatic Updates is On')
+		props['Automatic Updates'] = 'Off' w.OnPropertyChanged('Automatic Updates')
+		check(a['Stable Days'] == 1, 'hidden: Stable Days hidden when Automatic Updates is Off')
 	end
 
 	-- For You: first row is Now Playing when Resume Music is set

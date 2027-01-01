@@ -2,6 +2,31 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2027.01.01.3",
+      "status": "beta",
+      "critical": false,
+      "published": "2027-01-01",
+      "stable_since": null,
+      "notes": "Settings that only matter when another setting turns them on are hidden until it does (Echo Device: room playback settings on Volume Only, Room On Volume, night settings; Echo Show: Alexa volume settings unless Volume Control is Alexa Cloud; all: Stable Days while Automatic Updates is Off).",
+      "files": {
+        "echo_show_firetv.c4z": {
+          "version": "2027.01.01.3",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.3/echo_show_firetv.c4z",
+          "sha256": "e76eda618afbecfc2bc2f271f227398e8eed15f1aa97a52208b2941fd11b285f"
+        },
+        "echo_device.c4z": {
+          "version": "2027.01.01.3",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.3/echo_device.c4z",
+          "sha256": "4f5f060f148e0436cec74211030b4ba255fd6c9ba96954be69fc33eaae35ef01"
+        },
+        "alexa_account_agent.c4z": {
+          "version": "2027.01.01.3",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.3/alexa_account_agent.c4z",
+          "sha256": "e8bc5e4607974e76cf44d4f2ff7919adb498b07f4d1542c5048429651f4b3157"
+        }
+      }
+    },
+    {
       "version": "2027.01.01.2",
       "status": "beta",
       "critical": false,

@@ -113,8 +113,8 @@ properties:
   Reselect Room Source: Off (default). Turn On only if the remote stops working inside an app launched from a minidriver. The Echo Show is then reselected as the room source so keys reach this driver directly.
   Alexa Account: 'Where the Amazon sign-in is: the Alexa Account Agent, this driver (before the hand-over), or none.'
   Alexa Account Agent: The agent this driver found and its state (connected, not signed in...). There is one agent per project and it is found by itself.
-  Alexa Region: Only shown while this driver still holds its own sign-in from an earlier version. Hidden once the agent has it.
-  Alexa Refresh Token: Only shown while this driver still holds its own sign-in from an earlier version. Hidden once the agent has it.
+  Alexa Region: The Amazon site of a sign-in this driver still holds from an earlier version. Hidden once the agent has it.
+  Alexa Refresh Token: Where an earlier version kept its own Amazon sign-in. The sign-in now moves to the Alexa Account Agent.
   Volume Refresh: 'How often the driver reads the Echo''s volume while the room is on: Off, 15, 30 (default) or 60 seconds.'
   Alexa Device: Drop-down of the Echo devices on the Amazon account (Echo, Echo Show, Echo Studio), filled in after sign-in. Choose this Echo Show. The choice is remembered. If the chosen device is removed from the account, the first Echo Show is used and Alexa Status says so.
   Volume Step: 'Volume change per press: 1, 2, 5 (default) or 10.'
@@ -126,6 +126,12 @@ properties:
   Keypad LED Off Color: LED colours for the Do Not Disturb and Mute button links (default red / off).
   Mini Apps: The apps bound to App 1-25 and the package each launches.
   Last Commands Received: The last 10 commands from Control4, newest first.
+shown_when:
+  Alexa Refresh Token: "an earlier version is installed (this version always hides it)"
+  Alexa Region: "this driver still holds its own Amazon sign-in (before the Alexa Account Agent takes it)"
+  Volume Refresh: "<b>Volume Control</b> is Alexa Cloud and this driver still holds its own Amazon sign-in"
+  Volume Step: "<b>Volume Control</b> is Alexa Cloud"
+  Volume Method: "<b>Volume Control</b> is Alexa Cloud"
 actions:
   Toggle Do Not Disturb: Turns the Echo's Do Not Disturb on or off.
   Show Pairing PIN on Echo: Starts pairing. Wakes the remote service and asks the Echo to show a PIN.
@@ -198,6 +204,7 @@ technical: |
   <li>Sign-in sharing: the Alexa Account Agent sends <code>ALEXA_SHARE_REQUEST</code> {AGENT_ID}; this driver answers <code>ALEXA_SHARE_TOKEN</code> {TOKEN, REGION} with <code>C4:SendToDevice</code>, only to a device running <code>alexa_account_agent.c4z</code>.</li>
   </ul>
 history:
+- '2027.01.01.3: Settings that only matter when another setting turns them on are hidden until it does: Volume Step and Volume Method unless Volume Control is Alexa Cloud, and Stable Days while Automatic Updates is Off.'
 - '2026.12.30.24: The Navigator remote shows only the buttons that work on an Echo Show: arrows and OK, Home, Back, Menu, Play/Pause, Rewind and Fast Forward. Channel, colour and other unused buttons are no longer offered there. Composer may need to refresh, or the driver re-added, for the Navigator to pick up the new layout.'
 - '2026.12.30.19: New action Toggle Do Not Disturb. Updater 1.2.0: Current Version shows the release status.'
 - '2026.12.30.4: Alexa Account Agent is now a read-only line showing the agent found and its state. The report shows whether this driver still keeps its own sign-in.'

@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.30.24'
+DRIVER_VERSION = '2027.01.01.3'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -642,11 +642,18 @@ local function accountText()
 	return 'None - add the Alexa Account Agent'
 end
 
+-- Settings that only matter when another setting turns them on are hidden
+-- until it does (C4:SetPropertyAttribs: 0 shows, 1 hides). The old sign-in
+-- settings show only while this driver still holds its own Amazon sign-in;
+-- the Alexa volume settings only when Volume Control is Alexa Cloud.
 local function hideOldSignInProperties()
-	local hide = (ownSignIn() == nil) and 1 or 0
+	local own = (ownSignIn() ~= nil)
+	local cloud = (Properties['Volume Control'] == 'Alexa Cloud')
 	pcall(function() C4:SetPropertyAttribs('Alexa Refresh Token', 1) end)
-	pcall(function() C4:SetPropertyAttribs('Alexa Region', hide) end)
-	pcall(function() C4:SetPropertyAttribs('Volume Refresh', hide) end)
+	pcall(function() C4:SetPropertyAttribs('Alexa Region', own and 0 or 1) end)
+	pcall(function() C4:SetPropertyAttribs('Volume Refresh', (own and cloud) and 0 or 1) end)
+	pcall(function() C4:SetPropertyAttribs('Volume Step', cloud and 0 or 1) end)
+	pcall(function() C4:SetPropertyAttribs('Volume Method', cloud and 0 or 1) end)
 end
 
 AlexaHost.appName = 'Control4 Echo Show'
@@ -1100,6 +1107,7 @@ end
 
 function OnPropertyChanged(strProperty)
 	local value = Properties[strProperty]
+	if (strProperty == 'Volume Control') then hideOldSignInProperties() end
 	if (strProperty == 'Debug Mode') then
 		SetDebug(value)
 	elseif (strProperty == 'Pairing PIN') then
