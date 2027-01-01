@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2027.01.01.23'
+DRIVER_VERSION = '2027.01.01.24'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -3075,7 +3075,19 @@ function Agent.showCaptured()
 		local text = c and c.name or ''
 		if (Properties[name] ~= text) then C4:UpdateProperty(name, text) end
 		pcall(function() C4:SetPropertyAttribs(name, c and 0 or 1) end)
+		local mname = name .. ' Play Method'
+		local m = c and AlexaApi.playMethod(c) or AlexaApi.METHOD_VOICE
+		if (Properties[mname] ~= m) then C4:UpdateProperty(mname, m) end
+		pcall(function() C4:SetPropertyAttribs(mname, c and 0 or 1) end)
 	end
+end
+-- Each station's own play method (Voice Request / Saved Request), kept with it.
+function Agent.methodEdited(i)
+	local v = Properties['Captured Station ' .. i .. ' Play Method']
+	for _, c in ipairs(AlexaApi.captured()) do
+		if (c.slot == i) then c.method = (v == AlexaApi.METHOD_SAVED) and AlexaApi.METHOD_SAVED or AlexaApi.METHOD_VOICE break end
+	end
+	Agent.showCaptured()
 end
 -- Field numbers are fixed: clearing one leaves it empty (hidden), the others
 -- keep their numbers; editing one renames the row (what plays doesn't change).
@@ -3147,7 +3159,11 @@ function Agent.playStation(station, echo, cb)
 		AlexaApi.playCaptured(dev, c, function(code)
 			if (code and code >= 200 and code < 300) then
 				local rooms = Agent.roomsOn(dev)
-				fin(string.format('Play Captured Station: "%s" started on %s (HTTP %s)%s', tostring(c.name), tostring(dev.label), tostring(code), rooms))
+				if (AlexaApi.playMethod(c) == AlexaApi.METHOD_VOICE) then
+					fin(string.format('Play Captured Station: %s%s; checking what started...', tostring(AlexaApi.lastVoice), rooms))
+				else
+					fin(string.format('Play Captured Station: "%s" started on %s by Saved Request (HTTP %s)%s', tostring(c.name), tostring(dev.label), tostring(code), rooms))
+				end
 			elseif (code ~= 404) then fin(string.format('Play Captured Station: "%s" on %s: Error: Amazon refused it (HTTP %s); play it again and capture it again', tostring(c.name), tostring(dev.label), tostring(code))) end
 		end)
 	end)
@@ -3668,6 +3684,8 @@ function OnPropertyChanged(strProperty)
 		Agent.showAnnouncements()
 	elseif (string.match(strProperty, '^Captured Station (%d+)$')) then
 		Agent.capturedEdited(tonumber(string.match(strProperty, '(%d+)$')))
+	elseif (string.match(strProperty, '^Captured Station %d+ Play Method$')) then
+		Agent.methodEdited(tonumber(string.match(strProperty, '(%d+)')))
 	end
 end
 

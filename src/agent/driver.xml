@@ -4,8 +4,8 @@
 	<model>Amazon Alexa account</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/30/2026 19:00</created>
-	<modified>01/01/2027 7:40 PM</modified>
-	<version>2027010123</version>
+	<modified>01/01/2027 8:05 PM</modified>
+	<version>2027010124</version>
 	<control>lua_gen</control>
 	<controlmethod>IP</controlmethod>
 	<driver>DriverWorks</driver>
@@ -182,9 +182,29 @@
 				<readonly>false</readonly>
 			</property>
 			<property>
+				<name>Captured Station 1 Play Method</name>
+				<type>LIST</type>
+				<items>
+					<item>Voice Request</item>
+					<item>Saved Request</item>
+				</items>
+				<default>Voice Request</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
 				<name>Captured Station 2</name>
 				<type>STRING</type>
 				<default></default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Captured Station 2 Play Method</name>
+				<type>LIST</type>
+				<items>
+					<item>Voice Request</item>
+					<item>Saved Request</item>
+				</items>
+				<default>Voice Request</default>
 				<readonly>false</readonly>
 			</property>
 			<property>
@@ -194,9 +214,29 @@
 				<readonly>false</readonly>
 			</property>
 			<property>
+				<name>Captured Station 3 Play Method</name>
+				<type>LIST</type>
+				<items>
+					<item>Voice Request</item>
+					<item>Saved Request</item>
+				</items>
+				<default>Voice Request</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
 				<name>Captured Station 4</name>
 				<type>STRING</type>
 				<default></default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Captured Station 4 Play Method</name>
+				<type>LIST</type>
+				<items>
+					<item>Voice Request</item>
+					<item>Saved Request</item>
+				</items>
+				<default>Voice Request</default>
 				<readonly>false</readonly>
 			</property>
 			<property>
@@ -206,9 +246,29 @@
 				<readonly>false</readonly>
 			</property>
 			<property>
+				<name>Captured Station 5 Play Method</name>
+				<type>LIST</type>
+				<items>
+					<item>Voice Request</item>
+					<item>Saved Request</item>
+				</items>
+				<default>Voice Request</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
 				<name>Captured Station 6</name>
 				<type>STRING</type>
 				<default></default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Captured Station 6 Play Method</name>
+				<type>LIST</type>
+				<items>
+					<item>Voice Request</item>
+					<item>Saved Request</item>
+				</items>
+				<default>Voice Request</default>
 				<readonly>false</readonly>
 			</property>
 			<property>
@@ -218,9 +278,29 @@
 				<readonly>false</readonly>
 			</property>
 			<property>
+				<name>Captured Station 7 Play Method</name>
+				<type>LIST</type>
+				<items>
+					<item>Voice Request</item>
+					<item>Saved Request</item>
+				</items>
+				<default>Voice Request</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
 				<name>Captured Station 8</name>
 				<type>STRING</type>
 				<default></default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Captured Station 8 Play Method</name>
+				<type>LIST</type>
+				<items>
+					<item>Voice Request</item>
+					<item>Saved Request</item>
+				</items>
+				<default>Voice Request</default>
 				<readonly>false</readonly>
 			</property>
 			<property>
@@ -230,9 +310,29 @@
 				<readonly>false</readonly>
 			</property>
 			<property>
+				<name>Captured Station 9 Play Method</name>
+				<type>LIST</type>
+				<items>
+					<item>Voice Request</item>
+					<item>Saved Request</item>
+				</items>
+				<default>Voice Request</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
 				<name>Captured Station 10</name>
 				<type>STRING</type>
 				<default></default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Captured Station 10 Play Method</name>
+				<type>LIST</type>
+				<items>
+					<item>Voice Request</item>
+					<item>Saved Request</item>
+				</items>
+				<default>Voice Request</default>
 				<readonly>false</readonly>
 			</property>
 			<property>

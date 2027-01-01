@@ -556,7 +556,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2027.01.01.23' and dot.DRIVER_VERSION == '2027.01.01.9' and show.DRIVER_VERSION == '2027.01.01.8', 'versions (agent 2027.01.01.23, Echo Device 2027.01.01.9, Show 2027.01.01.8)')
+check(agent.DRIVER_VERSION == '2027.01.01.24' and dot.DRIVER_VERSION == '2027.01.01.9' and show.DRIVER_VERSION == '2027.01.01.8', 'versions (agent 2027.01.01.24, Echo Device 2027.01.01.9, Show 2027.01.01.8)')
 do
 	local vc = show.Properties['Volume Control']
 	show.Properties['Volume Control'] = 'Fire TV Key' show.OnPropertyChanged('Volume Control')
@@ -1099,6 +1099,11 @@ do
 	local ap, at = agent.Properties, agent.attribs
 	check(#A.captured() == 2 and ap['Captured Station 1'] == 'Road Trip' and ap['Captured Station 2'] == 'boom 97.3' and at['Captured Station 2'] == 0 and at['Captured Station 3'] == 1,
 		'capture: every playlist or station playing is added, one field each, the rest hidden: ' .. table.concat(capLines or {}, ' | '))
+	check(ap['Captured Station 1 Play Method'] == 'Voice Request' and at['Captured Station 1 Play Method'] == 0 and at['Captured Station 3 Play Method'] == 1, 'play method: each station shows its method, Voice Request by default; hidden for empty fields')
+	-- the tests below use the saved request; Voice Request is tested after them
+	ap['Captured Station 1 Play Method'] = 'Saved Request' agent.OnPropertyChanged('Captured Station 1 Play Method')
+	ap['Captured Station 2 Play Method'] = 'Saved Request' agent.OnPropertyChanged('Captured Station 2 Play Method')
+	check(A.captured()[1].method == 'Saved Request' and A.captured()[2].method == 'Saved Request', 'play method: the choice is kept with the station')
 	agent.Agent.capture(function(added, lines) capLines = lines end)
 	check(#A.captured() == 2 and string.find(table.concat(capLines, ' '), 'already captured', 1, true), 'capture: the same station is not added twice')
 	-- captured again with a new request from Recently Played: refreshed in place (same field and id), also after a rename
@@ -1183,6 +1188,33 @@ do
 	run(50)
 	check(played == nil and string.find(tostring(ap['Capture Status']), 'no longer captured', 1, true), 'play station: a cleared station plays nothing and Capture Status says why')
 	A.playItem = realPI
+	-- Voice Request: typed to Alexa in words, with the type and service; a group is named
+	do
+		local realTC, typed = A.textCommand, {}
+		A.textCommand = function(dev, text, done) typed[#typed + 1] = { dev = dev, text = text } done(200) end
+		ap['Captured Station 2 Play Method'] = 'Voice Request' agent.OnPropertyChanged('Captured Station 2 Play Method')
+		boomRow.kind, boomRow.title = 'STATION', 'boom 97.3'
+		agent.ExecuteCommand('Play Captured Station', { Station = st[1], Echo = pe[1] })
+		run(50)
+		check(#typed == 1 and typed[1].text == 'play boom 97.3 station from iHeartRadio', 'voice: Play Captured Station types the words a person would say: ' .. tostring(typed[1] and typed[1].text))
+		check(string.find(tostring(ap['Capture Status']), 'Voice Request "play boom 97.3 station from iHeartRadio"', 1, true), 'voice: Capture Status shows what was sent')
+		local g = { group = true, name = 'Upstairs', label = 'Upstairs (group)', serial = 'G1', members = { { serial = 'M1', deviceType = 'T1' } } }
+		typed = {}
+		A.playCaptured(g, boomRow, function() end)
+		check(typed[1] and typed[1].dev.serial == 'M1' and typed[1].text == 'play boom 97.3 station from iHeartRadio on Upstairs', 'voice: for a group, typed on one of its Echos, naming the group')
+		local rr = { name = 'Road Trip Mix', title = 'Road Trip', kind = 'PLAYLIST', provider = 'AMAZON_MUSIC' }
+		check(A.voicePhrase(rr) == 'play Road Trip playlist from Amazon Music', 'voice: uses Amazon\'s original title, not a renamed one')
+		-- For You row with Voice Request
+		ap['My Likes and My Soundtrack'] = 'Off'
+		local vtop
+		A.browse('', function(_, l) vtop = l end)
+		local vrow
+		for _, e in ipairs(vtop) do if (e.title == 'Boom') then vrow = e end end
+		typed = {}
+		A.playItem({ serial = 'E9', deviceType = 'T9' }, vrow and vrow.id, function() end)
+		check(vrow and string.sub(vrow.id, 1, 1) == 'v' and typed[1] and typed[1].dev.serial == 'E9', 'voice: the For You row uses Voice Request too')
+		A.textCommand = realTC
+	end
 	agent.PersistData.capturedRows = nil
 	agent.Agent.showCaptured()
 	-- announcements
@@ -2484,7 +2516,10 @@ do
 			local missing = {}
 			local function need(name)
 				local base = name and name:match('^(.-) %d+$') -- numbered fields are documented once (Name 1..N)
-				if (name and not name:find('^Header') and not doc:find(unescape(name), 1, true) and not (base and doc:find(unescape(base) .. ' 1', 1, true))) then missing[#missing + 1] = name end
+				local pre, post = nil, nil
+				if (name) then pre, post = name:match('^(.-) %d+ (.+)$') end -- "Name N Suffix": documented as "Name 1 to N Suffix"
+				local numbered = (base and doc:find(unescape(base) .. ' 1', 1, true)) or (pre and doc:find(unescape(pre) .. ' 1 to %d+ ' .. unescape(post)))
+				if (name and not name:find('^Header') and not doc:find(unescape(name), 1, true) and not numbered) then missing[#missing + 1] = name end
 			end
 			for b in xml:gmatch('<property>(.-)</property>') do need(b:match('<name>(.-)</name>')) end
 			for b in xml:gmatch('<action>(.-)</action>') do need(b:match('<name>(.-)</name>')) end

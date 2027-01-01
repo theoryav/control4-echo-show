@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2027.01.01.25",
+      "status": "beta",
+      "critical": false,
+      "published": "2027-01-01",
+      "stable_since": null,
+      "notes": "Play Method per captured station: Voice Request (default, keeps it a playlist or station, can sometimes pick something else) or Saved Request (exact music, but Alexa no longer knows it as a playlist). Agent 2027.01.01.24, Echo Device 2027.01.01.9 (includes 2027.01.01.22 to .24).",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2027.01.01.24",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.25/alexa_account_agent.c4z",
+          "sha256": "db463b1ba75c245040df43f772917963164594e43a7a9ceb189b362cf4974059"
+        },
+        "echo_device.c4z": {
+          "version": "2027.01.01.9",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.25/echo_device.c4z",
+          "sha256": "9cd82b3ad6095b7ffc0e5dbaba980fcacc0142922d365ad9db3aebbc8f205518"
+        }
+      }
+    },
+    {
       "version": "2027.01.01.24",
       "status": "beta",
       "critical": false,

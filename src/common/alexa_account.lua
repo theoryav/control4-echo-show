@@ -1222,6 +1222,76 @@ function AlexaApi.freeSlot(max)
 	for n = 1, max do if (not used[n]) then return n end end
 	return nil
 end
+--[[
+	How a captured station is played (its own setting, kept with its id):
+	  Voice Request (default): the agent types to Alexa the words a person would
+	    say ("play <title> playlist from Amazon Music"), so Alexa knows it is a
+	    playlist or station and names it when asked. Alexa can sometimes pick
+	    something else for the words.
+	  Saved Request: Amazon's own play request saved from the Recently Played
+	    entry: all the playlist's songs are loaded and play on, but Alexa no
+	    longer knows them as a playlist (no playlist name; asked what's
+	    playing, it names only the current song), so it can't be captured
+	    again while it plays that way.
+]]
+AlexaApi.METHOD_VOICE = 'Voice Request'
+AlexaApi.METHOD_SAVED = 'Saved Request'
+function AlexaApi.playMethod(c)
+	return (c and c.method == AlexaApi.METHOD_SAVED) and AlexaApi.METHOD_SAVED or AlexaApi.METHOD_VOICE
+end
+-- The words for a Voice Request; dev is the Echo or group it plays on.
+function AlexaApi.voicePhrase(c, dev)
+	local title = tostring(c.title or c.name)
+	local low = string.lower(title)
+	local what = ''
+	if (c.kind == 'PLAYLIST' and not string.find(low, 'playlist', 1, true)) then what = ' playlist'
+	elseif (c.kind == 'STATION' and not string.find(low, 'station', 1, true) and not string.find(low, 'radio', 1, true)) then what = ' station' end
+	local service = AlexaApi.SERVICE_NAMES[c.provider or 'AMAZON_MUSIC'] or 'Amazon Music'
+	local text = 'play ' .. title .. what .. ' from ' .. service
+	if (dev and dev.group) then text = text .. ' on ' .. tostring(dev.name or string.gsub(tostring(dev.label or ''), '%s*%(group%)$', '')) end
+	return text
+end
+-- Voice Request: typed to Alexa on the Echo (for a group: on one of its Echos,
+-- naming the group). A check 8 s later records what started. done(code)
+function AlexaApi.playVoice(dev, c, done)
+	local on = dev
+	if (dev.group) then
+		on = nil
+		for _, m in ipairs(dev.members or {}) do if (not m.other and m.serial and m.deviceType) then on = m break end end
+		if (on == nil) then done(404) return end
+	end
+	local text = AlexaApi.voicePhrase(c, dev)
+	AlexaApi.textCommand(on, text, function(code)
+		local sent = string.format('Voice Request "%s" sent to %s (HTTP %s)', text, tostring(dev.label or dev.name or 'the Echo'), tostring(code))
+		AlexaApi.lastVoice = sent
+		if (AlexaHost.onCaptureNote) then pcall(AlexaHost.onCaptureNote, sent .. '; checking what started...') end
+		done(code)
+		if (code and code >= 200 and code < 300) then
+			C4:SetTimer(8000, function()
+				AlexaApi.get(AlexaApi.allSessionsPath(), function(c2, body)
+					local data = (c2 == 200) and jsonDecode(body or '') or nil
+					local what = 'nothing playing there yet'
+					for _, sess in ipairs(type(data) == 'table' and type(data.mediaSessionList) == 'table' and data.mediaSessionList or {}) do
+						local hit = false
+						for _, ep in ipairs(type(sess) == 'table' and type(sess.endpointList) == 'table' and sess.endpointList or {}) do
+							local id = type(ep) == 'table' and type(ep.id) == 'table' and ep.id or {}
+							if (id.deviceSerialNumber == on.serial or id.deviceSerialNumber == dev.serial) then hit = true end
+						end
+						local np = hit and sess.nowPlayingData
+						if (type(np) == 'table' and np.playerState == 'PLAYING') then
+							local info = type(np.infoText) == 'table' and np.infoText or {}
+							local meta = tostring(string.match(tostring(type(np.mediaReference) == 'table' and np.mediaReference.value or ''), 'metadataType\\?"%s*:%s*\\?"(%u+)') or '?')
+							what = string.format('now playing "%s" / %s (%s)', tostring(info.title or '?'), tostring(info.subText2 or info.subText1 or ''), meta)
+							break
+						end
+					end
+					AlexaApi.lastVoice = sent .. '; after 8 s: ' .. what
+					if (AlexaHost.onCaptureNote) then pcall(AlexaHost.onCaptureNote, AlexaApi.lastVoice) end
+				end)
+			end)
+		end
+	end)
+end
 function AlexaApi.capturedById(cid)
 	for _, c in ipairs(AlexaApi.captured()) do if (c.cid == cid) then return c end end
 	return nil
@@ -1229,6 +1299,7 @@ end
 -- Play one captured station on an Echo or group (dev = {serial, deviceType}),
 -- the same request the For You row sends. done(code)
 function AlexaApi.playCaptured(dev, c, done)
+	if (AlexaApi.playMethod(c) == AlexaApi.METHOD_VOICE) then AlexaApi.playVoice(dev, c, done) return end
 	if (type(c.play) ~= 'table' or not c.play.uri or not c.play.template) then
 		AlexaApi.captureNote = string.format('"%s" has no saved play request: play it again and capture it again', tostring(c.name))
 		if (AlexaHost.onCaptureNote) then pcall(AlexaHost.onCaptureNote, AlexaApi.captureNote) end
@@ -1278,9 +1349,12 @@ function AlexaApi.pinnedRows(list, done, where)
 			if (pin.kind == 'PLAYLIST' and not string.find(string.lower(phrase), 'playlist', 1, true)) then phrase = phrase .. ' playlist'
 			elseif (pin.kind == 'STATION' and not string.find(string.lower(phrase), 'station', 1, true)) then phrase = phrase .. ' station' end
 			local saved = pin.row and type(pin.row.play) == 'table' and pin.row.play or nil
-			if (a) then
+			if (a and pin.row) then pin.row.play = { method = a.method or 'PUT', uri = a.uri, template = a.payloadTemplate } end -- kept for when it drops off Recently Played
+			if (pin.captured and pin.row and AlexaApi.playMethod(pin.row) == AlexaApi.METHOD_VOICE) then
+				-- Voice Request: Alexa is asked in words, so it keeps the playlist's name
+				e = { id = 'v' .. browseKeep({ captured = true, row = pin.row, title = pin.title }) }
+			elseif (a) then
 				e = { id = 'p' .. browseKeep({ method = a.method or 'PUT', uri = a.uri, template = a.payloadTemplate, captured = pin.captured, title = pin.title }) }
-				if (pin.row) then pin.row.play = { method = a.method or 'PUT', uri = a.uri, template = a.payloadTemplate } end -- kept for when it drops off Recently Played
 			elseif (saved and saved.uri and saved.template) then
 				-- Amazon's request saved from Recently Played (never a search by name)
 				e = { id = 'p' .. browseKeep({ method = saved.method or 'PUT', uri = saved.uri, template = saved.template, captured = true, title = pin.title }) }
@@ -1536,6 +1610,7 @@ end
 function AlexaApi.playItem(dev, id, done, retried)
 	id = tostring(id or '')
 	local e = Alexa.browse.items[string.sub(id, 2)]
+	if (string.sub(id, 1, 1) == 'v' and type(e) == 'table' and e.row) then AlexaApi.playVoice(dev, e.row, done) return end
 	if (string.sub(id, 1, 1) == 'r' and type(e) == 'table' and e.phrase) then AlexaApi.playSearch(dev, e.phrase, e.provider, done) return end
 	if (string.sub(id, 1, 1) == 'x' and type(e) == 'table') then
 		AlexaApi.captureNote = string.format('"%s" has no saved play request and is no longer in Recently Played: play it again and capture it again', tostring(e.title))
