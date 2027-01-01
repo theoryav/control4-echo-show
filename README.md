@@ -140,7 +140,7 @@ Echo Device shows these when Amazon gives no cover: one per music service (drawn
 
 ![My Likes and My Soundtrack](docs/pinned-icons.png)
 
-My Likes and My Soundtrack have pictures of their own (`my_likes.png`, `my_soundtrack.png`, drawn for this driver). Amazon gives neither a fixed id, so My Likes plays its Recently Played entry when there is one, and otherwise each row asks the Echo to play it from Amazon Music by name.
+My Likes and My Soundtrack have pictures of their own (`my_likes.png`, `my_soundtrack.png`, drawn for this driver). Amazon gives neither a fixed id, so My Likes plays its Recently Played entry when there is one, and otherwise each row asks the Echo to play it from Amazon Music by name. Both rows confirmed playing on an Echo Show 10 with Alexa Account Agent 2027.01.01.5.
 
 ## Tested equipment
 
