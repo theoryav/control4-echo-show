@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2027.01.01.19",
+      "status": "beta",
+      "critical": false,
+      "published": "2027-01-01",
+      "stable_since": null,
+      "notes": "Captured Amazon Music rows save Amazon's own play request from Recently Played, so they keep playing the exact item after it drops off the list; by name only if Amazon refuses it. Agent 2027.01.01.18 only.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2027.01.01.18",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.19/alexa_account_agent.c4z",
+          "sha256": "0ae1dee8c62bb46e4d398fa16352282131fb14fb56279fa82c23c1cee0b7b48e"
+        }
+      }
+    },
+    {
       "version": "2027.01.01.18",
       "status": "beta",
       "critical": false,

@@ -556,7 +556,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2027.01.01.17' and dot.DRIVER_VERSION == '2027.01.01.8' and show.DRIVER_VERSION == '2027.01.01.8', 'versions (agent 2027.01.01.17, Show and Echo Device 2027.01.01.8)')
+check(agent.DRIVER_VERSION == '2027.01.01.18' and dot.DRIVER_VERSION == '2027.01.01.8' and show.DRIVER_VERSION == '2027.01.01.8', 'versions (agent 2027.01.01.18, Show and Echo Device 2027.01.01.8)')
 do
 	local vc = show.Properties['Volume Control']
 	show.Properties['Volume Control'] = 'Fire TV Key' show.OnPropertyChanged('Volume Control')
@@ -1095,6 +1095,17 @@ do
 	recentBody = (string.gsub(recent2, 'My Likes', 'Road Trip'))
 	A.browse('', function(_, l) top = l end)
 	check(top[1].title == 'Road Trip' and string.sub(top[1].id, 1, 1) == 'p', 'captured: an Amazon Music playlist or station in Recently Played is played from there (Amazon\'s own request for that exact item)')
+	recentBody = '[{"items":[]}]'
+	local roadRow
+	for _, c in ipairs(A.captured()) do if (c.name == 'Road Trip') then roadRow = c end end
+	check(roadRow and roadRow.play and roadRow.play.uri and roadRow.play.template, 'captured: Amazon\'s request from Recently Played is saved with the row')
+	A.browse('', function(_, l) top = l end)
+	check(top[1].title == 'Road Trip' and string.sub(top[1].id, 1, 1) == 'p', 'captured: after it drops off Recently Played, the saved request is still used')
+	roadRow.play = nil
+	recentBody = (string.gsub(recent2, 'My Likes', 'Road Trip'))
+	local savedN
+	A.saveRecentPlays(function(n) savedN = n end)
+	check(savedN == 1 and roadRow.play ~= nil, 'capture: saves Recently Played requests for new Amazon rows at once')
 	recentBody = '[{"items":[]}]'
 	ap['My Likes and My Soundtrack'] = 'In Music from Amazon Music'
 	-- editing and clearing a field

@@ -1211,7 +1211,7 @@ function AlexaApi.rowsFor(where)
 		local at = (place == AlexaApi.PLACE_SECTION and c.provider == 'AMAZON_MUSIC') and 'section' or 'top'
 		-- Amazon Music: played from its Recently Played entry (Amazon's own play
 		-- request for that exact playlist or station) while it is listed there
-		if (at == where) then rows[#rows + 1] = { title = c.name, provider = c.provider, captured = true, kind = c.kind, recent = (c.provider == 'AMAZON_MUSIC') } end
+		if (at == where) then rows[#rows + 1] = { title = c.name, provider = c.provider, captured = true, kind = c.kind, recent = (c.provider == 'AMAZON_MUSIC'), row = c } end
 	end
 	return rows
 end
@@ -1233,12 +1233,18 @@ function AlexaApi.pinnedRows(list, done, where)
 			local pin = pins[i]
 			local a = found[pin.title]
 			local e
-			if (a) then e = { id = 'p' .. browseKeep({ method = a.method or 'PUT', uri = a.uri, template = a.payloadTemplate }) }
+			-- by name (last resort): say what it is, so a search doesn't pick a song
+			local phrase = pin.title
+			if (pin.kind == 'PLAYLIST' and not string.find(string.lower(phrase), 'playlist', 1, true)) then phrase = phrase .. ' playlist'
+			elseif (pin.kind == 'STATION' and not string.find(string.lower(phrase), 'station', 1, true)) then phrase = phrase .. ' station' end
+			local saved = pin.row and type(pin.row.play) == 'table' and pin.row.play or nil
+			if (a) then
+				e = { id = 'p' .. browseKeep({ method = a.method or 'PUT', uri = a.uri, template = a.payloadTemplate, phrase = pin.captured and phrase or nil, provider = pin.provider }) }
+				if (pin.row) then pin.row.play = { method = a.method or 'PUT', uri = a.uri, template = a.payloadTemplate } end -- kept for when it drops off Recently Played
+			elseif (saved and saved.uri and saved.template) then
+				-- Amazon's request saved from Recently Played; by name if Amazon refuses it
+				e = { id = 'p' .. browseKeep({ method = saved.method or 'PUT', uri = saved.uri, template = saved.template, phrase = phrase, provider = pin.provider }) }
 			else
-				-- last resort, by name: say what it is, so a search doesn't pick a song
-				local phrase = pin.title
-				if (pin.kind == 'PLAYLIST' and not string.find(string.lower(phrase), 'playlist', 1, true)) then phrase = phrase .. ' playlist'
-				elseif (pin.kind == 'STATION' and not string.find(string.lower(phrase), 'station', 1, true)) then phrase = phrase .. ' station' end
 				e = { id = 'r' .. browseKeep({ phrase = phrase, provider = pin.provider or 'AMAZON_MUSIC' }) }
 			end
 			e.kind, e.title = 'play', pin.title
@@ -1300,6 +1306,52 @@ function AlexaApi.allSessionsPath()
 	end
 	return '/api/np/list-media-sessions'
 end
+-- Amazon Music play requests in Recently Played, by title. done(map)
+function AlexaApi.recentActions(done)
+	local function read(token)
+		AlexaApi.get('/api/entertainment/v1/mediaCollections?contentToken=' .. urlencode(token), function(code, body)
+			local data = (code == 200) and jsonDecode(body or '') or nil
+			if (type(data) == 'table' and data.items) then data = { data } end
+			local found = {}
+			for _, col in ipairs(type(data) == 'table' and data or {}) do
+				for _, item in ipairs(type(col) == 'table' and type(col.items) == 'table' and col.items or {}) do
+					local a = type(item) == 'table' and item.providerId == 'AMAZON_MUSIC' and browseAction(item)
+					if (a and a.type == 'play' and a.uri and a.payloadTemplate and item.title and not found[item.title]) then found[item.title] = a end
+				end
+			end
+			done(found)
+		end)
+	end
+	if (Alexa.recentToken) then read(Alexa.recentToken) return end
+	AlexaApi.get('/api/entertainment/v1/screen', function(code, body)
+		local data = (code == 200) and jsonDecode(body or '') or nil
+		for _, sec in ipairs(type(data) == 'table' and type(data.sections) == 'table' and data.sections or {}) do
+			if (type(sec) == 'table' and sec.id == 'RECENTLY_PLAYED' and type(sec.mediaCollection) == 'table' and sec.mediaCollection.contentToken) then
+				Alexa.recentToken = sec.mediaCollection.contentToken
+			end
+		end
+		if (Alexa.recentToken) then read(Alexa.recentToken) else done({}) end
+	end)
+end
+-- Captured Amazon Music rows keep Amazon's own play request from Recently
+-- Played (the same request the app sends for that entry), so they play that
+-- exact item also after it drops off the list. done(saved count)
+function AlexaApi.saveRecentPlays(done)
+	local want = false
+	for _, c in ipairs(AlexaApi.captured()) do if (c.provider == 'AMAZON_MUSIC' and c.play == nil) then want = true end end
+	if (not want) then done(0) return end
+	AlexaApi.recentActions(function(found)
+		local n = 0
+		for _, c in ipairs(AlexaApi.captured()) do
+			local a = found[c.name]
+			if (c.provider == 'AMAZON_MUSIC' and c.play == nil and a) then
+				c.play = { method = a.method or 'PUT', uri = a.uri, template = a.payloadTemplate }
+				n = n + 1
+			end
+		end
+		done(n)
+	end)
+end
 function AlexaApi.captureNow(max, done)
 	AlexaApi.get(AlexaApi.allSessionsPath(), function(code, body)
 		local data = (code == 200) and jsonDecode(body or '') or nil
@@ -1327,7 +1379,10 @@ function AlexaApi.captureNow(max, done)
 		end
 		if (#lines == 0) then lines[1] = 'nothing is playing on any Echo' end
 		if (added > 0 and AlexaHost.onCaptured) then pcall(AlexaHost.onCaptured) end
-		done(added, lines)
+		AlexaApi.saveRecentPlays(function(n)
+			if (n > 0) then lines[#lines + 1] = string.format('play request saved from Recently Played for %d', n) end
+			done(added, lines)
+		end)
 	end)
 end
 
@@ -1407,6 +1462,10 @@ function AlexaApi.playItem(dev, id, done, retried)
 			if ((code == 401 or code == 403) and not retried) then
 				Alexa.session = nil
 				AlexaApi.playItem(dev, id, done, true)
+				return
+			end
+			if ((code == nil or code < 200 or code >= 300) and e.phrase) then
+				AlexaApi.playSearch(dev, e.phrase, e.provider, done) -- the saved request no longer works
 				return
 			end
 			done(code)
