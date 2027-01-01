@@ -531,7 +531,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2027.01.01.7' and dot.DRIVER_VERSION == '2027.01.01.3' and show.DRIVER_VERSION == '2027.01.01.3', 'versions (agent 2027.01.01.7, Show and Echo Device 2027.01.01.3)')
+check(agent.DRIVER_VERSION == '2027.01.01.8' and dot.DRIVER_VERSION == '2027.01.01.3' and show.DRIVER_VERSION == '2027.01.01.3', 'versions (agent 2027.01.01.8, Show and Echo Device 2027.01.01.3)')
 do
 	local vc = show.Properties['Volume Control']
 	show.Properties['Volume Control'] = 'Fire TV Key' show.OnPropertyChanged('Volume Control')
@@ -1091,6 +1091,12 @@ do
 	check(sent == nil and string.find(tostring(agent.Agent.announceNote), 'empty', 1, true), 'announce: an empty announcement is not sent')
 	agent.ExecuteCommand('LUA_ACTION', { ACTION = 'TEST_ANNOUNCEMENT', Announcement = '1', Echo = 'All Echos' })
 	check(sent and sent.text == 'Dinner is ready', 'announce: Test Announcement says the chosen field')
+	-- values from other drivers in the text
+	agent.C4.GetDeviceVariables = function(_, id) if (id == 712) then return { ['1001'] = { name = 'PROBE_TEMP', value = '195.50' }, ['1002'] = { name = 'STATE', value = 'Cooking' } } end end
+	agent.C4.GetProjectItems = function() return '<item><id>712</id><name>Traeger Grill</name><type>6</type></item><item><id>5</id><name>Kitchen</name></item>' end
+	agent.ExecuteCommand('Announce Text', { Text = 'The brisket is at {Traeger Grill:PROBE_TEMP} degrees, {712:1002}, {Nope:X}', Echo = 'All Echos' })
+	check(sent.text == 'The brisket is at 195.5 degrees, Cooking, unknown' and string.find(agent.Agent.announceNote, 'not found: Nope:X', 1, true),
+		'announce: {device:variable} filled from other drivers by name or number: ' .. tostring(sent.text))
 	A.announce = realAnn
 	ap['Announcement 1'] = ''
 	agent.AlexaApi.get = realGet

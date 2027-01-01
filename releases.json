@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2027.01.01.8",
+      "status": "beta",
+      "critical": false,
+      "published": "2027-01-01",
+      "stable_since": null,
+      "notes": "Agent only: 2027.01.01.7 plus other drivers' values in announcements: {device:VARIABLE} in the text is replaced by that variable's value when it is said.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2027.01.01.8",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.8/alexa_account_agent.c4z",
+          "sha256": "b6a06374e88cbdaa92eaeedaa86ea0cf403eed191a71790a24daed417224e3d3"
+        }
+      }
+    },
+    {
       "version": "2027.01.01.7",
       "status": "beta",
       "critical": false,

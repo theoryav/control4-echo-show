@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2027.01.01.7'
+DRIVER_VERSION = '2027.01.01.8'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -3075,6 +3075,45 @@ function Agent.echoLabels()
 	table.sort(labels)
 	return labels
 end
+-- Values from other drivers in the text: {device:VARIABLE}, where device is the
+-- device id or its name as shown in Composer, and VARIABLE is the variable's name
+-- (as listed in Programming) or its number. "The brisket is at {Traeger
+-- Grill:PROBE_TEMP} degrees" says the probe's value now. A value that can't be
+-- found is said as "unknown" and named in the report.
+function Agent.findDevice(key)
+	local id = tonumber(key)
+	if (id) then return id end
+	local want = string.lower((tostring(key):gsub('^%s+', ''):gsub('%s+$', '')))
+	local xml
+	pcall(function() xml = C4:GetProjectItems('LIMIT_DEVICE_DATA', 'NO_ROOT_TAGS') end)
+	for item in string.gmatch(tostring(xml or ''), '<item>(.-)</item>') do
+		local n, i = string.match(item, '<name>(.-)</name>'), string.match(item, '<id>(%d+)</id>')
+		if (n and i and string.lower(n) == want) then return tonumber(i) end
+	end
+	return nil
+end
+function Agent.fillText(text)
+	local missing = {}
+	local out = string.gsub(tostring(text or ''), '{([^{}:]+):([^{}]+)}', function(dev, var)
+		local id = Agent.findDevice(dev)
+		local vars
+		if (id) then pcall(function() vars = C4:GetDeviceVariables(id) end) end
+		local wantName = string.lower((var:gsub('^%s+', ''):gsub('%s+$', '')))
+		for k, v in pairs(type(vars) == 'table' and vars or {}) do
+			local name = type(v) == 'table' and (v.name or v.NAME) or tostring(k)
+			local value = type(v) == 'table' and (v.value or v.VALUE) or v
+			if (tostring(k) == wantName or string.lower(tostring(name)) == wantName) then
+				value = tostring(value or '')
+				if (string.match(value, '^%-?%d+%.%d+$')) then value = (value:gsub('0+$', ''):gsub('%.$', '')) end
+				return value
+			end
+		end
+		missing[#missing + 1] = dev .. ':' .. var
+		return 'unknown'
+	end)
+	return out, missing
+end
+
 -- Say text on one Echo (by label) or on every Echo on the account.
 function Agent.announce(text, echo, cb)
 	text = tostring(text or ''):gsub('^%s+', ''):gsub('%s+$', '')
@@ -3084,6 +3123,9 @@ function Agent.announce(text, echo, cb)
 		if (cb) then cb(ok, note) end
 	end
 	if (text == '') then fin(false, 'nothing to say (empty announcement)') return end
+	local missing
+	text, missing = Agent.fillText(text)
+	local gaps = (#missing > 0) and (' (not found: ' .. table.concat(missing, ', ') .. ')') or ''
 	if (string.len(text) > 250) then text = string.sub(text, 1, 250) end
 	local devs = {}
 	echo = tostring(echo or '')
@@ -3094,7 +3136,7 @@ function Agent.announce(text, echo, cb)
 	local where = (echo == '' or echo == Agent.ALL_ECHOS) and ('all ' .. #devs .. ' Echos') or echo
 	AlexaApi.announce(devs, text, function(code)
 		local ok = code and code >= 200 and code < 300
-		fin(ok, string.format('"%s" on %s: HTTP %s', text, where, tostring(code)))
+		fin(ok, string.format('"%s" on %s: HTTP %s%s', text, where, tostring(code), gaps))
 	end)
 end
 
