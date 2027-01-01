@@ -310,6 +310,10 @@ function L.handle(cmd, p)
 		end
 		return true
 	end
+	if (cmd == 'ALEXA_ROOM_ON') then
+		if (L.cfg and L.cfg.onRoomOn) then pcall(L.cfg.onRoomOn, p) end
+		return true
+	end
 	if (cmd == 'ALEXA_GROUP_STOP') then
 		if (L.cfg and L.cfg.onGroupStop) then pcall(L.cfg.onGroupStop) end
 		return true

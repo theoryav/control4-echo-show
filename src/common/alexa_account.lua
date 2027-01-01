@@ -1211,6 +1211,7 @@ function AlexaApi.captured()
 	for _, c in ipairs(rows) do
 		if (c.slot == nil) then local n = 1 while (used[n]) do n = n + 1 end c.slot = n used[n] = true end
 		if (c.cid == nil) then c.cid = AlexaApi.newCid() end
+		if (c.title == nil) then c.title = c.name end -- the title Amazon lists it under (the name shown can be edited)
 	end
 	table.sort(rows, function(a, b) return a.slot < b.slot end)
 	return rows
@@ -1250,7 +1251,7 @@ function AlexaApi.rowsFor(where)
 		local at = (place == AlexaApi.PLACE_SECTION and c.provider == 'AMAZON_MUSIC') and 'section' or 'top'
 		-- Amazon Music: played from its Recently Played entry (Amazon's own play
 		-- request for that exact playlist or station) while it is listed there
-		if (at == where) then rows[#rows + 1] = { title = c.name, provider = c.provider, captured = true, kind = c.kind, recent = true, row = c } end
+		if (at == where) then rows[#rows + 1] = { title = c.name, match = c.title or c.name, provider = c.provider, captured = true, kind = c.kind, recent = true, row = c } end
 	end
 	return rows
 end
@@ -1270,7 +1271,7 @@ function AlexaApi.pinnedRows(list, done, where)
 	local function add(found)
 		for i = #pins, 1, -1 do
 			local pin = pins[i]
-			local a = found[pin.title]
+			local a = found[pin.match or pin.title]
 			local e
 			-- by name (last resort): say what it is, so a search doesn't pick a song
 			local phrase = pin.title
@@ -1309,8 +1310,8 @@ function AlexaApi.pinnedRows(list, done, where)
 			for _, item in ipairs(type(col) == 'table' and type(col.items) == 'table' and col.items or {}) do
 				local a = type(item) == 'table' and browseAction(item)
 				for _, pin in ipairs(pins) do
-					if (pin.recent and a and a.type == 'play' and a.uri and a.payloadTemplate and item.title == pin.title and not found[pin.title]
-						and (pin.captured or item.providerId == 'AMAZON_MUSIC')) then found[pin.title] = a end
+					if (pin.recent and a and a.type == 'play' and a.uri and a.payloadTemplate and item.title == (pin.match or pin.title) and not found[pin.match or pin.title]
+						and (pin.captured or item.providerId == 'AMAZON_MUSIC')) then found[pin.match or pin.title] = a end
 				end
 			end
 		end
@@ -1386,7 +1387,7 @@ function AlexaApi.saveRecentPlays(done)
 	AlexaApi.recentActions(function(found)
 		local n = 0
 		for _, c in ipairs(AlexaApi.captured()) do
-			local a = found[c.name]
+			local a = found[c.title or c.name]
 			if (c.play == nil and a) then
 				c.play = { method = a.method or 'PUT', uri = a.uri, template = a.payloadTemplate }
 				n = n + 1
@@ -1429,25 +1430,32 @@ function AlexaApi.captureNow(max, done)
 				done(0, lines)
 				return
 			end
-			local rows, added = AlexaApi.captured(), 0
+			local rows, added, updated = AlexaApi.captured(), 0, 0
 			for _, cd in ipairs(cands) do
 				local row, service = cd.row, cd.service
 				local a = found[row.name]
-				local have = false
-				for _, c in ipairs(rows) do if (c.name == row.name and c.provider == row.provider) then have = true end end
-				if (have) then lines[#lines + 1] = string.format('"%s" (%s) was already captured', row.name, service)
+				local have
+				for _, c in ipairs(rows) do if ((c.title or c.name) == row.name and c.provider == row.provider) then have = c end end
+				if (have and a) then
+					-- captured again: refresh its saved request, keep its field and id
+					local same = type(have.play) == 'table' and have.play.uri == a.uri and have.play.template == a.payloadTemplate
+					have.play = { method = a.method or 'PUT', uri = a.uri, template = a.payloadTemplate }
+					have.kind = row.kind or have.kind
+					if (same) then lines[#lines + 1] = string.format('"%s" (%s) was already captured (Captured Station %d, play request unchanged)', have.name, service, have.slot)
+					else updated = updated + 1 lines[#lines + 1] = string.format('updated "%s" (%s): Captured Station %d has a fresh play request, same field and id', have.name, service, have.slot) end
+				elseif (have) then lines[#lines + 1] = string.format('"%s" (%s) was already captured (Captured Station %d); it is not in Recently Played yet, so its play request was not refreshed: try again shortly', have.name, service, have.slot)
 				elseif (a == nil) then lines[#lines + 1] = string.format('"%s" (%s) not captured: it is not in Recently Played yet (it can take a minute to show up there); try again shortly', row.name, service)
 				elseif (#rows >= max) then lines[#lines + 1] = string.format('"%s" not captured: all %d Captured Station fields are used, clear one first', row.name, max)
 				else
 					row.play = { method = a.method or 'PUT', uri = a.uri, template = a.payloadTemplate }
-					row.slot, row.cid = AlexaApi.freeSlot(max), AlexaApi.newCid()
+					row.slot, row.cid, row.title = AlexaApi.freeSlot(max), AlexaApi.newCid(), row.name
 					rows[#rows + 1] = row
 					table.sort(rows, function(x, y) return x.slot < y.slot end)
 					added = added + 1
 					lines[#lines + 1] = string.format('captured "%s" (%s)', row.name, service)
 				end
 			end
-			if (added > 0 and AlexaHost.onCaptured) then pcall(AlexaHost.onCaptured) end
+			if ((added > 0 or updated > 0) and AlexaHost.onCaptured) then pcall(AlexaHost.onCaptured) end
 			done(added, lines)
 		end)
 	end)

@@ -648,14 +648,24 @@ end
 
 -- The Echo started playing (seen in a read): turn the room on with the Echo
 -- when the room is off.
+-- Play Captured Station (agent programming) started music on this Echo: turn
+-- the room on with it once it is seen playing, whatever Room Follows Echo says
+-- (within 90 s). Never on a room that is on another source.
+function P.forceFollow()
+	if (not P.playbackOn()) then P.note('Play Captured Station: room not turned on (Control Mode is Volume Only)') return end
+	P.forcedUntil = os.time() + 90
+	if (P.np and P.np.state == 'PLAYING') then pcall(P.follow) end
+end
 function P.follow()
-	if (not P.playbackOn() or setting('Room Follows Echo') ~= 'On') then return end
+	local forced = P.forcedUntil and os.time() <= P.forcedUntil
+	if (not P.playbackOn() or (setting('Room Follows Echo') ~= 'On' and not forced)) then return end
+	if (forced) then P.forcedUntil = nil end -- once: the first time it is seen playing
 	-- music seen playing always brings the room back: if it starts during the
 	-- quiet time after a stop, the room follows on the first read after it
 	-- the wait only holds back the music that was stopped: a different Amazon
 	-- session (new music by voice or in the app) follows straight away
 	local newSession = P.np and P.np.task and P.stoppedTask and P.np.task ~= P.stoppedTask
-	if (P.stoppedAt and os.time() - P.stoppedAt < QUIET_AFTER_STOP_S and not newSession) then P.followPending = true return end
+	if (not forced and P.stoppedAt and os.time() - P.stoppedAt < QUIET_AFTER_STOP_S and not newSession) then P.followPending = true return end
 	P.followPending = nil
 	local why = newSession and (P.stoppedAt and os.time() - P.stoppedAt < QUIET_AFTER_STOP_S) and ' (new session right after a stop)' or ''
 	local room = P.cfg.room and P.cfg.room()
@@ -668,7 +678,7 @@ function P.follow()
 	if (sel ~= nil and sel ~= 0 and not fromGroup) then P.note('Echo playing; room is on another source, left alone') return end
 	P.followedAt = os.time()
 	C4:SendToDevice(room, 'SELECT_AUDIO_DEVICE', { deviceid = tostring(src) })
-	P.note('Echo started playing; room turned on with Echo Device' .. why)
+	P.note((forced and 'Play Captured Station' or 'Echo started playing') .. '; room turned on with Echo Device' .. why)
 end
 
 -- Start the first Recently Played item. done(code)

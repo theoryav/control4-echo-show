@@ -556,7 +556,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2027.01.01.20' and dot.DRIVER_VERSION == '2027.01.01.8' and show.DRIVER_VERSION == '2027.01.01.8', 'versions (agent 2027.01.01.20, Show and Echo Device 2027.01.01.8)')
+check(agent.DRIVER_VERSION == '2027.01.01.21' and dot.DRIVER_VERSION == '2027.01.01.9' and show.DRIVER_VERSION == '2027.01.01.8', 'versions (agent 2027.01.01.21, Echo Device 2027.01.01.9, Show 2027.01.01.8)')
 do
 	local vc = show.Properties['Volume Control']
 	show.Properties['Volume Control'] = 'Fire TV Key' show.OnPropertyChanged('Volume Control')
@@ -1078,6 +1078,17 @@ do
 		'capture: every playlist or station playing is added, one field each, the rest hidden: ' .. table.concat(capLines or {}, ' | '))
 	agent.Agent.capture(function(added, lines) capLines = lines end)
 	check(#A.captured() == 2 and string.find(table.concat(capLines, ' '), 'already captured', 1, true), 'capture: the same station is not added twice')
+	-- captured again with a new request from Recently Played: refreshed in place (same field and id), also after a rename
+	local rt = A.captured()[1]
+	local rtCid, rtSlot = rt.cid, rt.slot
+	rt.name = 'My Road Trip'
+	recentBody = string.gsub(recentBody, 'QR', 'QR2')
+	agent.Agent.capture(function(added, lines) capLines = lines end)
+	check(#A.captured() == 2 and rt.cid == rtCid and rt.slot == rtSlot and string.find(rt.play.template, 'QR2', 1, true) and rt.name == 'My Road Trip'
+		and string.find(table.concat(capLines, ' '), 'updated "My Road Trip"', 1, true), 'capture: capturing again refreshes the saved request in place (same field and id, renamed row matched by its Amazon title)')
+	rt.name = 'Road Trip'
+	recentBody = string.gsub(recentBody, 'QR2', 'QR')
+	agent.Agent.capture(function() end)
 	-- where the rows go
 	ap['My Likes and My Soundtrack'] = 'In Music from Amazon Music'
 	local top, sec
@@ -2280,6 +2291,27 @@ do
 		local sel
 		for _, m in ipairs(sent) do if (m.cmd == 'SELECT_AUDIO_DEVICE') then sel = m end end
 		check(sel ~= nil and sel.target == 70 and P.followPending == nil, 'follow: all rooms off, then new music by voice -> the room comes back on once the quiet time is over')
+		-- Play Captured Station: the room turns on even with Room Follows Echo Off, once, no resume
+		w.Properties['Room Follows Echo'] = 'Off'
+		P.np, P.followedAt, P.followPending, P.stoppedAt, P.link = { state = 'PAUSED' }, nil, nil, nil, nil
+		roomSel, sent, cmds = 0, {}, {}
+		w.AlexaLink.handle('ALEXA_ROOM_ON', { LABEL = 'x' })
+		check(#sent == 0 and P.forcedUntil ~= nil, 'play station: room waits until the Echo is seen playing')
+		P.apply({ CODE = '200', STATE = 'PLAYING', TITLE = 'Station' })
+		local selF
+		for _, m in ipairs(sent) do if (m.cmd == 'SELECT_AUDIO_DEVICE') then selF = m end end
+		check(selF ~= nil and selF.target == 70 and P.forcedUntil == nil and #cmds == 0, 'play station: room turned on with the Echo, with Room Follows Echo Off, nothing resumed')
+		roomSel = 99 sent = {}
+		local realName = w.C4.GetDeviceDisplayName
+		w.C4.GetDeviceDisplayName = function() return 'TV' end
+		P.np = { state = 'PLAYING' }
+		w.AlexaLink.handle('ALEXA_ROOM_ON', { LABEL = 'x' })
+		local selG
+		for _, m in ipairs(sent) do if (m.cmd == 'SELECT_AUDIO_DEVICE') then selG = m end end
+		check(selG == nil, 'play station: a room on another source is left alone')
+		w.C4.GetDeviceDisplayName = realName
+		P.forcedUntil = nil
+		w.Properties['Room Follows Echo'] = 'On'
 		-- a different session right after a stop (new music by voice): follows straight away
 		P.np, P.followedAt, P.followPending = { state = 'PAUSED', task = 'S1' }, nil, nil
 		P.stoppedAt, P.stoppedTask = os.time(), 'S1'

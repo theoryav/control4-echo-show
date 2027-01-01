@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2027.01.01.20'
+DRIVER_VERSION = '2027.01.01.21'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -3110,6 +3110,27 @@ function Agent.resolveOne(echo)
 	end
 	return dev
 end
+-- After Play Captured Station: ask the Echo Device driver of each Echo it
+-- plays on (each member of a group) to turn its Control4 room on once it sees
+-- that Echo playing, without a resume or room-on volume. Returns report text.
+function Agent.roomsOn(dev)
+	local members = { dev }
+	if (dev.group) then
+		local devs = Agent.resolveTarget(Agent.targetItem(dev))
+		members = devs or {}
+	end
+	local n = 0
+	for _, m in ipairs(members) do
+		local mid = m.serial and Agent.idOf(m.serial)
+		for cid, cons in pairs(Agent.consumers) do
+			if ((mid and cons.echoId == mid) or (cons.echoId == nil and cons.label == m.label)) then
+				tell(cid, 'ALEXA_ROOM_ON', { LABEL = tostring(cons.label or m.label) })
+				n = n + 1
+			end
+		end
+	end
+	return (n > 0) and string.format('; asked %d Echo driver%s to turn %s room on', n, n == 1 and '' or 's', n == 1 and 'its' or 'their') or '; no Echo driver to turn a room on'
+end
 function Agent.playStation(station, echo, cb)
 	local function fin(msg) if (AlexaHost.onCaptureNote) then AlexaHost.onCaptureNote(msg) end if (cb) then cb(msg) end end
 	local cid = string.match(tostring(station or ''), '%[(S%d+)%]%s*$')
@@ -3124,7 +3145,9 @@ function Agent.playStation(station, echo, cb)
 		local dev = Agent.resolveOne(echo)
 		if (dev == nil) then fin(string.format('Play Captured Station: no Echo or group found for "%s": nothing played', tostring(echo))) return end
 		AlexaApi.playCaptured(dev, c, function(code)
-			if (code and code >= 200 and code < 300) then fin(string.format('Play Captured Station: "%s" started on %s (HTTP %s)', tostring(c.name), tostring(dev.label), tostring(code)))
+			if (code and code >= 200 and code < 300) then
+				local rooms = Agent.roomsOn(dev)
+				fin(string.format('Play Captured Station: "%s" started on %s (HTTP %s)%s', tostring(c.name), tostring(dev.label), tostring(code), rooms))
 			elseif (code ~= 404) then fin(string.format('Play Captured Station: "%s" on %s: Error: Amazon refused it (HTTP %s); play it again and capture it again', tostring(c.name), tostring(dev.label), tostring(code))) end
 		end)
 	end)

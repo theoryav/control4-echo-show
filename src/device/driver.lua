@@ -22,7 +22,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2027.01.01.8'
+DRIVER_VERSION = '2027.01.01.9'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -191,6 +191,7 @@ AlexaLink.setup({
 	groupVolume = function() return Properties['Volume Controls'] == 'All Echos Playing Together' end,
 	onPeers = function(list) GroupConnect.peers = list GroupConnect.run(false) end,
 	onGroupStop = function() EchoPlayback.groupStop() end,
+	onRoomOn = function() EchoPlayback.forceFollow() end,
 	log = function(m) dbg('%s', m) end,
 })
 

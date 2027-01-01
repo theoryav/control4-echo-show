@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2027.01.01.22",
+      "status": "beta",
+      "critical": false,
+      "published": "2027-01-01",
+      "stable_since": null,
+      "notes": "Capturing a station again refreshes its saved play request in place (same field and id). Play Captured Station turns on the Control4 room of each Echo Device it plays on. Agent 2027.01.01.21, Echo Device 2027.01.01.9.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2027.01.01.21",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.22/alexa_account_agent.c4z",
+          "sha256": "956fa5283c5723335a3bc17d438e63ada4d4105eb698c7e6058e8d5caffe17d6"
+        },
+        "echo_device.c4z": {
+          "version": "2027.01.01.9",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.22/echo_device.c4z",
+          "sha256": "9cd82b3ad6095b7ffc0e5dbaba980fcacc0142922d365ad9db3aebbc8f205518"
+        }
+      }
+    },
+    {
       "version": "2027.01.01.21",
       "status": "beta",
       "critical": false,
