@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2027.01.01.6'
+DRIVER_VERSION = '2027.01.01.7'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -646,6 +646,17 @@ end
 -- until it does (C4:SetPropertyAttribs: 0 shows, 1 hides). The old sign-in
 -- settings show only while this driver still holds its own Amazon sign-in;
 -- the Alexa volume settings only when Volume Control is Alexa Cloud.
+-- Use Announcement Volume replaced "0 = off": an Echo saved at 0 comes up Off.
+function MigrateAnnouncementVolume()
+	if (tonumber(Properties['Announcement Volume']) == 0) then
+		C4:UpdateProperty('Use Announcement Volume', 'Off')
+		C4:UpdateProperty('Announcement Volume', '50')
+	end
+end
+function AnnVolParam()
+	if (Properties['Use Announcement Volume'] ~= 'On') then return '0' end
+	return tostring(tonumber(Properties['Announcement Volume']) or 50)
+end
 local function hideOldSignInProperties()
 	local own = (ownSignIn() ~= nil)
 	local cloud = (Properties['Volume Control'] == 'Alexa Cloud')
@@ -654,6 +665,7 @@ local function hideOldSignInProperties()
 	pcall(function() C4:SetPropertyAttribs('Volume Refresh', (own and cloud) and 0 or 1) end)
 	pcall(function() C4:SetPropertyAttribs('Volume Step', cloud and 0 or 1) end)
 	pcall(function() C4:SetPropertyAttribs('Volume Method', cloud and 0 or 1) end)
+	pcall(function() C4:SetPropertyAttribs('Announcement Volume', (Properties['Use Announcement Volume'] == 'On') and 0 or 1) end)
 end
 
 AlexaHost.appName = 'Control4 Echo Show'
@@ -831,7 +843,7 @@ end
 
 AlexaLink.setup({
 	label = chosenLabel,
-	helloExtra = function() return { HAS_SIGNIN = ownSignIn() and 'Yes' or 'No', DND_BYPASS = (Properties['DND Bypass'] == 'On') and 'Yes' or 'No', ANN_VOL = tostring(tonumber(Properties['Announcement Volume']) or 50) } end,
+	helloExtra = function() return { HAS_SIGNIN = ownSignIn() and 'Yes' or 'No', DND_BYPASS = (Properties['DND Bypass'] == 'On') and 'Yes' or 'No', ANN_VOL = AnnVolParam() } end,
 	onDevices = onAgentDevices,
 	onState = function(entry, dnd)
 		if (AccountMode() ~= 'agent') then return end
@@ -1108,7 +1120,8 @@ end
 function OnPropertyChanged(strProperty)
 	local value = Properties[strProperty]
 	if (strProperty == 'Volume Control') then hideOldSignInProperties() end
-	if (strProperty == 'DND Bypass' or strProperty == 'Announcement Volume') then pcall(AlexaLink.hello) end
+	if (strProperty == 'Use Announcement Volume') then hideOldSignInProperties() end
+	if (strProperty == 'DND Bypass' or strProperty == 'Announcement Volume' or strProperty == 'Use Announcement Volume') then pcall(AlexaLink.hello) end
 	if (strProperty == 'Debug Mode') then
 		SetDebug(value)
 	elseif (strProperty == 'Pairing PIN') then
@@ -1205,6 +1218,7 @@ local function addonsSetup()
 end
 
 function OnDriverLateInit()
+	pcall(MigrateAnnouncementVolume)
 	C4:UpdateProperty('Paired', getToken() and 'Yes' or 'No')
 	Driver.isOn = not (PersistData and PersistData.isOn == false)
 	addonsSetup()

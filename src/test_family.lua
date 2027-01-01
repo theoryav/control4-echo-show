@@ -361,6 +361,14 @@ check(dot.Properties['Do Not Disturb'] == 'Off', 'volume: Do Not Disturb Off')
 setProp(studio, 'Alexa Device', 'Test Studio')
 run(1000)
 check(studio.Echo.shown == 40, 'second volume driver: Studio at 40')
+-- Use Announcement Volume: an Echo saved at 0 (the old "off") comes up Off, and the level is hidden while Off
+dot.Properties['Announcement Volume'] = '0'
+dot.MigrateAnnouncementVolume()
+dot.ShowDependentSettings()
+check(dot.Properties['Use Announcement Volume'] == 'Off' and dot.Properties['Announcement Volume'] == '50' and dot.AnnVolParam() == '0', 'announcement volume: saved 0 comes up as Use Announcement Volume Off')
+check(dot.attribs['Announcement Volume'] == 1, 'announcement volume: level hidden while Use Announcement Volume is Off')
+setProp(dot, 'Use Announcement Volume', 'On')
+check(dot.attribs['Announcement Volume'] == 0 and dot.AnnVolParam() == '50', 'announcement volume: shown and sent when On')
 -- Renamed in the Alexa app: the Echo Device follows its Echo by id
 do
 	local function msg(renameFrom, renameTo)
@@ -548,7 +556,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2027.01.01.14' and dot.DRIVER_VERSION == '2027.01.01.6' and show.DRIVER_VERSION == '2027.01.01.6', 'versions (agent 2027.01.01.14, Show and Echo Device 2027.01.01.6)')
+check(agent.DRIVER_VERSION == '2027.01.01.15' and dot.DRIVER_VERSION == '2027.01.01.7' and show.DRIVER_VERSION == '2027.01.01.7', 'versions (agent 2027.01.01.15, Show and Echo Device 2027.01.01.7)')
 do
 	local vc = show.Properties['Volume Control']
 	show.Properties['Volume Control'] = 'Fire TV Key' show.OnPropertyChanged('Volume Control')
@@ -1186,7 +1194,7 @@ do
 			if (path == '/api/np/list-media-sessions' and dC) then cb(200, '{"mediaSessionList":[{"endpointList":[{"id":{"deviceSerialNumber":"' .. dC.serial .. '"}}],"nowPlayingData":{"playerState":"PLAYING"}}]}')
 			else cb(200, '{"mediaSessionList":[]}') end
 		end
-		ap['Announcement Volume (Echos Without a Driver)'] = 50
+		ap['Announcement Volume (Echos Without a Driver)'] = 50 ap['Use Announcement Volume (Echos Without a Driver)'] = 'On'
 		agent.Agent.annVol = {}
 		agent.ExecuteCommand('Announce Text', { Text = 'Hello there', Echo = 'All Echos' })
 		check(sets[1] == dA.serial .. '=50' and #sets == 1, 'announce volume: only a quiet Echo not playing music is turned up (not louder ones, not one playing): ' .. table.concat(sets, ','))
@@ -1197,6 +1205,16 @@ do
 		vols[dA.serial] = { volume = 20 }
 		agent.ExecuteCommand('Announce Text', { Text = 'Per echo', Echo = dA.label })
 		check(sets[1] == dA.serial .. '=35', 'announce volume: each Echo Device or Echo Show sets its own level: ' .. table.concat(sets, ','))
+		-- Use Announcement Volume Off (sent as 0): the volume is left alone
+		agent.Agent.consumers[998].annVol = 0
+		advance(20000)
+		sets = {} agent.Agent.annVol = {}
+		vols[dA.serial] = { volume = 20 }
+		agent.ExecuteCommand('Announce Text', { Text = 'Leave it', Echo = dA.label })
+		check(#sets == 0, 'announce volume: Use Announcement Volume Off leaves the Echo\'s volume alone: ' .. table.concat(sets, ','))
+		ap['Use Announcement Volume (Echos Without a Driver)'] = 'Off'
+		check(agent.Agent.announceLevel() == 0, 'announce volume: the agent\'s Use setting Off turns it off for Echos without a driver')
+		ap['Use Announcement Volume (Echos Without a Driver)'] = 'On'
 		agent.Agent.consumers[998] = nil
 		advance(20000)
 		sets = {} agent.Agent.annVol = {}

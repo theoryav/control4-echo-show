@@ -122,13 +122,15 @@ properties:
   Volume Level: The volume Control4 shows (0-100).
   Alexa Status: Sign-in and volume status.
   Do Not Disturb: On, Off, or Unknown before the first reading.
-  Announcement Volume: 'Volume (0-100, default 50) this Echo is turned up to for announcements from the Alexa Account Agent, then put back. Only used while the Echo is quieter than this and not playing music; it goes back to its old volume once the announcement is over, unless someone changed the volume in the meantime. It never turns the Echo down. 0 leaves its volume alone.'
+  Use Announcement Volume: 'Off (default) or On. On: for an announcement from the Alexa Account Agent this Echo is turned up to Announcement Volume and put back afterwards. Off: its volume is never read, set or put back around an announcement.'
+  Announcement Volume: 'Volume (1-100, default 50) this Echo is turned up to for announcements from the Alexa Account Agent, then put back. Only used while the Echo is quieter than this and not playing music; it goes back to its old volume once the announcement is over, unless someone changed the volume in the meantime. It never turns the Echo down.'
   DND Bypass: 'Off (default) or On. On: when an announcement from the Alexa Account Agent is made on this Echo while Do Not Disturb is on, Do Not Disturb is turned off just before it (and checked), then turned back on once the announcement is over, also after a failed announcement or an agent restart in between. The Do Not Disturb events, variable and keypad LED don''t change while that happens. Off: an Echo on Do Not Disturb stays quiet (Alexa doesn''t say announcements there).'
   Keypad LED On Color: LED colours for the Do Not Disturb and Mute button links (default red / off).
   Keypad LED Off Color: LED colours for the Do Not Disturb and Mute button links (default red / off).
   Mini Apps: The apps bound to App 1-25 and the package each launches.
   Last Commands Received: The last 10 commands from Control4, newest first.
 shown_when:
+  Announcement Volume: "<b>Use Announcement Volume</b> is On"
   Alexa Refresh Token: "an earlier version is installed (this version always hides it)"
   Alexa Region: "this driver still holds its own Amazon sign-in (before the Alexa Account Agent takes it)"
   Volume Refresh: "<b>Volume Control</b> is Alexa Cloud and this driver still holds its own Amazon sign-in"
@@ -206,6 +208,7 @@ technical: |
   <li>Sign-in sharing: the Alexa Account Agent sends <code>ALEXA_SHARE_REQUEST</code> {AGENT_ID}; this driver answers <code>ALEXA_SHARE_TOKEN</code> {TOKEN, REGION} with <code>C4:SendToDevice</code>, only to a device running <code>alexa_account_agent.c4z</code>.</li>
   </ul>
 history:
+- '2027.01.01.7: New setting Use Announcement Volume, Off by default: the Echo''s volume is left alone around announcements unless it is On (Announcement Volume shows only then). A volume saved as 0 comes up as Off. Needs Alexa Account Agent 2027.01.01.15.'
 - '2027.01.01.6: New setting Announcement Volume (default 50, 0 = off): this Echo''s own level for announcements. Announcement Volume is under its own Announcements header. Needs Alexa Account Agent 2027.01.01.14.'
 - '2027.01.01.5: Follows its Echo by id when the Echo is renamed in the Alexa app (Alexa Device updates by itself). Volume settings moved under their own Volume header. Needs Alexa Account Agent 2027.01.01.13.'
 - '2027.01.01.4: New setting DND Bypass under Do Not Disturb: announcements from the Alexa Account Agent get through Do Not Disturb, which is turned back on afterwards. Needs Alexa Account Agent 2027.01.01.12.'

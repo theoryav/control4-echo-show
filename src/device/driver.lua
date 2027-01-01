@@ -22,7 +22,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2027.01.01.6'
+DRIVER_VERSION = '2027.01.01.7'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -185,7 +185,7 @@ AlexaLink.setup({
 			SPK = spk and tostring(spk) or '', ROOM = room and tostring(room) or '',
 			PAUSE_OFF = tostring(tonumber(Properties['Turn Room Off After Pause (minutes)']) or 0),
 			DND_BYPASS = (Properties['DND Bypass'] == 'On') and 'Yes' or 'No',
-			ANN_VOL = tostring(tonumber(Properties['Announcement Volume']) or 50) }
+			ANN_VOL = AnnVolParam() }
 	end,
 	onNp = function(p) EchoPlayback.pushed(p) end,
 	groupVolume = function() return Properties['Volume Controls'] == 'All Echos Playing Together' end,
@@ -297,7 +297,19 @@ local DEPENDENT_SETTINGS = {
 	  names = { 'Room Follows Echo', 'When Room Turns Off', 'When Room Turns On', 'Turn Room Off After Pause (minutes)' } },
 	{ show = function() return Properties['Set Volume When Room Turns On'] == 'On' end, names = { 'Room On Volume' } },
 	{ show = function() return Properties['Night Mode'] == 'On' end, names = { 'Night Volume', 'Night Mode Start', 'Night Mode End' } },
+	{ show = function() return Properties['Use Announcement Volume'] == 'On' end, names = { 'Announcement Volume' } },
 }
+-- Use Announcement Volume replaced "0 = off": an Echo saved at 0 comes up Off.
+function MigrateAnnouncementVolume()
+	if (tonumber(Properties['Announcement Volume']) == 0) then
+		C4:UpdateProperty('Use Announcement Volume', 'Off')
+		C4:UpdateProperty('Announcement Volume', '50')
+	end
+end
+function AnnVolParam()
+	if (Properties['Use Announcement Volume'] ~= 'On') then return '0' end
+	return tostring(tonumber(Properties['Announcement Volume']) or 50)
+end
 function ShowDependentSettings()
 	for _, d in ipairs(DEPENDENT_SETTINGS) do
 		local hide = d.show() and 0 or 1
@@ -326,7 +338,7 @@ function OnPropertyChanged(strProperty)
 		AlexaLink.hello() -- tells the agent whether to push now playing
 	elseif (strProperty == 'Turn Room Off After Pause (minutes)') then
 		AlexaLink.hello() -- the agent runs the paused-room timer
-	elseif (strProperty == 'DND Bypass' or strProperty == 'Announcement Volume') then
+	elseif (strProperty == 'DND Bypass' or strProperty == 'Announcement Volume' or strProperty == 'Use Announcement Volume') then
 		AlexaLink.hello() -- the agent makes announcements
 	elseif (strProperty == 'Night Mode') then
 		pcall(function() C4:SetVariable('NIGHT_MODE', Properties['Night Mode'] == 'On' and '1' or '0') end)
@@ -811,6 +823,7 @@ local function addonsSetup()
 end
 
 function OnDriverLateInit()
+	pcall(MigrateAnnouncementVolume)
 	pcall(function() C4:AddVariable('NIGHT_MODE', Properties['Night Mode'] == 'On' and '1' or '0', 'BOOL') end)
 	ShowDependentSettings()
 	addonsSetup()

@@ -46,12 +46,14 @@ properties:
   Volume Method: Auto (default), Direct or Routine.
   Volume Level: The volume Control4 shows (0-100).
   Do Not Disturb: On, Off, or Unknown before the first reading.
-  Announcement Volume: 'Volume (0-100, default 50) this Echo is turned up to for announcements from the Alexa Account Agent, then put back. Only used while the Echo is quieter than this and not playing music; it goes back to its old volume once the announcement is over, unless someone changed the volume in the meantime. It never turns the Echo down. 0 leaves its volume alone.'
+  Use Announcement Volume: 'Off (default) or On. On: for an announcement from the Alexa Account Agent this Echo is turned up to Announcement Volume and put back afterwards. Off: its volume is never read, set or put back around an announcement.'
+  Announcement Volume: 'Volume (1-100, default 50) this Echo is turned up to for announcements from the Alexa Account Agent, then put back. Only used while the Echo is quieter than this and not playing music; it goes back to its old volume once the announcement is over, unless someone changed the volume in the meantime. It never turns the Echo down.'
   DND Bypass: 'Off (default) or On. On: when an announcement from the Alexa Account Agent is made on this Echo while Do Not Disturb is on, Do Not Disturb is turned off just before it (and checked), then turned back on once the announcement is over, also after a failed announcement or an agent restart in between. The Do Not Disturb events, variable and keypad LED don''t change while that happens. Off: an Echo on Do Not Disturb stays quiet (Alexa doesn''t say announcements there).'
   Keypad LED On Color: LED colours for the keypad button links.
   Keypad LED Off Color: LED colours for the keypad button links.
   Last Commands Received: The last 10 commands from Control4.
 shown_when:
+  Announcement Volume: "<b>Use Announcement Volume</b> is On"
   Room Follows Echo: "<b>Control Mode</b> is Volume and Playback"
   When Room Turns Off: "<b>Control Mode</b> is Volume and Playback"
   When Room Turns On: "<b>Control Mode</b> is Volume and Playback"
@@ -119,6 +121,7 @@ troubleshooting: |
   <li><strong>Volume or Do Not Disturb change failed</strong>: Amazon rejected one change. Control4 shows the Echo's real state again, and the next press tries again.</li>
   </ul>
 history:
+- '2027.01.01.7: New setting Use Announcement Volume, Off by default: the Echo''s volume is left alone around announcements unless it is On (Announcement Volume shows only then). A volume saved as 0 comes up as Off. Needs Alexa Account Agent 2027.01.01.15.'
 - '2027.01.01.6: New setting Announcement Volume (default 50, 0 = off): this Echo''s own level for announcements. Settings regrouped: Set Volume When Room Turns On and Room On Volume moved under Room and Playback; Announcement Volume under its own Announcements header. Needs Alexa Account Agent 2027.01.01.14.'
 - '2027.01.01.5: Follows its Echo by id when the Echo is renamed in the Alexa app (Alexa Device updates by itself). Needs Alexa Account Agent 2027.01.01.13.'
 - '2027.01.01.4: New setting DND Bypass under Do Not Disturb: announcements from the Alexa Account Agent get through Do Not Disturb, which is turned back on afterwards. Settings regrouped under their own headers: Volume, Room and Playback, Night Mode, Do Not Disturb (saved values are kept). Needs Alexa Account Agent 2027.01.01.12.'

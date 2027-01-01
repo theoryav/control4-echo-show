@@ -2,6 +2,31 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2027.01.01.15",
+      "status": "beta",
+      "critical": false,
+      "published": "2027-01-01",
+      "stable_since": null,
+      "notes": "Use Announcement Volume (Off by default) on each Echo Device and Echo Show, and for Echos without a driver on the agent: when Off, the volume is left alone around announcements. A volume saved as 0 comes up Off. Agent 2027.01.01.15, Echo Device and Echo Show 2027.01.01.7.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2027.01.01.15",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.15/alexa_account_agent.c4z",
+          "sha256": "706a3aa94e5f2c72f20a5cfbb1c40550cded3fa4cbbd3f72d720da516cad7372"
+        },
+        "echo_device.c4z": {
+          "version": "2027.01.01.7",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.15/echo_device.c4z",
+          "sha256": "526845c41ee66c051c273fa15b458b05e6958ac3114438137e439f25f2e636a2"
+        },
+        "echo_show_firetv.c4z": {
+          "version": "2027.01.01.7",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.15/echo_show_firetv.c4z",
+          "sha256": "2c087dcbaad424b8543559c4fabe4054a67d25019c544d6fbaf28a7cac02389a"
+        }
+      }
+    },
+    {
       "version": "2027.01.01.14",
       "status": "beta",
       "critical": false,

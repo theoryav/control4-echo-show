@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2027.01.01.14'
+DRIVER_VERSION = '2027.01.01.15'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -3105,7 +3105,12 @@ function Agent.showAnnouncements()
 		local filled = tostring(Properties[name] or '') ~= ''
 		pcall(function() C4:SetPropertyAttribs(name, (filled or prevFilled) and 0 or 1) end)
 		prevFilled = filled
+	end	-- "0 = off" from before the switch: saved 0 comes up Off
+	if (tonumber(Properties['Announcement Volume (Echos Without a Driver)']) == 0) then
+		C4:UpdateProperty('Use Announcement Volume (Echos Without a Driver)', 'Off')
+		C4:UpdateProperty('Announcement Volume (Echos Without a Driver)', '50')
 	end
+	pcall(function() C4:SetPropertyAttribs('Announcement Volume (Echos Without a Driver)', (Properties['Use Announcement Volume (Echos Without a Driver)'] == 'On') and 0 or 1) end)
 end
 function Agent.announcements()
 	local list = {}
@@ -3276,7 +3281,10 @@ Agent.annVol = Agent.annVol or {}
 -- Announcement Volume is set per Echo on its Echo Device or Echo Show driver;
 -- the agent's own setting is for Echos that have no driver.
 local function clampLevel(v) return math.max(0, math.min(100, math.floor(tonumber(v) or 0))) end
-function Agent.announceLevel() return clampLevel(Properties['Announcement Volume (Echos Without a Driver)']) end
+function Agent.announceLevel()
+	if (Properties['Use Announcement Volume (Echos Without a Driver)'] ~= 'On') then return 0 end
+	return clampLevel(Properties['Announcement Volume (Echos Without a Driver)'])
+end
 function Agent.levelFor(serial)
 	for _, c in pairs(Agent.consumers) do
 		local d = c.label and Agent.devs[c.label]
@@ -3406,7 +3414,7 @@ function Agent.restoreVolumes()
 				local v = type(vols) == 'table' and vols[serial]
 				if (v and v.volume == e.level) then
 					AlexaApi.send({ serial = serial, deviceType = e.deviceType }, 'level', e.orig, 'Auto', function() end)
-					notes[#notes + 1] = name .. ' volume back to ' .. tostring(e.orig)
+					notes[#notes + 1] = name .. ' volume back to ' .. tostring(e.orig) .. ' (was at ' .. tostring(e.level) .. ')'
 				else
 					notes[#notes + 1] = name .. ' volume left (changed meanwhile)'
 				end
@@ -3478,7 +3486,7 @@ function OnPropertyChanged(strProperty)
 		AgentStartPoll()
 	elseif (strProperty == 'Amazon Traffic') then
 		AgentSetPaused(value == 'Paused')
-	elseif (string.match(strProperty, '^Announcement %d+$')) then
+	elseif (string.match(strProperty, '^Announcement %d+$') or strProperty == 'Use Announcement Volume (Echos Without a Driver)') then
 		Agent.showAnnouncements()
 	elseif (string.match(strProperty, '^Captured Station (%d+)$')) then
 		Agent.capturedEdited(tonumber(string.match(strProperty, '(%d+)$')))
