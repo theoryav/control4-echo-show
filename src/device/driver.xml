@@ -4,8 +4,8 @@
 	<model>Amazon Echo (no Fire TV)</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/30/2026 19:00</created>
-	<modified>01/01/2027 4:30 PM</modified>
-	<version>2027010105</version>
+	<modified>01/01/2027 5:30 PM</modified>
+	<version>2027010106</version>
 	<control>lua_gen</control>
 	<controlmethod>ip</controlmethod>
 	<driver>DriverWorks</driver>
@@ -96,24 +96,6 @@
 				<readonly>true</readonly>
 			</property>
 			<property>
-				<name>Set Volume When Room Turns On</name>
-				<type>LIST</type>
-				<items>
-					<item>Off</item>
-					<item>On</item>
-				</items>
-				<default>Off</default>
-				<readonly>false</readonly>
-			</property>
-			<property>
-				<name>Room On Volume</name>
-				<type>RANGED_INTEGER</type>
-				<minimum>0</minimum>
-				<maximum>100</maximum>
-				<default>30</default>
-				<readonly>false</readonly>
-			</property>
-			<property>
 				<name>Header Room</name>
 				<type>LABEL</type>
 				<default>Room and Playback</default>
@@ -164,6 +146,24 @@
 				<minimum>0</minimum>
 				<maximum>240</maximum>
 				<default>10</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Set Volume When Room Turns On</name>
+				<type>LIST</type>
+				<items>
+					<item>Off</item>
+					<item>On</item>
+				</items>
+				<default>Off</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Room On Volume</name>
+				<type>RANGED_INTEGER</type>
+				<minimum>0</minimum>
+				<maximum>100</maximum>
+				<default>30</default>
 				<readonly>false</readonly>
 			</property>
 			<property>
@@ -231,6 +231,19 @@
 				<name>Keypad LED Off Color</name>
 				<type>COLOR_SELECTOR</type>
 				<default>0,0,0</default>
+			</property>
+			<property>
+				<name>Header Announcements</name>
+				<type>LABEL</type>
+				<default>Announcements</default>
+			</property>
+			<property>
+				<name>Announcement Volume</name>
+				<type>RANGED_INTEGER</type>
+				<minimum>0</minimum>
+				<maximum>100</maximum>
+				<default>50</default>
+				<readonly>false</readonly>
 			</property>
 			<property>
 				<name>Header Diagnostics</name>

@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2027.01.01.13'
+DRIVER_VERSION = '2027.01.01.14'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -2918,7 +2918,7 @@ function AgentReport()
 		'Room usage      : ' .. (function() local l = Usage.reportLines() return (#l > 0) and (table.concat(l, ', ') .. ' (music playing with the room on, last ' .. Usage.days .. ' days)') or 'none' end)(),
 		'Room cleanup    : ' .. tostring(Agent.cleanupNote or 'nothing turned off yet') .. ' (rooms on an Echo Device source with nothing playing, after ' .. Agent.ROOM_CLEANUP_S .. ' s)',
 		'Room on resume  : ' .. tostring(Agent.resumeNote or 'nothing yet'),
-		'Announcements   : ' .. tostring(#Agent.announcements()) .. ' saved | volume ' .. (Agent.announceLevel() > 0 and Agent.announceLevel() or 'left alone') .. ' | last: ' .. tostring(Agent.announceNote or 'none') .. ' | put back: ' .. tostring(Agent.annRestoreNote or 'none'),
+		'Announcements   : ' .. tostring(#Agent.announcements()) .. ' saved | volume (no driver) ' .. (Agent.announceLevel() > 0 and Agent.announceLevel() or 'left alone') .. ' | last: ' .. tostring(Agent.announceNote or 'none') .. ' | put back: ' .. tostring(Agent.annRestoreNote or 'none'),
 		'Captured        : ' .. tostring(#AlexaApi.captured()) .. ' station(s) | My Likes and My Soundtrack: ' .. AlexaApi.placement() .. ' | last capture: ' .. tostring(Agent.captureNote or 'none'),
 		'Dropout resume  : ' .. (Agent.resumeMinutes() > 0 and ('within ' .. Agent.resumeMinutes() .. ' min') or 'off') .. ' | ' .. tostring(Agent.resume.note or 'nothing yet'),
 		'Screen test     : ' .. tostring(Agent.screenTest or 'not run') .. ' (stop uses: ' .. Agent.HOME_WAY .. ')',
@@ -3002,7 +3002,7 @@ function ExecuteCommand(strCommand, tParams)
 			if (byId) then label = byId.label end -- renamed in the Alexa app: the id wins
 			Agent.consumers[id] = { label = label, echoId = echoId, seen = os.time(), np = (tParams.NP == 'Yes'),
 				src = tonumber(tParams.SRC), spk = tonumber(tParams.SPK), room = tonumber(tParams.ROOM),
-				pauseOff = tonumber(tParams.PAUSE_OFF) or 0, dndBypass = (tParams.DND_BYPASS == 'Yes') }
+				pauseOff = tonumber(tParams.PAUSE_OFF) or 0, dndBypass = (tParams.DND_BYPASS == 'Yes'), annVol = tonumber(tParams.ANN_VOL) }
 			updateCounts()
 			Agent.peersSent = nil
 			Agent.broadcastPeers()
@@ -3255,7 +3255,8 @@ end
 
 --[[
 	Before and after an announcement, for each chosen Echo:
-	  Announcement Volume (0 = leave volumes alone): an Echo quieter than that
+	  Announcement Volume (each Echo Device / Echo Show driver; the agent's own
+	  setting for Echos without a driver; 0 = leave volumes alone): an Echo quieter than that
 	  level and not playing music is turned up to it, and goes back to its old
 	  volume afterwards unless someone changed the volume in the meantime. It only
 	  ever turns an Echo up, never down.
@@ -3272,8 +3273,21 @@ end
 	Do Not Disturb events and keypad LEDs don't react.
 ]]
 Agent.annVol = Agent.annVol or {}
-function Agent.announceLevel()
-	return math.max(0, math.min(100, math.floor(tonumber(Properties['Announcement Volume']) or 0)))
+-- Announcement Volume is set per Echo on its Echo Device or Echo Show driver;
+-- the agent's own setting is for Echos that have no driver.
+local function clampLevel(v) return math.max(0, math.min(100, math.floor(tonumber(v) or 0))) end
+function Agent.announceLevel() return clampLevel(Properties['Announcement Volume (Echos Without a Driver)']) end
+function Agent.levelFor(serial)
+	for _, c in pairs(Agent.consumers) do
+		local d = c.label and Agent.devs[c.label]
+		if (c.annVol and d and d.serial == serial) then return clampLevel(c.annVol) end
+	end
+	return Agent.announceLevel()
+end
+function Agent.anyLevel()
+	if (Agent.announceLevel() > 0) then return true end
+	for _, c in pairs(Agent.consumers) do if ((tonumber(c.annVol) or 0) > 0) then return true end end
+	return false
 end
 -- DND Bypass is set per Echo, on its Echo Device or Echo Show driver
 function Agent.dndBypass(serial)
@@ -3297,8 +3311,7 @@ function Agent.annDurationMs(text)
 	return math.max(6000, 5000 + 80 * string.len(tostring(text or '')))
 end
 function Agent.prepareAnnouncement(devs, text, go)
-	local level = Agent.announceLevel()
-	if (level <= 0 and not Agent.anyBypass()) then go(nil) return end
+	if (not Agent.anyLevel() and not Agent.anyBypass()) then go(nil) return end
 	AlexaApi.readVolumes(function(vols)
 		AlexaApi.readDnd(function(dnds)
 			AlexaApi.get('/api/np/list-media-sessions', function(code, body)
@@ -3321,6 +3334,7 @@ function Agent.prepareAnnouncement(devs, text, go)
 					local v = type(vols) == 'table' and vols[d.serial] or nil
 					local dndOn = type(dnds) == 'table' and dnds[d.serial] == true
 					local e = Agent.annVol[d.serial]
+					local level = Agent.levelFor(d.serial)
 					local override = Agent.dndBypass(d.serial)
 					if (dndOn and not override and not (e and e.dnd)) then
 						skipped = skipped + 1 -- on Do Not Disturb: it won't speak, leave it alone

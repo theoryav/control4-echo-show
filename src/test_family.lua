@@ -548,7 +548,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2027.01.01.13' and dot.DRIVER_VERSION == '2027.01.01.5' and show.DRIVER_VERSION == '2027.01.01.5', 'versions (agent 2027.01.01.13, Show and Echo Device 2027.01.01.5)')
+check(agent.DRIVER_VERSION == '2027.01.01.14' and dot.DRIVER_VERSION == '2027.01.01.6' and show.DRIVER_VERSION == '2027.01.01.6', 'versions (agent 2027.01.01.14, Show and Echo Device 2027.01.01.6)')
 do
 	local vc = show.Properties['Volume Control']
 	show.Properties['Volume Control'] = 'Fire TV Key' show.OnPropertyChanged('Volume Control')
@@ -1087,7 +1087,8 @@ do
 	agent.Agent.showCaptured()
 	-- announcements
 	for i = 1, 10 do ap['Announcement ' .. i] = '' end
-	ap['Announcement Volume'] = 0
+	ap['Announcement Volume (Echos Without a Driver)'] = 0
+	for _, c in pairs(agent.Agent.consumers) do c.annVol = nil end -- the agent's own setting (tests below set per-Echo values)
 	agent.Agent.showAnnouncements()
 	check(at['Announcement 1'] == 0 and at['Announcement 2'] == 1, 'announce: only the first field shows while all are empty')
 	ap['Announcement 1'] = 'Dinner is ready' agent.OnPropertyChanged('Announcement 1')
@@ -1185,11 +1186,22 @@ do
 			if (path == '/api/np/list-media-sessions' and dC) then cb(200, '{"mediaSessionList":[{"endpointList":[{"id":{"deviceSerialNumber":"' .. dC.serial .. '"}}],"nowPlayingData":{"playerState":"PLAYING"}}]}')
 			else cb(200, '{"mediaSessionList":[]}') end
 		end
-		ap['Announcement Volume'] = 50
+		ap['Announcement Volume (Echos Without a Driver)'] = 50
 		agent.Agent.annVol = {}
 		agent.ExecuteCommand('Announce Text', { Text = 'Hello there', Echo = 'All Echos' })
 		check(sets[1] == dA.serial .. '=50' and #sets == 1, 'announce volume: only a quiet Echo not playing music is turned up (not louder ones, not one playing): ' .. table.concat(sets, ','))
 		check(agent.Agent.annVol[dA.serial] and agent.Agent.annVol[dA.serial].orig == 20 and agent.PersistData.annRestore[dA.serial].orig == 20, 'announce volume: old volume kept, also across a restart')
+		-- per Echo: the Echo's own driver setting wins over the agent's
+		agent.Agent.consumers[998] = { label = dA.label, annVol = 35 }
+		sets = {} agent.Agent.annVol = {}
+		vols[dA.serial] = { volume = 20 }
+		agent.ExecuteCommand('Announce Text', { Text = 'Per echo', Echo = dA.label })
+		check(sets[1] == dA.serial .. '=35', 'announce volume: each Echo Device or Echo Show sets its own level: ' .. table.concat(sets, ','))
+		agent.Agent.consumers[998] = nil
+		advance(20000)
+		sets = {} agent.Agent.annVol = {}
+		vols[dA.serial] = { volume = 20 }
+		agent.ExecuteCommand('Announce Text', { Text = 'Hello there', Echo = 'All Echos' })
 		-- a second announcement before the first is over keeps the first saved volume
 		agent.ExecuteCommand('Announce Text', { Text = 'Again', Echo = 'All Echos' })
 		check(agent.Agent.annVol[dA.serial].orig == 20, 'announce volume: a second announcement keeps the original volume')
@@ -1233,7 +1245,7 @@ do
 		check(sets[#sets] == dA.serial .. ':dnd=true' and dnd[dA.serial] == true, 'DND Bypass: Do Not Disturb back on afterwards: ' .. table.concat(sets, ','))
 		setBypass(false) agent.Agent.consumers[999] = nil
 		A.send = realSend2
-		ap['Announcement Volume'] = 0
+		ap['Announcement Volume (Echos Without a Driver)'] = 0
 		A.readVolumes, A.readDnd, A.send, A.get = realRV, realRD, realSend, realGet2
 	end
 	A.announce = realAnn

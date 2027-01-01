@@ -4,8 +4,8 @@
 	<model>Amazon Alexa account</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/30/2026 19:00</created>
-	<modified>01/01/2027 4:30 PM</modified>
-	<version>2027010113</version>
+	<modified>01/01/2027 5:30 PM</modified>
+	<version>2027010114</version>
 	<control>lua_gen</control>
 	<controlmethod>IP</controlmethod>
 	<driver>DriverWorks</driver>
@@ -295,7 +295,7 @@
 				<readonly>false</readonly>
 			</property>
 			<property>
-				<name>Announcement Volume</name>
+				<name>Announcement Volume (Echos Without a Driver)</name>
 				<type>RANGED_INTEGER</type>
 				<minimum>0</minimum>
 				<maximum>100</maximum>

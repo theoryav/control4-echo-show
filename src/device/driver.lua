@@ -22,7 +22,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2027.01.01.5'
+DRIVER_VERSION = '2027.01.01.6'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -184,7 +184,8 @@ AlexaLink.setup({
 		return { NP = EchoPlayback.playbackOn() and 'Yes' or 'No', SRC = src and tostring(src) or '',
 			SPK = spk and tostring(spk) or '', ROOM = room and tostring(room) or '',
 			PAUSE_OFF = tostring(tonumber(Properties['Turn Room Off After Pause (minutes)']) or 0),
-			DND_BYPASS = (Properties['DND Bypass'] == 'On') and 'Yes' or 'No' }
+			DND_BYPASS = (Properties['DND Bypass'] == 'On') and 'Yes' or 'No',
+			ANN_VOL = tostring(tonumber(Properties['Announcement Volume']) or 50) }
 	end,
 	onNp = function(p) EchoPlayback.pushed(p) end,
 	groupVolume = function() return Properties['Volume Controls'] == 'All Echos Playing Together' end,
@@ -325,7 +326,7 @@ function OnPropertyChanged(strProperty)
 		AlexaLink.hello() -- tells the agent whether to push now playing
 	elseif (strProperty == 'Turn Room Off After Pause (minutes)') then
 		AlexaLink.hello() -- the agent runs the paused-room timer
-	elseif (strProperty == 'DND Bypass') then
+	elseif (strProperty == 'DND Bypass' or strProperty == 'Announcement Volume') then
 		AlexaLink.hello() -- the agent makes announcements
 	elseif (strProperty == 'Night Mode') then
 		pcall(function() C4:SetVariable('NIGHT_MODE', Properties['Night Mode'] == 'On' and '1' or '0') end)

@@ -2,6 +2,31 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2027.01.01.14",
+      "status": "beta",
+      "critical": false,
+      "published": "2027-01-01",
+      "stable_since": null,
+      "notes": "Announcement Volume set per Echo on each Echo Device and Echo Show driver (the agent's setting now covers only Echos without a driver). Echo Device and Show settings grouped by category, with a new Announcements header. Agent 2027.01.01.14, Echo Device and Echo Show 2027.01.01.6.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2027.01.01.14",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.14/alexa_account_agent.c4z",
+          "sha256": "eee7663178d4226aea39e55c1a9c561c72fd5d97e224e0166302556b2e0d3edc"
+        },
+        "echo_device.c4z": {
+          "version": "2027.01.01.6",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.14/echo_device.c4z",
+          "sha256": "4f06cb660266f063eeafca430ca4776c0601bd5c7b2bdacfc2d3cbc47ae8e402"
+        },
+        "echo_show_firetv.c4z": {
+          "version": "2027.01.01.6",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.14/echo_show_firetv.c4z",
+          "sha256": "541892ed1c98ce123d14abe665eaab0c86a074d080e3335df2834769e69049a5"
+        }
+      }
+    },
+    {
       "version": "2027.01.01.13",
       "status": "beta",
       "critical": false,

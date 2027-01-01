@@ -122,6 +122,7 @@ properties:
   Volume Level: The volume Control4 shows (0-100).
   Alexa Status: Sign-in and volume status.
   Do Not Disturb: On, Off, or Unknown before the first reading.
+  Announcement Volume: 'Volume (0-100, default 50) this Echo is turned up to for announcements from the Alexa Account Agent, then put back. Only used while the Echo is quieter than this and not playing music; it goes back to its old volume once the announcement is over, unless someone changed the volume in the meantime. It never turns the Echo down. 0 leaves its volume alone.'
   DND Bypass: 'Off (default) or On. On: when an announcement from the Alexa Account Agent is made on this Echo while Do Not Disturb is on, Do Not Disturb is turned off just before it (and checked), then turned back on once the announcement is over, also after a failed announcement or an agent restart in between. The Do Not Disturb events, variable and keypad LED don''t change while that happens. Off: an Echo on Do Not Disturb stays quiet (Alexa doesn''t say announcements there).'
   Keypad LED On Color: LED colours for the Do Not Disturb and Mute button links (default red / off).
   Keypad LED Off Color: LED colours for the Do Not Disturb and Mute button links (default red / off).
@@ -205,6 +206,7 @@ technical: |
   <li>Sign-in sharing: the Alexa Account Agent sends <code>ALEXA_SHARE_REQUEST</code> {AGENT_ID}; this driver answers <code>ALEXA_SHARE_TOKEN</code> {TOKEN, REGION} with <code>C4:SendToDevice</code>, only to a device running <code>alexa_account_agent.c4z</code>.</li>
   </ul>
 history:
+- '2027.01.01.6: New setting Announcement Volume (default 50, 0 = off): this Echo''s own level for announcements. Announcement Volume is under its own Announcements header. Needs Alexa Account Agent 2027.01.01.14.'
 - '2027.01.01.5: Follows its Echo by id when the Echo is renamed in the Alexa app (Alexa Device updates by itself). Volume settings moved under their own Volume header. Needs Alexa Account Agent 2027.01.01.13.'
 - '2027.01.01.4: New setting DND Bypass under Do Not Disturb: announcements from the Alexa Account Agent get through Do Not Disturb, which is turned back on afterwards. Needs Alexa Account Agent 2027.01.01.12.'
 - '2027.01.01.3: Settings that only matter when another setting turns them on are hidden until it does: Volume Step and Volume Method unless Volume Control is Alexa Cloud, and Stable Days while Automatic Updates is Off.'
