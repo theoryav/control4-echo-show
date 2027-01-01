@@ -29,6 +29,24 @@ sections:
     <li>Moves go to a speaker group with exactly the wanted Echos: the user's own group first, then one the agent made, else a new C4 group (see Make C4 Groups). Groups Amazon makes by itself (such as Everywhere) are never used.</li>
     <li>Room usage (minutes each room was on with its music playing, last 30 days) picks the Echo kept after every room goes off with Go Back to One Echo.</li>
     </ul>
+- heading: Live values in announcements
+  html: |
+    <p>Put another driver's value into what Alexa says with <code>{device:VARIABLE}</code>. <b>device</b> is the driver's name as Composer shows it (or its device id); <b>VARIABLE</b> is the variable's name as listed under that driver in Programming (or its number). The value is read at the moment the announcement is made. It works in the Announcement fields, in <i>Announce Text</i>, and in <code>ALEXA_ANNOUNCE</code> from other drivers.</p>
+    <p><b>Example 1: a smoker probe.</b></p>
+    <ol>
+    <li>Programming, Device Events: pick the grill driver's event for the probe reaching its target.</li>
+    <li>Device Actions: pick <b>Alexa Account Agent</b>, command <b>Announce Text</b>.</li>
+    <li>Text: <code>The brisket is at {Traeger Grill:PROBE_TEMP_F} degrees</code> (use the grill driver's name as Composer shows it). Echo: <b>All Echos</b>.</li>
+    <li>When the event fires and the probe reads 203, every Echo says: "The brisket is at 203 degrees".</li>
+    </ol>
+    <p><b>Example 2: a robot vacuum.</b></p>
+    <ol>
+    <li>Device Events: the vacuum driver's <i>Room Cleaning Finished</i>.</li>
+    <li>Device Actions: <b>Alexa Account Agent</b>, <b>Announce Text</b>, Text: <code>The vacuum finished the {Dyson Vac Setup:ROOM_EVENT_NAME}</code>, Echo: the kitchen Echo.</li>
+    <li>After the kitchen is done, that Echo says: "The vacuum finished the Kitchen".</li>
+    </ol>
+    <p><b>Saved announcements</b> work the same way: put the same text in <i>Announcement 1</i> and use <b>Announce</b> with it, or try it with <i>Test Announcement</i>.</p>
+    <p><b>When a value can't be found</b> (a misspelt driver or variable name, or a driver that was removed), that part is said as "unknown" (e.g. "The brisket is at unknown degrees"), the rest is still said, and the agent report's <i>Announcements</i> line names what wasn't found. Numbers lose trailing zeros (195.50 is said as 195.5).</p>
 properties:
   Alexa Status: Sign-in and connection status, with the number of Echo devices found.
   Signed In Since: When this sign-in was made (unknown for a sign-in made before 2026.12.31.28 or a token entered by hand) and when it last connected.
@@ -45,7 +63,7 @@ properties:
   Amazon Traffic: On (default) / Paused. Paused stops every request to Amazon (reads, commands, moves) until set back On, then the Echo list and groups are read again first.
   My Likes and My Soundtrack: '<b>In Music from Amazon Music</b> (default): the two rows come first in For You, Music from Amazon Music. <b>First Page, under Now Playing</b>: they come first on the For You page itself. <b>Off</b>: not shown (captured stations still are). My Likes plays its Recently Played entry when Amazon lists one; otherwise each row asks the Echo to play it from Amazon Music by name.'
   'Captured Station #': 'One field per station captured with <i>Capture What''s Playing</i> (up to 10); empty fields are hidden. It shows in For You under Music from Amazon Music with My Likes and My Soundtrack when it is from Amazon Music and that setting is In Music from Amazon Music, otherwise on the first page under Now Playing. Pressing it asks the Echo to play that name from its music service. Edit the name to change what Alexa is asked for; clear it to remove the station (the ones below move up).'
-  'Announcement #': 'Saved announcements: typed text Alexa says on the Echos (up to 10, 250 characters each). Announcement 1 always shows; the next field shows once the one before it is filled in. Use them with the <i>Announce</i> programming command or <i>Test Announcement</i>. Put another driver''s value in the text with <code>{device:VARIABLE}</code>: the device''s name as shown in Composer (or its id) and the variable''s name as listed in Programming (or its number), e.g. <code>The brisket is at {Traeger Grill:PROBE_TEMP} degrees</code>. The value is read when the announcement is made; one that can''t be found is said as "unknown" and named in the agent report.'
+  'Announcement #': 'Saved announcements: typed text Alexa says on the Echos (up to 10, 250 characters each). Announcement 1 always shows; the next field shows once the one before it is filled in. Use them with the <i>Announce</i> programming command or <i>Test Announcement</i>. Put another driver''s value in the text with <code>{device:VARIABLE}</code>: the device''s name as shown in Composer (or its id) and the variable''s name as listed in Programming (or its number), e.g. <code>The brisket is at {Traeger Grill:PROBE_TEMP_F} degrees</code>. The value is read when the announcement is made; one that can''t be found is said as "unknown" and named in the agent report.'
   Feedback Refresh: 'How often volume, mute and Do Not Disturb are read for the linked Echos: Off, 15, 30 (default) or 60 seconds. Now playing is read every 8 seconds while an Echo Device shows playback.'
 shown_when:
   'Captured Station #': "a station has been captured into it"
@@ -75,6 +93,7 @@ technical: |
   <li>Sign-in sharing: <code>ALEXA_SHARE_REQUEST</code> {AGENT_ID} to Echo Show with FireTV drivers, answered with <code>ALEXA_SHARE_TOKEN</code> {TOKEN, REGION}. Accepted only within 60 seconds of asking, and never over a sign-in made in the agent unless the action asked for it.</li>
   </ul>
 history:
+- '2027.01.01.9: Documentation: new section Live values in announcements, with worked examples. Nothing else changed.'
 - '2027.01.01.8: Announcements can include other drivers'' values: {device:VARIABLE} in the text is replaced by that variable''s value when it is said.'
 - '2027.01.01.7: Announcements: saved typed text Alexa says on one Echo or all of them (Announcement fields, Announce and Announce Text commands, Test Announcement action, ALEXA_ANNOUNCE message for other drivers).'
 - '2027.01.01.6: New action Capture What''s Playing and Captured Station fields: playlists and stations playing now become rows in For You, played again by name. New setting My Likes and My Soundtrack: in Music from Amazon Music (default), on the first page under Now Playing, or Off.'

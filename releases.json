@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2027.01.01.9",
+      "status": "beta",
+      "critical": false,
+      "published": "2027-01-01",
+      "stable_since": null,
+      "notes": "Agent only: 2027.01.01.8 plus a documentation section, Live values in announcements, with worked examples.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2027.01.01.9",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.9/alexa_account_agent.c4z",
+          "sha256": "449c22080fa05a26a54ef1fbcc67ee5907bcc0155025aa0d0610a8872897f67f"
+        }
+      }
+    },
+    {
       "version": "2027.01.01.8",
       "status": "beta",
       "critical": false,

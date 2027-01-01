@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2027.01.01.8'
+DRIVER_VERSION = '2027.01.01.9'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -3078,7 +3078,7 @@ end
 -- Values from other drivers in the text: {device:VARIABLE}, where device is the
 -- device id or its name as shown in Composer, and VARIABLE is the variable's name
 -- (as listed in Programming) or its number. "The brisket is at {Traeger
--- Grill:PROBE_TEMP} degrees" says the probe's value now. A value that can't be
+-- Grill:PROBE_TEMP_F} degrees" says the probe's value now. A value that can't be
 -- found is said as "unknown" and named in the report.
 function Agent.findDevice(key)
 	local id = tonumber(key)
