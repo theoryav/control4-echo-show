@@ -14,7 +14,7 @@ Control4 drivers for Amazon Echo devices.
 |---|---|---|---|---|
 | Echo Show with FireTV | `echo_show_firetv.c4z` | TV proxy, plus a UI Button tile | 2027.01.01.3 | One per Echo Show with Fire TV. Power, Fire TV remote keys, app inputs for minidrivers, an on-screen remote with search, and optional cloud volume and Do Not Disturb through the agent |
 | Echo Device | `echo_device.c4z` | Media service (source) and amplifier (speaker) proxies | 2027.01.01.3 | One per Echo without Fire TV. Volume, mute and Do Not Disturb, with keypad buttons and LEDs; optional For You browsing, transport, now playing with cover art, and room behaviour (follow the Echo, stop on room off, resume and set volume on room on, Night Mode) |
-| Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2027.01.01.9 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
+| Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2027.01.01.10 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
 
 Each driver updates itself from this repo on its own. A release can change one driver without offering an update to the others.
 
@@ -151,6 +151,39 @@ Put another driver's value into what Alexa says with `{device:VARIABLE}`: the dr
 Saved announcements work the same way: put the text in **Announcement 1** and use **Announce**, or try it with **Test Announcement**.
 
 **When a value can't be found** (a misspelt name, or a driver that was removed), that part is said as "unknown" ("The brisket is at unknown degrees"), the rest is still said, and the agent report's Announcements line names what wasn't found. Numbers lose trailing zeros (195.50 is said as 195.5).
+
+### Ideas and examples
+
+Ideas for Announcements (Programming, Device Actions, **Alexa Account Agent**). The names in braces are the driver names as Composer shows them by default; use yours. Variables and events are from this project's published drivers.
+
+**With other drivers' values**
+
+| Idea | Event | Command | Text |
+|---|---|---|---|
+| Smoker probe done | Traeger Grill: *Probe Target Reached* | Announce Text, All Echos | `The brisket is done at {Traeger Grill:PROBE_TEMP_F} degrees` |
+| Smoker warming up | Traeger Grill: *Preheat Complete* | Announce Text, kitchen Echo | `The grill is ready at {Traeger Grill:GRILL_TEMP_F} degrees` |
+| Pellets running out | Traeger Grill: *Pellets Low* | Announce Text, All Echos | `Pellets are at {Traeger Grill:PELLET_LEVEL} percent` |
+| Oven ready | Whirlpool Oven: *Preheat Complete* | Announce Text, kitchen Echo | `The oven is at {Whirlpool Oven:CURRENT_TEMP_F} degrees` |
+| Oven probe | Whirlpool Oven: *Probe Target Reached* | Announce Text, All Echos | `The roast is at {Whirlpool Oven:PROBE_TEMP_F} degrees` |
+| Room cleaned | Dyson Vac Setup: *Room Cleaning Finished* | Announce Text, one Echo | `The vacuum finished the {Dyson Vac Setup:ROOM_EVENT_NAME}` |
+| Bin full | Dyson Vac Setup: *Bin Full* | Announce (saved: *The vacuum bin is full*) | `The vacuum bin is full` |
+| Breaker tripped | Leviton Smart Breaker: *Breaker Tripped* | Announce Text, All Echos | `The kitchen breaker tripped. It was drawing {Leviton Smart Breaker:POWER_W} watts` |
+| Filter | Carrier Thermostat: *Filter Needs Changing* | Announce Text, one Echo | `The furnace filter is at {Carrier Thermostat:FILTER_USED} percent` |
+| Morning weather | Scheduler: 7:00 AM weekdays | Announce Text, bedroom Echo | `Good morning. It is {Carrier Thermostat:OUTDOOR_TEMP} degrees outside` |
+
+**With Control4 alone**
+
+| Idea | Event | Command and text |
+|---|---|---|
+| Door left open | A door contact: *Opened*, with a delay of 5 minutes and a condition that it is still open | Announce (saved: *The back door is still open*) |
+| Bedtime reminder | Scheduler: 9:30 PM school nights | Announce Text, the kids' room Echo: *Time to get ready for bed* |
+| Doorbell | Doorbell or intercom button press | Announce Text, All Echos: *Someone is at the front door* |
+| Keypad button | A keypad button press | Announce (any saved announcement), e.g. *Dinner is ready* |
+| Leaving | A scene or the last room turned off | Announce Text, one Echo: *The house is in away mode* |
+
+**Music:** play a station you like, run *Capture What's Playing*, and it becomes a row in For You on every Echo Device. Put My Likes and My Soundtrack on the first page with the *My Likes and My Soundtrack* setting.
+
+Tips: an announcement interrupts what the Echo plays for a moment, and Do Not Disturb silences it on that Echo. Keep it short (250 characters at most). Try a new text with *Test Announcement* on one Echo before using All Echos.
 
 ### Default pictures for For You and Now Playing
 

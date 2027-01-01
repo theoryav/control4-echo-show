@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2027.01.01.10",
+      "status": "beta",
+      "critical": false,
+      "published": "2027-01-01",
+      "stable_since": null,
+      "notes": "Agent only: documentation section Ideas and examples (announcements with other drivers' values and with Control4 alone, music). Nothing else changed.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2027.01.01.10",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.10/alexa_account_agent.c4z",
+          "sha256": "4cc3c4bc8c959e19630d82119751c0df095a7aa89a9a623c67b6b0c18cd5d676"
+        }
+      }
+    },
+    {
       "version": "2027.01.01.9",
       "status": "beta",
       "critical": false,

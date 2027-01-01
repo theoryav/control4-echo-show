@@ -10,7 +10,7 @@ nav a{color:#2a5db0;text-decoration:none}.note{background:#f7f7f7;border-left:3p
 </head><body>
 <!-- Made by tools/docgen.py from doc.yaml, driver.xml and driver.lua. Edit doc.yaml, not this file. -->
 <h1>Alexa Account Agent</h1>
-<p class="meta">THEORY &middot; Steven Stogrin &middot; version 2027.01.01.9</p>
+<p class="meta">THEORY &middot; Steven Stogrin &middot; version 2027.01.01.10</p>
 <p>Holds the Amazon sign-in for every Echo driver in the project: <strong>Echo Show with FireTV</strong> and <strong>Echo Device</strong>. Add one agent, sign in once, and each Echo driver picks its Echo from a list.</p>
 <ul>
 <li>Every request to Amazon from the Echo drivers goes through the agent one at a time, so they are paced in one place.</li>
@@ -20,7 +20,7 @@ nav a{color:#2a5db0;text-decoration:none}.note{background:#f7f7f7;border-left:3p
 <li>An Echo Show with FireTV that signed in by itself in an earlier version hands its sign-in to the agent, and clears its copy once the agent is connected.</li>
 </ul>
 <div class="note">This uses Amazon's Alexa web service, which Amazon does not publish. An Amazon change can stop it working.</div>
-<nav><a href="#setup">Setup</a> &middot; <a href="#s1">Speaker group behaviour</a> &middot; <a href="#s2">Live values in announcements</a> &middot; <a href="#properties">Properties</a> &middot; <a href="#actions">Actions</a> &middot; <a href="#programming">Programming</a> &middot; <a href="#updates">Updates</a> &middot; <a href="#technical">Technical reference</a> &middot; <a href="#history">Version history</a></nav>
+<nav><a href="#setup">Setup</a> &middot; <a href="#s1">Speaker group behaviour</a> &middot; <a href="#s2">Live values in announcements</a> &middot; <a href="#s3">Ideas and examples</a> &middot; <a href="#properties">Properties</a> &middot; <a href="#actions">Actions</a> &middot; <a href="#programming">Programming</a> &middot; <a href="#updates">Updates</a> &middot; <a href="#technical">Technical reference</a> &middot; <a href="#history">Version history</a></nav>
 
 <h2 id="setup">Setup</h2>
 <ol>
@@ -60,6 +60,32 @@ nav a{color:#2a5db0;text-decoration:none}.note{background:#f7f7f7;border-left:3p
 </ol>
 <p><b>Saved announcements</b> work the same way: put the same text in <i>Announcement 1</i> and use <b>Announce</b> with it, or try it with <i>Test Announcement</i>.</p>
 <p><b>When a value can't be found</b> (a misspelt driver or variable name, or a driver that was removed), that part is said as "unknown" (e.g. "The brisket is at unknown degrees"), the rest is still said, and the agent report's <i>Announcements</i> line names what wasn't found. Numbers lose trailing zeros (195.50 is said as 195.5).</p>
+
+<h2 id="s3">Ideas and examples</h2>
+<p>Ideas for Announcements (Programming, Device Actions, <b>Alexa Account Agent</b>). The names in braces are the driver names as Composer shows them by default; use yours. Variables and events are from this project's published drivers (see each driver's Documentation tab for the full lists).</p>
+<p><b>With other drivers' values</b></p>
+<table><tr><th>Idea</th><th>Event</th><th>Command</th><th>Text</th></tr>
+<tr><td>Smoker probe done</td><td>Traeger Grill: <i>Probe Target Reached</i></td><td>Announce Text, All Echos</td><td><code>The brisket is done at {Traeger Grill:PROBE_TEMP_F} degrees</code></td></tr>
+<tr><td>Smoker warming up</td><td>Traeger Grill: <i>Preheat Complete</i></td><td>Announce Text, kitchen Echo</td><td><code>The grill is ready at {Traeger Grill:GRILL_TEMP_F} degrees</code></td></tr>
+<tr><td>Pellets running out</td><td>Traeger Grill: <i>Pellets Low</i></td><td>Announce Text, All Echos</td><td><code>Pellets are at {Traeger Grill:PELLET_LEVEL} percent</code></td></tr>
+<tr><td>Oven ready</td><td>Whirlpool Oven: <i>Preheat Complete</i></td><td>Announce Text, kitchen Echo</td><td><code>The oven is at {Whirlpool Oven:CURRENT_TEMP_F} degrees</code></td></tr>
+<tr><td>Oven probe</td><td>Whirlpool Oven: <i>Probe Target Reached</i></td><td>Announce Text, All Echos</td><td><code>The roast is at {Whirlpool Oven:PROBE_TEMP_F} degrees</code></td></tr>
+<tr><td>Room cleaned</td><td>Dyson Vac Setup: <i>Room Cleaning Finished</i></td><td>Announce Text, one Echo</td><td><code>The vacuum finished the {Dyson Vac Setup:ROOM_EVENT_NAME}</code></td></tr>
+<tr><td>Bin full</td><td>Dyson Vac Setup: <i>Bin Full</i></td><td>Announce (saved: <i>The vacuum bin is full</i>)</td><td><code>The vacuum bin is full</code></td></tr>
+<tr><td>Breaker tripped</td><td>Leviton Smart Breaker: <i>Breaker Tripped</i></td><td>Announce Text, All Echos</td><td><code>The kitchen breaker tripped. It was drawing {Leviton Smart Breaker:POWER_W} watts</code></td></tr>
+<tr><td>Filter</td><td>Carrier Thermostat: <i>Filter Needs Changing</i></td><td>Announce Text, one Echo</td><td><code>The furnace filter is at {Carrier Thermostat:FILTER_USED} percent</code></td></tr>
+<tr><td>Morning weather</td><td>Scheduler: 7:00 AM weekdays</td><td>Announce Text, bedroom Echo</td><td><code>Good morning. It is {Carrier Thermostat:OUTDOOR_TEMP} degrees outside</code></td></tr>
+</table>
+<p><b>With Control4 alone</b></p>
+<table><tr><th>Idea</th><th>Event</th><th>Command and text</th></tr>
+<tr><td>Door left open</td><td>A door contact: <i>Opened</i>, with a delay of 5 minutes and a condition that it is still open</td><td>Announce (saved: <i>The back door is still open</i>)</td></tr>
+<tr><td>Bedtime reminder</td><td>Scheduler: 9:30 PM school nights</td><td>Announce Text, the kids' room Echo: <i>Time to get ready for bed</i></td></tr>
+<tr><td>Doorbell</td><td>Doorbell or intercom button press</td><td>Announce Text, All Echos: <i>Someone is at the front door</i></td></tr>
+<tr><td>Keypad button</td><td>A keypad button press</td><td>Announce (any saved announcement), e.g. <i>Dinner is ready</i></td></tr>
+<tr><td>Leaving</td><td>A scene or the last room turned off</td><td>Announce Text, one Echo: <i>The house is in away mode</i></td></tr>
+</table>
+<p><b>Music</b>: play a station you like, run <i>Capture What's Playing</i>, and it becomes a row in For You on every Echo Device. Put My Likes and My Soundtrack on the first page with the <i>My Likes and My Soundtrack</i> setting.</p>
+<p>Tips: an announcement interrupts what the Echo plays for a moment, and Do Not Disturb silences it on that Echo. Keep it short (250 characters at most). Try a new text with <i>Test Announcement</i> on one Echo before using All Echos.</p>
 
 <h2 id="properties">Properties</h2>
 <table><tr><th>Property</th><th>Values</th><th>Default</th><th>What it does</th></tr>
@@ -134,6 +160,7 @@ nav a{color:#2a5db0;text-decoration:none}.note{background:#f7f7f7;border-left:3p
 
 <h2 id="history">Version history</h2>
 <table><tr><th>Version</th><th>Changes</th></tr>
+<tr><td class="n">2027.01.01.10</td><td>Documentation: new section Ideas and examples (announcement ideas with other drivers and with Control4 alone, music). Nothing else changed.</td></tr>
 <tr><td class="n">2027.01.01.9</td><td>Documentation: new section Live values in announcements, with worked examples. Nothing else changed.</td></tr>
 <tr><td class="n">2027.01.01.8</td><td>Announcements can include other drivers' values: {device:VARIABLE} in the text is replaced by that variable's value when it is said.</td></tr>
 <tr><td class="n">2027.01.01.7</td><td>Announcements: saved typed text Alexa says on one Echo or all of them (Announcement fields, Announce and Announce Text commands, Test Announcement action, ALEXA_ANNOUNCE message for other drivers).</td></tr>

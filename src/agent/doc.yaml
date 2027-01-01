@@ -47,6 +47,32 @@ sections:
     </ol>
     <p><b>Saved announcements</b> work the same way: put the same text in <i>Announcement 1</i> and use <b>Announce</b> with it, or try it with <i>Test Announcement</i>.</p>
     <p><b>When a value can't be found</b> (a misspelt driver or variable name, or a driver that was removed), that part is said as "unknown" (e.g. "The brisket is at unknown degrees"), the rest is still said, and the agent report's <i>Announcements</i> line names what wasn't found. Numbers lose trailing zeros (195.50 is said as 195.5).</p>
+- heading: Ideas and examples
+  html: |
+    <p>Ideas for Announcements (Programming, Device Actions, <b>Alexa Account Agent</b>). The names in braces are the driver names as Composer shows them by default; use yours. Variables and events are from this project's published drivers (see each driver's Documentation tab for the full lists).</p>
+    <p><b>With other drivers' values</b></p>
+    <table><tr><th>Idea</th><th>Event</th><th>Command</th><th>Text</th></tr>
+    <tr><td>Smoker probe done</td><td>Traeger Grill: <i>Probe Target Reached</i></td><td>Announce Text, All Echos</td><td><code>The brisket is done at {Traeger Grill:PROBE_TEMP_F} degrees</code></td></tr>
+    <tr><td>Smoker warming up</td><td>Traeger Grill: <i>Preheat Complete</i></td><td>Announce Text, kitchen Echo</td><td><code>The grill is ready at {Traeger Grill:GRILL_TEMP_F} degrees</code></td></tr>
+    <tr><td>Pellets running out</td><td>Traeger Grill: <i>Pellets Low</i></td><td>Announce Text, All Echos</td><td><code>Pellets are at {Traeger Grill:PELLET_LEVEL} percent</code></td></tr>
+    <tr><td>Oven ready</td><td>Whirlpool Oven: <i>Preheat Complete</i></td><td>Announce Text, kitchen Echo</td><td><code>The oven is at {Whirlpool Oven:CURRENT_TEMP_F} degrees</code></td></tr>
+    <tr><td>Oven probe</td><td>Whirlpool Oven: <i>Probe Target Reached</i></td><td>Announce Text, All Echos</td><td><code>The roast is at {Whirlpool Oven:PROBE_TEMP_F} degrees</code></td></tr>
+    <tr><td>Room cleaned</td><td>Dyson Vac Setup: <i>Room Cleaning Finished</i></td><td>Announce Text, one Echo</td><td><code>The vacuum finished the {Dyson Vac Setup:ROOM_EVENT_NAME}</code></td></tr>
+    <tr><td>Bin full</td><td>Dyson Vac Setup: <i>Bin Full</i></td><td>Announce (saved: <i>The vacuum bin is full</i>)</td><td><code>The vacuum bin is full</code></td></tr>
+    <tr><td>Breaker tripped</td><td>Leviton Smart Breaker: <i>Breaker Tripped</i></td><td>Announce Text, All Echos</td><td><code>The kitchen breaker tripped. It was drawing {Leviton Smart Breaker:POWER_W} watts</code></td></tr>
+    <tr><td>Filter</td><td>Carrier Thermostat: <i>Filter Needs Changing</i></td><td>Announce Text, one Echo</td><td><code>The furnace filter is at {Carrier Thermostat:FILTER_USED} percent</code></td></tr>
+    <tr><td>Morning weather</td><td>Scheduler: 7:00 AM weekdays</td><td>Announce Text, bedroom Echo</td><td><code>Good morning. It is {Carrier Thermostat:OUTDOOR_TEMP} degrees outside</code></td></tr>
+    </table>
+    <p><b>With Control4 alone</b></p>
+    <table><tr><th>Idea</th><th>Event</th><th>Command and text</th></tr>
+    <tr><td>Door left open</td><td>A door contact: <i>Opened</i>, with a delay of 5 minutes and a condition that it is still open</td><td>Announce (saved: <i>The back door is still open</i>)</td></tr>
+    <tr><td>Bedtime reminder</td><td>Scheduler: 9:30 PM school nights</td><td>Announce Text, the kids' room Echo: <i>Time to get ready for bed</i></td></tr>
+    <tr><td>Doorbell</td><td>Doorbell or intercom button press</td><td>Announce Text, All Echos: <i>Someone is at the front door</i></td></tr>
+    <tr><td>Keypad button</td><td>A keypad button press</td><td>Announce (any saved announcement), e.g. <i>Dinner is ready</i></td></tr>
+    <tr><td>Leaving</td><td>A scene or the last room turned off</td><td>Announce Text, one Echo: <i>The house is in away mode</i></td></tr>
+    </table>
+    <p><b>Music</b>: play a station you like, run <i>Capture What's Playing</i>, and it becomes a row in For You on every Echo Device. Put My Likes and My Soundtrack on the first page with the <i>My Likes and My Soundtrack</i> setting.</p>
+    <p>Tips: an announcement interrupts what the Echo plays for a moment, and Do Not Disturb silences it on that Echo. Keep it short (250 characters at most). Try a new text with <i>Test Announcement</i> on one Echo before using All Echos.</p>
 properties:
   Alexa Status: Sign-in and connection status, with the number of Echo devices found.
   Signed In Since: When this sign-in was made (unknown for a sign-in made before 2026.12.31.28 or a token entered by hand) and when it last connected.
@@ -93,6 +119,7 @@ technical: |
   <li>Sign-in sharing: <code>ALEXA_SHARE_REQUEST</code> {AGENT_ID} to Echo Show with FireTV drivers, answered with <code>ALEXA_SHARE_TOKEN</code> {TOKEN, REGION}. Accepted only within 60 seconds of asking, and never over a sign-in made in the agent unless the action asked for it.</li>
   </ul>
 history:
+- '2027.01.01.10: Documentation: new section Ideas and examples (announcement ideas with other drivers and with Control4 alone, music). Nothing else changed.'
 - '2027.01.01.9: Documentation: new section Live values in announcements, with worked examples. Nothing else changed.'
 - '2027.01.01.8: Announcements can include other drivers'' values: {device:VARIABLE} in the text is replaced by that variable''s value when it is said.'
 - '2027.01.01.7: Announcements: saved typed text Alexa says on one Echo or all of them (Announcement fields, Announce and Announce Text commands, Test Announcement action, ALEXA_ANNOUNCE message for other drivers).'
