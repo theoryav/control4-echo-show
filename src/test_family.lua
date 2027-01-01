@@ -556,7 +556,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2027.01.01.16' and dot.DRIVER_VERSION == '2027.01.01.8' and show.DRIVER_VERSION == '2027.01.01.8', 'versions (agent 2027.01.01.16, Show and Echo Device 2027.01.01.8)')
+check(agent.DRIVER_VERSION == '2027.01.01.17' and dot.DRIVER_VERSION == '2027.01.01.8' and show.DRIVER_VERSION == '2027.01.01.8', 'versions (agent 2027.01.01.17, Show and Echo Device 2027.01.01.8)')
 do
 	local vc = show.Properties['Volume Control']
 	show.Properties['Volume Control'] = 'Fire TV Key' show.OnPropertyChanged('Volume Control')
@@ -1085,6 +1085,17 @@ do
 	A.browse('', function(_, l) top = l end)
 	A.browse(top[#top].id, function(_, l) sec = l end)
 	check(top[1].title == 'Road Trip' and top[2].title == 'boom 97.3' and sec[1].title == 'Party Mix', 'placement: Off hides only My Likes and My Soundtrack')
+	check(string.sub(top[1].id, 1, 1) == 'r', 'captured: not in Recently Played: asked for by name')
+	local said
+	local realPS = A.playSearch
+	A.playSearch = function(dev, phrase, provider, done) said = phrase done(200) end
+	A.playItem({ serial = 'X', deviceType = 'Y' }, top[1].id, function() end)
+	check(said == 'Road Trip station', 'captured: by name says it is a station (or playlist), so a search does not pick a song: ' .. tostring(said))
+	A.playSearch = realPS
+	recentBody = (string.gsub(recent2, 'My Likes', 'Road Trip'))
+	A.browse('', function(_, l) top = l end)
+	check(top[1].title == 'Road Trip' and string.sub(top[1].id, 1, 1) == 'p', 'captured: an Amazon Music playlist or station in Recently Played is played from there (Amazon\'s own request for that exact item)')
+	recentBody = '[{"items":[]}]'
 	ap['My Likes and My Soundtrack'] = 'In Music from Amazon Music'
 	-- editing and clearing a field
 	ap['Captured Station 1'] = 'Road Trip Mix' agent.OnPropertyChanged('Captured Station 1')

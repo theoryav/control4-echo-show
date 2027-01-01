@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2027.01.01.18",
+      "status": "beta",
+      "critical": false,
+      "published": "2027-01-01",
+      "stable_since": null,
+      "notes": "Fixed captured Amazon Music playlists and stations playing a random song: played from Recently Played (Amazon's own request) while listed there, otherwise by name with playlist or station added. Agent 2027.01.01.17 only.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2027.01.01.17",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.18/alexa_account_agent.c4z",
+          "sha256": "e0b568faa3149841b2b6155dcddee48f92f594416ba49449d7212041746859e1"
+        }
+      }
+    },
+    {
       "version": "2027.01.01.17",
       "status": "beta",
       "critical": false,

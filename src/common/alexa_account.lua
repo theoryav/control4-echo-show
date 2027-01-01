@@ -1209,7 +1209,9 @@ function AlexaApi.rowsFor(where)
 	if (builtin == where) then for _, p in ipairs(AlexaApi.PINNED) do rows[#rows + 1] = p end end
 	for _, c in ipairs(AlexaApi.captured()) do
 		local at = (place == AlexaApi.PLACE_SECTION and c.provider == 'AMAZON_MUSIC') and 'section' or 'top'
-		if (at == where) then rows[#rows + 1] = { title = c.name, provider = c.provider, captured = true } end
+		-- Amazon Music: played from its Recently Played entry (Amazon's own play
+		-- request for that exact playlist or station) while it is listed there
+		if (at == where) then rows[#rows + 1] = { title = c.name, provider = c.provider, captured = true, kind = c.kind, recent = (c.provider == 'AMAZON_MUSIC') } end
 	end
 	return rows
 end
@@ -1218,9 +1220,10 @@ end
 	My Likes and My Soundtrack (and captured rows). Amazon gives neither a fixed
 	id: a voice request plays each as a queue made for that play. My Likes is
 	played from its Recently Played entry (Amazon's own play request) when it is
-	there; otherwise, and for every other row, the Echo is asked to play it from
-	its music service by name, the music step an Alexa routine uses
-	(Alexa.Music.PlaySearchPhrase).
+	there, and so is a captured Amazon Music playlist or station (by its exact
+	title). Otherwise the Echo is asked to play it from its music service by
+	name, the music step an Alexa routine uses (Alexa.Music.PlaySearchPhrase);
+	a captured row adds "playlist" or "station" so the search doesn't pick a song.
 ]]
 function AlexaApi.pinnedRows(list, done, where)
 	local pins = AlexaApi.rowsFor(where or 'section')
@@ -1231,7 +1234,13 @@ function AlexaApi.pinnedRows(list, done, where)
 			local a = found[pin.title]
 			local e
 			if (a) then e = { id = 'p' .. browseKeep({ method = a.method or 'PUT', uri = a.uri, template = a.payloadTemplate }) }
-			else e = { id = 'r' .. browseKeep({ phrase = pin.title, provider = pin.provider or 'AMAZON_MUSIC' }) } end
+			else
+				-- last resort, by name: say what it is, so a search doesn't pick a song
+				local phrase = pin.title
+				if (pin.kind == 'PLAYLIST' and not string.find(string.lower(phrase), 'playlist', 1, true)) then phrase = phrase .. ' playlist'
+				elseif (pin.kind == 'STATION' and not string.find(string.lower(phrase), 'station', 1, true)) then phrase = phrase .. ' station' end
+				e = { id = 'r' .. browseKeep({ phrase = phrase, provider = pin.provider or 'AMAZON_MUSIC' }) }
+			end
 			e.kind, e.title = 'play', pin.title
 			e.subtitle = AlexaApi.SERVICE_NAMES[pin.provider or 'AMAZON_MUSIC'] or 'Amazon Music'
 			if (pin.icon) then e.image = AlexaApi.ICON_BASE .. pin.icon .. '.png' end
@@ -1278,7 +1287,7 @@ function AlexaApi.captureParse(np)
 	name = type(name) == 'string' and (name:gsub('^%s+', ''):gsub('%s+$', '')) or nil
 	if (provider == nil) then return nil, string.format('"%s" not captured: %s is not a music service Alexa can be asked to play from', tostring(info.title or '?'), service ~= '' and service or 'its service') end
 	if (name == nil or name == '') then return nil, string.format('"%s" not captured: a song or album, not a playlist or station, so it can not be played again by name', tostring(info.title or '?')) end
-	return { name = name, provider = provider }, service
+	return { name = name, provider = provider, kind = meta }, service
 end
 
 -- Every session in the household: Amazon wants one Echo named in the request
