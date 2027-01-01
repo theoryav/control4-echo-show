@@ -4,8 +4,8 @@
 	<model>Amazon Echo (no Fire TV)</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/30/2026 19:00</created>
-	<modified>01/01/2027 11:34</modified>
-	<version>2027010101</version>
+	<modified>01/01/2027 11:36</modified>
+	<version>2027010102</version>
 	<control>lua_gen</control>
 	<controlmethod>ip</controlmethod>
 	<driver>DriverWorks</driver>

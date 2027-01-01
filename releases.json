@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2027.01.01.2",
+      "status": "beta",
+      "critical": false,
+      "published": "2027-01-01",
+      "stable_since": null,
+      "notes": "Same as 2027.01.01.1 (paused timer); documentation says a room set to 0 still goes off with its group.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2027.01.01.2",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.2/alexa_account_agent.c4z",
+          "sha256": "6be679687446d25d0916a0f7b4afc6d9c6748bf92d3d6bb12e3dcc5f07f42856"
+        },
+        "echo_device.c4z": {
+          "version": "2027.01.01.2",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.2/echo_device.c4z",
+          "sha256": "cde27b56ff333f210e0838ace7c8a8b0d3006e78b2b910e324b23570847a5a82"
+        }
+      }
+    },
+    {
       "version": "2027.01.01.1",
       "status": "beta",
       "critical": false,
