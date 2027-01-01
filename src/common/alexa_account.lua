@@ -1107,7 +1107,7 @@ function AlexaApi.browse(id, callback)
 				if (e == nil) then
 					local shown = {}
 					for _, x in ipairs(list) do if (not x.empty) then shown[#shown + 1] = x end end
-					callback(code, shown)
+					AlexaApi.pinnedRows(shown, function() callback(code, shown) end, 'top')
 					return
 				end
 				local c = Alexa.browseArt[e.key]
@@ -1158,7 +1158,7 @@ function AlexaApi.browse(id, callback)
 				end
 			end
 		end
-		if (entry.key == AlexaApi.AMAZON_MUSIC_SECTION) then AlexaApi.pinnedRows(list, function() callback(code, list) end) return end
+		if (entry.key == AlexaApi.AMAZON_MUSIC_SECTION) then AlexaApi.pinnedRows(list, function() callback(code, list) end, 'section') return end
 		callback(code, list)
 	end)
 end
@@ -1174,25 +1174,76 @@ end
 AlexaApi.AMAZON_MUSIC_SECTION = 'Mobile.ForYou.AmazonMusicRecommendations'
 AlexaApi.ICON_BASE = 'https://raw.githubusercontent.com/theoryav/control4-echo-show/main/src/device/www/icons/browse/'
 AlexaApi.PINNED = {
-	{ title = 'My Likes', icon = 'my_likes', recent = true },
-	{ title = 'My Soundtrack', icon = 'my_soundtrack' },
+	{ title = 'My Likes', icon = 'my_likes', recent = true, provider = 'AMAZON_MUSIC' },
+	{ title = 'My Soundtrack', icon = 'my_soundtrack', provider = 'AMAZON_MUSIC' },
 }
-function AlexaApi.pinnedRows(list, done)
+AlexaApi.PLACE_SECTION, AlexaApi.PLACE_TOP, AlexaApi.PLACE_OFF = 'In Music from Amazon Music', 'First Page, under Now Playing', 'Off'
+-- music services Alexa can be asked to play from by name: service name -> id
+AlexaApi.PROVIDERS = {
+	['amazon music'] = 'AMAZON_MUSIC', ['iheartradio'] = 'I_HEART_RADIO', ['tunein'] = 'TUNEIN', ['spotify'] = 'SPOTIFY',
+	['apple music'] = 'APPLE_MUSIC', ['deezer'] = 'DEEZER', ['siriusxm'] = 'SIRIUSXM', ['pandora'] = 'PANDORA',
+}
+AlexaApi.SERVICE_NAMES = { AMAZON_MUSIC = 'Amazon Music', I_HEART_RADIO = 'iHeartRadio', TUNEIN = 'TuneIn', SPOTIFY = 'Spotify',
+	APPLE_MUSIC = 'Apple Music', DEEZER = 'Deezer', SIRIUSXM = 'SiriusXM', PANDORA = 'Pandora' }
+
+function AlexaApi.placement()
+	local v = Properties and Properties['My Likes and My Soundtrack']
+	if (v == AlexaApi.PLACE_TOP or v == AlexaApi.PLACE_OFF) then return v end
+	return AlexaApi.PLACE_SECTION
+end
+-- rows captured from what was playing: { {name, provider}, ... }, kept by the agent
+function AlexaApi.captured()
+	PersistData = PersistData or {}
+	PersistData.capturedRows = PersistData.capturedRows or {}
+	return PersistData.capturedRows
+end
+
+-- The rows that belong in one place ('section' = Music from Amazon Music,
+-- 'top' = the first page). My Likes and My Soundtrack follow the setting (none
+-- when Off); a captured row goes with them when it is from Amazon Music and the
+-- setting is the Amazon Music section, otherwise on the first page.
+function AlexaApi.rowsFor(where)
+	local place = AlexaApi.placement()
+	local rows = {}
+	local builtin = (place == AlexaApi.PLACE_SECTION and 'section') or (place == AlexaApi.PLACE_TOP and 'top') or nil
+	if (builtin == where) then for _, p in ipairs(AlexaApi.PINNED) do rows[#rows + 1] = p end end
+	for _, c in ipairs(AlexaApi.captured()) do
+		local at = (place == AlexaApi.PLACE_SECTION and c.provider == 'AMAZON_MUSIC') and 'section' or 'top'
+		if (at == where) then rows[#rows + 1] = { title = c.name, provider = c.provider, captured = true } end
+	end
+	return rows
+end
+
+--[[
+	My Likes and My Soundtrack (and captured rows). Amazon gives neither a fixed
+	id: a voice request plays each as a queue made for that play. My Likes is
+	played from its Recently Played entry (Amazon's own play request) when it is
+	there; otherwise, and for every other row, the Echo is asked to play it from
+	its music service by name, the music step an Alexa routine uses
+	(Alexa.Music.PlaySearchPhrase).
+]]
+function AlexaApi.pinnedRows(list, done, where)
+	local pins = AlexaApi.rowsFor(where or 'section')
+	if (#pins == 0) then done() return end
 	local function add(found)
-		for i = #AlexaApi.PINNED, 1, -1 do
-			local pin = AlexaApi.PINNED[i]
+		for i = #pins, 1, -1 do
+			local pin = pins[i]
 			local a = found[pin.title]
 			local e
 			if (a) then e = { id = 'p' .. browseKeep({ method = a.method or 'PUT', uri = a.uri, template = a.payloadTemplate }) }
-			else e = { id = 'r' .. browseKeep({ phrase = pin.title, provider = 'AMAZON_MUSIC' }) } end
-			e.kind, e.title, e.subtitle, e.image = 'play', pin.title, 'Amazon Music', AlexaApi.ICON_BASE .. pin.icon .. '.png'
+			else e = { id = 'r' .. browseKeep({ phrase = pin.title, provider = pin.provider or 'AMAZON_MUSIC' }) } end
+			e.kind, e.title = 'play', pin.title
+			e.subtitle = AlexaApi.SERVICE_NAMES[pin.provider or 'AMAZON_MUSIC'] or 'Amazon Music'
+			if (pin.icon) then e.image = AlexaApi.ICON_BASE .. pin.icon .. '.png' end
 			-- Amazon's own row of the same name (if it ever lists one) is dropped
-			for j = #list, 1, -1 do if (list[j].title == pin.title) then table.remove(list, j) end end
+			for j = #list, 1, -1 do if (list[j].title == pin.title and list[j].kind ~= 'folder') then table.remove(list, j) end end
 			table.insert(list, 1, e)
 		end
 		done()
 	end
-	if (not Alexa.recentToken) then add({}) return end
+	local wantRecent = false
+	for _, p in ipairs(pins) do if (p.recent) then wantRecent = true end end
+	if (not wantRecent or not Alexa.recentToken) then add({}) return end
 	AlexaApi.get('/api/entertainment/v1/mediaCollections?contentToken=' .. urlencode(Alexa.recentToken), function(code, body)
 		local data = (code == 200) and jsonDecode(body or '') or nil
 		if (type(data) == 'table' and data.items) then data = { data } end
@@ -1200,12 +1251,64 @@ function AlexaApi.pinnedRows(list, done)
 		for _, col in ipairs(type(data) == 'table' and data or {}) do
 			for _, item in ipairs(type(col) == 'table' and type(col.items) == 'table' and col.items or {}) do
 				local a = type(item) == 'table' and item.providerId == 'AMAZON_MUSIC' and browseAction(item)
-				for _, pin in ipairs(AlexaApi.PINNED) do
+				for _, pin in ipairs(pins) do
 					if (pin.recent and a and a.type == 'play' and a.uri and a.payloadTemplate and item.title == pin.title and not found[pin.title]) then found[pin.title] = a end
 				end
 			end
 		end
 		add(found)
+	end)
+end
+
+-- Capture what is playing: every playlist or station playing now on any Echo
+-- (one read of all sessions) becomes a captured row, played again by name.
+-- Only a playlist or station (or a radio station) has a name Alexa can be asked
+-- for; a song or album played on its own does not. done(added, lines)
+function AlexaApi.captureParse(np)
+	local info = type(np.infoText) == 'table' and np.infoText or {}
+	local service = type(np.provider) == 'table' and tostring(np.provider.providerName or '') or ''
+	local provider = AlexaApi.PROVIDERS[string.lower(service)]
+	local meta
+	local ref = type(np.mediaReference) == 'table' and np.mediaReference.value
+	local refData = type(ref) == 'string' and jsonDecode(ref) or nil
+	if (type(refData) == 'table' and type(refData.content) == 'table') then meta = refData.content.metadataType end
+	local name
+	if (meta == 'PLAYLIST' or meta == 'STATION') then name = info.subText2
+	elseif (provider and provider ~= 'AMAZON_MUSIC' and (info.subText1 == nil or info.subText1 == '')) then name = info.title end
+	name = type(name) == 'string' and (name:gsub('^%s+', ''):gsub('%s+$', '')) or nil
+	if (provider == nil) then return nil, string.format('"%s" not captured: %s is not a music service Alexa can be asked to play from', tostring(info.title or '?'), service ~= '' and service or 'its service') end
+	if (name == nil or name == '') then return nil, string.format('"%s" not captured: a song or album, not a playlist or station, so it can not be played again by name', tostring(info.title or '?')) end
+	return { name = name, provider = provider }, service
+end
+
+function AlexaApi.captureNow(max, done)
+	AlexaApi.get('/api/np/list-media-sessions', function(code, body)
+		local data = (code == 200) and jsonDecode(body or '') or nil
+		if (type(data) ~= 'table') then done(0, { 'Amazon did not answer (HTTP ' .. tostring(code) .. ')' }) return end
+		local rows, lines, added = AlexaApi.captured(), {}, 0
+		local seen = {}
+		for _, sess in ipairs(type(data.mediaSessionList) == 'table' and data.mediaSessionList or {}) do
+			local np = type(sess) == 'table' and sess.nowPlayingData
+			if (type(np) == 'table' and (np.playerState == 'PLAYING' or np.playerState == 'PAUSED')) then
+				local row, why = AlexaApi.captureParse(np)
+				if (row == nil) then lines[#lines + 1] = why
+				elseif (not seen[row.provider .. '|' .. row.name]) then
+					seen[row.provider .. '|' .. row.name] = true
+					local have = false
+					for _, c in ipairs(rows) do if (c.name == row.name and c.provider == row.provider) then have = true end end
+					if (have) then lines[#lines + 1] = string.format('"%s" (%s) was already captured', row.name, why)
+					elseif (#rows >= max) then lines[#lines + 1] = string.format('"%s" not captured: all %d Captured Station fields are used, clear one first', row.name, max)
+					else
+						rows[#rows + 1] = row
+						added = added + 1
+						lines[#lines + 1] = string.format('captured "%s" (%s)', row.name, why)
+					end
+				end
+			end
+		end
+		if (#lines == 0) then lines[1] = 'nothing is playing on any Echo' end
+		if (added > 0 and AlexaHost.onCaptured) then pcall(AlexaHost.onCaptured) end
+		done(added, lines)
 	end)
 end
 

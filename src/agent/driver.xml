@@ -4,8 +4,8 @@
 	<model>Amazon Alexa account</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/30/2026 19:00</created>
-	<modified>01/01/2027 13:00</modified>
-	<version>2027010105</version>
+	<modified>01/01/2027 13:15</modified>
+	<version>2027010106</version>
 	<control>lua_gen</control>
 	<controlmethod>IP</controlmethod>
 	<driver>DriverWorks</driver>
@@ -122,6 +122,82 @@
 				<readonly>false</readonly>
 			</property>
 			<property>
+				<name>My Likes and My Soundtrack</name>
+				<type>LIST</type>
+				<items>
+					<item>In Music from Amazon Music</item>
+					<item>First Page, under Now Playing</item>
+					<item>Off</item>
+				</items>
+				<default>In Music from Amazon Music</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Header Captured Stations</name>
+				<type>LABEL</type>
+				<default>Captured Stations (Capture What's Playing on an Echo Device)</default>
+			</property>
+			<property>
+				<name>Captured Station 1</name>
+				<type>STRING</type>
+				<default></default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Captured Station 2</name>
+				<type>STRING</type>
+				<default></default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Captured Station 3</name>
+				<type>STRING</type>
+				<default></default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Captured Station 4</name>
+				<type>STRING</type>
+				<default></default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Captured Station 5</name>
+				<type>STRING</type>
+				<default></default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Captured Station 6</name>
+				<type>STRING</type>
+				<default></default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Captured Station 7</name>
+				<type>STRING</type>
+				<default></default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Captured Station 8</name>
+				<type>STRING</type>
+				<default></default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Captured Station 9</name>
+				<type>STRING</type>
+				<default></default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Captured Station 10</name>
+				<type>STRING</type>
+				<default></default>
+				<readonly>false</readonly>
+			</property>
+			<property>
 				<name>Amazon Traffic</name>
 				<type>LIST</type>
 				<items>
@@ -232,6 +308,10 @@
 			<action>
 				<name>Purge C4 Groups</name>
 				<command>PURGE_C4_GROUPS</command>
+			</action>
+			<action>
+				<name>Capture What's Playing</name>
+				<command>CAPTURE_NOW</command>
 			</action>
 			<action>
 				<name>Speaker Group Timing Test</name>

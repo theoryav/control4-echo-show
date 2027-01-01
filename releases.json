@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2027.01.01.6",
+      "status": "beta",
+      "critical": false,
+      "published": "2027-01-01",
+      "stable_since": null,
+      "notes": "Agent only: Capture What's Playing action and Captured Station fields (playlists and stations played again by name from For You); setting My Likes and My Soundtrack: in Music from Amazon Music, on the first page, or Off.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2027.01.01.6",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.6/alexa_account_agent.c4z",
+          "sha256": "e0b52363fdd92deaa12776d88cdaedaee66d2f274e05c21a77bb25c254db71b0"
+        }
+      }
+    },
+    {
       "version": "2027.01.01.5",
       "status": "beta",
       "critical": false,

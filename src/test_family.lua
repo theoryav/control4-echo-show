@@ -531,7 +531,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2027.01.01.5' and dot.DRIVER_VERSION == '2027.01.01.3' and show.DRIVER_VERSION == '2027.01.01.3', 'versions (agent 2027.01.01.5, Show and Echo Device 2027.01.01.3)')
+check(agent.DRIVER_VERSION == '2027.01.01.6' and dot.DRIVER_VERSION == '2027.01.01.3' and show.DRIVER_VERSION == '2027.01.01.3', 'versions (agent 2027.01.01.6, Show and Echo Device 2027.01.01.3)')
 do
 	local vc = show.Properties['Volume Control']
 	show.Properties['Volume Control'] = 'Fire TV Key' show.OnPropertyChanged('Volume Control')
@@ -1011,6 +1011,63 @@ do
 	agent.AlexaApi.playItem({ serial = 'S1', deviceType = 'T1' }, amList[2].id, function(code) rc = code end)
 	check(rc == 200 and searched == 'My Soundtrack|AMAZON_MUSIC', 'pinned: selecting My Soundtrack plays it from Amazon Music by name')
 	agent.AlexaApi.playSearch = realSearch
+	-- capture what is playing, captured stations and where the rows go
+	local A = agent.AlexaApi
+	local function np(service, title, sub1, sub2, meta, state)
+		local ref = meta and ('{"content":{"metadataType":"' .. meta .. '"}}') or nil
+		return { playerState = state or 'PLAYING', infoText = { title = title, subText1 = sub1, subText2 = sub2 },
+			provider = { providerName = service }, mediaReference = ref and { value = ref } or nil }
+	end
+	local r1 = A.captureParse(np('Amazon Music', 'Song', 'Artist', 'My Likes', 'PLAYLIST'))
+	local r2 = A.captureParse(np('iHeartRadio', 'boom 97.3', nil, nil, nil))
+	local r3, why3 = A.captureParse(np('Amazon Music', 'Song', 'Artist', 'Album', 'ALBUM'))
+	local r4, why4 = A.captureParse(np('Audible', 'Book', 'Author', 'Series', 'PLAYLIST'))
+	check(r1 and r1.name == 'My Likes' and r1.provider == 'AMAZON_MUSIC' and r2 and r2.name == 'boom 97.3' and r2.provider == 'I_HEART_RADIO',
+		'capture: playlist and radio station names taken')
+	check(r3 == nil and string.find(why3, 'song or album', 1, true) and r4 == nil and string.find(why4, 'Audible', 1, true),
+		'capture: a song/album or a service Alexa can not play from by name is refused with the reason')
+	local sessions = '{"mediaSessionList":[' ..
+		'{"nowPlayingData":{"playerState":"PLAYING","infoText":{"title":"T","subText1":"A","subText2":"Road Trip"},"provider":{"providerName":"Amazon Music"},"mediaReference":{"value":"{\\"content\\":{\\"metadataType\\":\\"STATION\\"}}"}}},' ..
+		'{"nowPlayingData":{"playerState":"PLAYING","infoText":{"title":"boom 97.3"},"provider":{"providerName":"iHeartRadio"}}},' ..
+		'{"nowPlayingData":{"playerState":"PLAYING","infoText":{"title":"Song","subText1":"A","subText2":"Album"},"provider":{"providerName":"Amazon Music"},"mediaReference":{"value":"{\\"content\\":{\\"metadataType\\":\\"ALBUM\\"}}"}}}]}'
+	agent.AlexaApi.get = function(path, cb)
+		if (path == '/api/np/list-media-sessions') then cb(200, sessions)
+		elseif (path == '/api/entertainment/v1/screen') then cb(200, screen2)
+		elseif (string.find(path, 'contentToken=TOKA', 1, true)) then cb(200, recentBody)
+		elseif (string.find(path, 'contentToken=TOKM', 1, true)) then cb(200, am)
+		else cb(404, '') end
+	end
+	agent.PersistData.capturedRows = nil
+	local capLines
+	agent.Agent.capture(function(added, lines) capLines = lines end)
+	local ap, at = agent.Properties, agent.attribs
+	check(#A.captured() == 2 and ap['Captured Station 1'] == 'Road Trip' and ap['Captured Station 2'] == 'boom 97.3' and at['Captured Station 2'] == 0 and at['Captured Station 3'] == 1,
+		'capture: every playlist or station playing is added, one field each, the rest hidden: ' .. table.concat(capLines or {}, ' | '))
+	agent.Agent.capture(function(added, lines) capLines = lines end)
+	check(#A.captured() == 2 and string.find(table.concat(capLines, ' '), 'already captured', 1, true), 'capture: the same station is not added twice')
+	-- where the rows go
+	ap['My Likes and My Soundtrack'] = 'In Music from Amazon Music'
+	local top, sec
+	A.browse('', function(_, l) top = l end)
+	A.browse(top[#top].id, function(_, l) sec = l end)
+	check(top[1].title == 'boom 97.3' and top[2].kind == 'folder' and sec[1].title == 'My Likes' and sec[2].title == 'My Soundtrack' and sec[3].title == 'Road Trip',
+		'placement: Amazon Music section holds the two rows and Amazon captures; other services on the first page')
+	ap['My Likes and My Soundtrack'] = 'First Page, under Now Playing'
+	A.browse('', function(_, l) top = l end)
+	check(top[1].title == 'My Likes' and top[2].title == 'My Soundtrack' and top[3].title == 'Road Trip' and top[4].title == 'boom 97.3' and top[5].kind == 'folder',
+		'placement: first page lists the rows before the sections')
+	ap['My Likes and My Soundtrack'] = 'Off'
+	A.browse('', function(_, l) top = l end)
+	A.browse(top[#top].id, function(_, l) sec = l end)
+	check(top[1].title == 'Road Trip' and top[2].title == 'boom 97.3' and sec[1].title == 'Party Mix', 'placement: Off hides only My Likes and My Soundtrack')
+	ap['My Likes and My Soundtrack'] = 'In Music from Amazon Music'
+	-- editing and clearing a field
+	ap['Captured Station 1'] = 'Road Trip Mix' agent.OnPropertyChanged('Captured Station 1')
+	check(A.captured()[1].name == 'Road Trip Mix', 'captured: editing a field changes the name asked for')
+	ap['Captured Station 1'] = '' agent.OnPropertyChanged('Captured Station 1')
+	check(#A.captured() == 1 and ap['Captured Station 1'] == 'boom 97.3' and at['Captured Station 2'] == 1, 'captured: clearing a field removes it and the rest move up')
+	agent.PersistData.capturedRows = nil
+	agent.Agent.showCaptured()
 	agent.AlexaApi.get = realGet
 
 	-- device: Browse and SelectItem from the Navigator
@@ -2104,7 +2161,8 @@ do
 			doc = doc:gsub('<[^>]*>', ' ')
 			local missing = {}
 			local function need(name)
-				if (name and not name:find('^Header') and not doc:find(unescape(name), 1, true)) then missing[#missing + 1] = name end
+				local base = name and name:match('^(.-) %d+$') -- numbered fields are documented once (Name 1..N)
+				if (name and not name:find('^Header') and not doc:find(unescape(name), 1, true) and not (base and doc:find(unescape(base) .. ' 1', 1, true))) then missing[#missing + 1] = name end
 			end
 			for b in xml:gmatch('<property>(.-)</property>') do need(b:match('<name>(.-)</name>')) end
 			for b in xml:gmatch('<action>(.-)</action>') do need(b:match('<name>(.-)</name>')) end

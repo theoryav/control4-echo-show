@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2027.01.01.5'
+DRIVER_VERSION = '2027.01.01.6'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -2874,6 +2874,7 @@ function AgentReport()
 		'Room usage      : ' .. (function() local l = Usage.reportLines() return (#l > 0) and (table.concat(l, ', ') .. ' (music playing with the room on, last ' .. Usage.days .. ' days)') or 'none' end)(),
 		'Room cleanup    : ' .. tostring(Agent.cleanupNote or 'nothing turned off yet') .. ' (rooms on an Echo Device source with nothing playing, after ' .. Agent.ROOM_CLEANUP_S .. ' s)',
 		'Room on resume  : ' .. tostring(Agent.resumeNote or 'nothing yet'),
+		'Captured        : ' .. tostring(#AlexaApi.captured()) .. ' station(s) | My Likes and My Soundtrack: ' .. AlexaApi.placement() .. ' | last capture: ' .. tostring(Agent.captureNote or 'none'),
 		'Dropout resume  : ' .. (Agent.resumeMinutes() > 0 and ('within ' .. Agent.resumeMinutes() .. ' min') or 'off') .. ' | ' .. tostring(Agent.resume.note or 'nothing yet'),
 		'Screen test     : ' .. tostring(Agent.screenTest or 'not run') .. ' (stop uses: ' .. Agent.HOME_WAY .. ')',
 		'Room put back   : ' .. tostring(Agent.lastRelink or 'none'),
@@ -2995,11 +2996,46 @@ function ExecuteCommand(strCommand, tParams)
 		elseif (strCommand == 'GROUP_TIMING_TEST') then print(AgentGroupTest())
 		elseif (strCommand == 'MOVE_MUSIC') then print(AgentMoveMusic())
 		elseif (strCommand == 'PURGE_C4_GROUPS') then C4Groups.purge(true, function(m) print(m) end)
+		elseif (strCommand == 'CAPTURE_NOW') then Agent.capture(function(_, lines) print('Capture What\'s Playing: ' .. table.concat(lines, ' | ')) end)
 		else
 			dbg('unhandled command: %s', tostring(strCommand))
 		end
 	end)
 	if (not ok) then dbg('error in %s: %s', tostring(strCommand), tostring(err)) end
+end
+
+-- Captured Stations: fixed fields "Captured Station 1".."N" (Control4 can't add
+-- properties at run time). A field shows once something is captured into it.
+-- Clearing a field removes that row; editing it changes the name Alexa is asked for.
+Agent.CAPTURE_MAX = 10
+function Agent.showCaptured()
+	local rows = AlexaApi.captured()
+	while (#rows > Agent.CAPTURE_MAX) do table.remove(rows, 1) end
+	for i = 1, Agent.CAPTURE_MAX do
+		local name = 'Captured Station ' .. i
+		local c = rows[i]
+		local text = c and c.name or ''
+		if (Properties[name] ~= text) then C4:UpdateProperty(name, text) end
+		pcall(function() C4:SetPropertyAttribs(name, c and 0 or 1) end)
+	end
+end
+function Agent.capturedEdited(i)
+	local rows = AlexaApi.captured()
+	local v = tostring(Properties['Captured Station ' .. i] or ''):gsub('^%s+', ''):gsub('%s+$', '')
+	if (rows[i] == nil) then Agent.showCaptured() return end
+	if (v == '') then table.remove(rows, i) else rows[i].name = v end
+	Agent.showCaptured()
+end
+AlexaHost.onCaptured = function() Agent.showCaptured() end
+
+-- Capture What's Playing (agent action): every playlist or station playing now
+-- on any Echo is added as a captured station.
+function Agent.capture(cb)
+	AlexaApi.captureNow(Agent.CAPTURE_MAX, function(added, lines)
+		Agent.captureNote = os.date('%H:%M:%S') .. ' ' .. table.concat(lines, ' | ')
+		dbg('capture: %s', Agent.captureNote)
+		if (cb) then cb(added, lines) end
+	end)
 end
 
 function OnPropertyChanged(strProperty)
@@ -3024,6 +3060,8 @@ function OnPropertyChanged(strProperty)
 		AgentStartPoll()
 	elseif (strProperty == 'Amazon Traffic') then
 		AgentSetPaused(value == 'Paused')
+	elseif (string.match(strProperty, '^Captured Station (%d+)$')) then
+		Agent.capturedEdited(tonumber(string.match(strProperty, '(%d+)$')))
 	end
 end
 
@@ -3122,6 +3160,7 @@ function OnDriverLateInit()
 		AgentSaveToken()
 	end
 	AgentShowSince()
+	Agent.showCaptured()
 	if (Agent.purgeTimer) then Agent.purgeTimer:Cancel() end
 	Agent.purgeTimer = C4:SetTimer(6 * 3600 * 1000, function() pcall(C4Groups.purge, false) end, true)
 	-- saved Alexa groups change in the app: read them again every 10 minutes
