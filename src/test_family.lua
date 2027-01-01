@@ -556,7 +556,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2027.01.01.21' and dot.DRIVER_VERSION == '2027.01.01.9' and show.DRIVER_VERSION == '2027.01.01.8', 'versions (agent 2027.01.01.21, Echo Device 2027.01.01.9, Show 2027.01.01.8)')
+check(agent.DRIVER_VERSION == '2027.01.01.22' and dot.DRIVER_VERSION == '2027.01.01.9' and show.DRIVER_VERSION == '2027.01.01.8', 'versions (agent 2027.01.01.22, Echo Device 2027.01.01.9, Show 2027.01.01.8)')
 do
 	local vc = show.Properties['Volume Control']
 	show.Properties['Volume Control'] = 'Fire TV Key' show.OnPropertyChanged('Volume Control')

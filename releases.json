@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2027.01.01.23",
+      "status": "beta",
+      "critical": false,
+      "published": "2027-01-01",
+      "stable_since": null,
+      "notes": "Capture Status lists results first and skipped songs last, in plainer words. Agent 2027.01.01.22, Echo Device 2027.01.01.9 (includes 2027.01.01.22).",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2027.01.01.22",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.23/alexa_account_agent.c4z",
+          "sha256": "dc42bc6137da4835bd27eefe28d1cfb100a66d559d0cced67023e23e8343baee"
+        },
+        "echo_device.c4z": {
+          "version": "2027.01.01.9",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.23/echo_device.c4z",
+          "sha256": "9cd82b3ad6095b7ffc0e5dbaba980fcacc0142922d365ad9db3aebbc8f205518"
+        }
+      }
+    },
+    {
       "version": "2027.01.01.22",
       "status": "beta",
       "critical": false,

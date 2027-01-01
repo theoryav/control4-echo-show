@@ -1336,7 +1336,7 @@ function AlexaApi.captureParse(np)
 	elseif (provider and provider ~= 'AMAZON_MUSIC' and (info.subText1 == nil or info.subText1 == '')) then name = info.title end
 	name = type(name) == 'string' and (name:gsub('^%s+', ''):gsub('%s+$', '')) or nil
 	if (provider == nil) then return nil, string.format('"%s" not captured: %s is not a music service Alexa can be asked to play from', tostring(info.title or '?'), service ~= '' and service or 'its service') end
-	if (name == nil or name == '') then return nil, string.format('"%s" not captured: a song or album, not a playlist or station, so it can not be played again by name', tostring(info.title or '?')) end
+	if (name == nil or name == '') then return nil, string.format('"%s" skipped: a single song or album (playing or paused on an Echo); only playlists and stations are captured', tostring(info.title or '?')) end
 	return { name = name, provider = provider, kind = meta }, service
 end
 
@@ -1404,12 +1404,12 @@ function AlexaApi.captureNow(max, done)
 				or string.format('Error: Amazon refused the request to read what is playing (HTTP %s)', tostring(code))
 			done(0, { why }) return
 		end
-		local cands, lines, seen = {}, {}, {}
+		local cands, lines, seen, skips = {}, {}, {}, {}
 		for _, sess in ipairs(type(data.mediaSessionList) == 'table' and data.mediaSessionList or {}) do
 			local np = type(sess) == 'table' and sess.nowPlayingData
 			if (type(np) == 'table' and (np.playerState == 'PLAYING' or np.playerState == 'PAUSED')) then
 				local row, why = AlexaApi.captureParse(np)
-				if (row == nil) then lines[#lines + 1] = why
+				if (row == nil) then skips[#skips + 1] = why
 				elseif (not seen[row.provider .. '|' .. row.name]) then
 					seen[row.provider .. '|' .. row.name] = true
 					cands[#cands + 1] = { row = row, service = why }
@@ -1417,6 +1417,7 @@ function AlexaApi.captureNow(max, done)
 			end
 		end
 		if (#cands == 0) then
+			lines = skips
 			if (#lines == 0) then lines[1] = 'nothing is playing on any Echo' end
 			done(0, lines)
 			return
@@ -1455,6 +1456,7 @@ function AlexaApi.captureNow(max, done)
 					lines[#lines + 1] = string.format('captured "%s" (%s)', row.name, service)
 				end
 			end
+			for _, l in ipairs(skips) do lines[#lines + 1] = l end -- results first, skipped songs last
 			if ((added > 0 or updated > 0) and AlexaHost.onCaptured) then pcall(AlexaHost.onCaptured) end
 			done(added, lines)
 		end)
