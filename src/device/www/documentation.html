@@ -10,7 +10,7 @@ nav a{color:#2a5db0;text-decoration:none}.note{background:#f7f7f7;border-left:3p
 </head><body>
 <!-- Made by tools/docgen.py from doc.yaml, driver.xml and driver.lua. Edit doc.yaml, not this file. -->
 <h1>Echo Device</h1>
-<p class="meta">THEORY &middot; Steven Stogrin &middot; version 2027.01.01.4</p>
+<p class="meta">THEORY &middot; Steven Stogrin &middot; version 2027.01.01.5</p>
 <p>An Amazon Echo without Fire TV (Echo, Echo Dot, Echo Studio, Echo Show...) as a listen source in its Control4 room, with volume, mute and Do Not Disturb. Selecting the Echo turns the room's audio on, and the room's volume slider, buttons and mute then control the Echo. With Control Mode set to Volume and Playback it also shows and controls what the Echo plays. It uses Amazon's Alexa web service through the <strong>Alexa Account Agent</strong>, which holds the Amazon sign-in.</p>
 <div class="note">This uses Amazon's Alexa web service, which Amazon does not publish. An Amazon change can stop it working.</div>
 <nav><a href="#setup">Setup</a> &middot; <a href="#s1">How it works</a> &middot; <a href="#properties">Properties</a> &middot; <a href="#actions">Actions</a> &middot; <a href="#programming">Programming</a> &middot; <a href="#connections">Connections</a> &middot; <a href="#troubleshooting">Troubleshooting</a> &middot; <a href="#updates">Updates</a> &middot; <a href="#technical">Technical reference</a> &middot; <a href="#history">Version history</a></nav>
@@ -166,6 +166,7 @@ nav a{color:#2a5db0;text-decoration:none}.note{background:#f7f7f7;border-left:3p
 
 <h2 id="history">Version history</h2>
 <table><tr><th>Version</th><th>Changes</th></tr>
+<tr><td class="n">2027.01.01.5</td><td>Follows its Echo by id when the Echo is renamed in the Alexa app (Alexa Device updates by itself). Needs Alexa Account Agent 2027.01.01.13.</td></tr>
 <tr><td class="n">2027.01.01.4</td><td>New setting DND Bypass under Do Not Disturb: announcements from the Alexa Account Agent get through Do Not Disturb, which is turned back on afterwards. Settings regrouped under their own headers: Volume, Room and Playback, Night Mode, Do Not Disturb (saved values are kept). Needs Alexa Account Agent 2027.01.01.12.</td></tr>
 <tr><td class="n">2027.01.01.3</td><td>Settings that only matter when another setting turns them on are hidden until it does: the room playback settings on Volume Only, Room On Volume while Set Volume When Room Turns On is Off, the night settings while Night Mode is Off, and Stable Days while Automatic Updates is Off.</td></tr>
 <tr><td class="n">2027.01.01.2</td><td>Documentation: Turn Room Off After Pause says plainly that a room set to 0 still goes off with its group. Nothing else changed.</td></tr>

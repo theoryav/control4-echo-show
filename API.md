@@ -155,7 +155,7 @@ Echo driver to agent:
 
 | Message | Parameters | Meaning |
 |---|---|---|
-| `ALEXA_HELLO` | `DEVICE_ID`, `LABEL`, `HAS_SIGNIN` (+ `NP`, `SRC`, `SPK`, `ROOM` from Echo Device) | Register for one Echo |
+| `ALEXA_HELLO` | `DEVICE_ID`, `LABEL`, `ECHO_ID`, `HAS_SIGNIN`, `DND_BYPASS` (+ `NP`, `SRC`, `SPK`, `ROOM`, `PAUSE_OFF` from Echo Device) | Register for one Echo |
 | `ALEXA_SEND` | `DEVICE_ID`, `REQ`, `LABEL`, `KIND` (level, mute, dnd), `VALUE`, `PREF` (+ `GROUP_VOL`) | Change volume, mute or DND |
 | `ALEXA_READ` | `DEVICE_ID`, `REQ`, `LABEL` | Read volume, mute, DND |
 | `ALEXA_NP_READ` | `DEVICE_ID`, `REQ`, `LABEL` | Read now playing |
@@ -170,7 +170,7 @@ Agent to Echo driver:
 
 | Message | Parameters | Meaning |
 |---|---|---|
-| `ALEXA_DEVICES` / `ALEXA_AGENT_HELLO` | `LIST`, `STATUS`, `SIGNED_IN`, `CONNECTED`, `AGENT_ID` | Echo list and sign-in state |
+| `ALEXA_DEVICES` / `ALEXA_AGENT_HELLO` | `LIST`, `IDS` (each entry's id, a short code made from its serial, same order as LIST), `STATUS`, `SIGNED_IN`, `CONNECTED`, `AGENT_ID` | Echo list and sign-in state |
 | `ALEXA_RESULT` | `REQ`, `CODE`, `RETRY_MS`, `METHOD` (browse adds `ITEMS`, `COUNT`) | Outcome of a request |
 | `ALEXA_STATE` | `LABEL`, `VOLUME`, `MUTED`, `DND`, `REQ` | Readings |
 | `ALEXA_NP` | `STATE`, `TITLE`, `ARTIST`, `ALBUM`, `ART`, `PROVIDER`, `LENGTH`, `POSITION`, `NEXT`, `PREVIOUS`, `PLAYPAUSE`, `SHUFFLE`, `REPEAT`, `THUMBS_UP`, `THUMBS_DOWN` (+ `PUSH`, `LINK_ROLE`, `LINK_SRC`, `LINK_LEADER`, `LINK_GROUP_DEVICE`) | Now playing, asked or pushed every ~8 s |

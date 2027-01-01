@@ -4,8 +4,8 @@
 	<model>Echo Show 15 / 21 with Fire TV</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/10/2026 19:00</created>
-	<modified>01/01/2027 1:40 PM</modified>
-	<version>2027010104</version>
+	<modified>01/01/2027 4:30 PM</modified>
+	<version>2027010105</version>
 	<control>lua_gen</control>
 	<controlmethod>ip</controlmethod>
 	<driver>DriverWorks</driver>
@@ -84,17 +84,6 @@
 				<name>Header Controls</name>
 				<type>LABEL</type>
 				<default>Controls</default>
-			</property>
-			<property>
-				<name>Volume Control</name>
-				<type>LIST</type>
-				<items>
-					<item>Off</item>
-					<item>Alexa Cloud</item>
-					<item>Fire TV Key</item>
-				</items>
-				<default>Off</default>
-				<readonly>false</readonly>
 			</property>
 			<property>
 				<name>MENU Button</name>
@@ -331,6 +320,28 @@
 				<readonly>false</readonly>
 			</property>
 			<property>
+				<name>Alexa Status</name>
+				<type>STRING</type>
+				<default>Not used</default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Header Volume</name>
+				<type>LABEL</type>
+				<default>Volume</default>
+			</property>
+			<property>
+				<name>Volume Control</name>
+				<type>LIST</type>
+				<items>
+					<item>Off</item>
+					<item>Alexa Cloud</item>
+					<item>Fire TV Key</item>
+				</items>
+				<default>Off</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
 				<name>Volume Step</name>
 				<type>LIST</type>
 				<items>
@@ -369,12 +380,6 @@
 				<name>Volume Level</name>
 				<type>STRING</type>
 				<default>unknown</default>
-				<readonly>true</readonly>
-			</property>
-			<property>
-				<name>Alexa Status</name>
-				<type>STRING</type>
-				<default>Not used</default>
 				<readonly>true</readonly>
 			</property>
 			<property>

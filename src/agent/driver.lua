@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2027.01.01.12'
+DRIVER_VERSION = '2027.01.01.13'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -85,10 +85,38 @@ local function deviceLabels()
 	return labels
 end
 
+--[[
+	Echo and group ids. Names change when someone renames an Echo or a group in
+	the Alexa app, so everything the Echo drivers keep (the Echo an Echo Device
+	or Echo Show is linked to, Echos chosen in programming and settings) is kept
+	by id. The id is a short code made from Amazon's serial number (the same on
+	every agent, also after a reinstall; the serial itself can't be read back
+	from it). Names are only shown.
+]]
+function Agent.idOf(serial)
+	if (serial == nil) then return nil end
+	local h = 5381
+	local str = tostring(serial)
+	for i = 1, #str do h = (h * 33 + string.byte(str, i)) % 1679616 end -- 36^4
+	local digits, out = '0123456789abcdefghijklmnopqrstuvwxyz', ''
+	for _ = 1, 4 do local r = h % 36 out = string.sub(digits, r + 1, r + 1) .. out h = math.floor(h / 36) end
+	return out
+end
+function Agent.deviceById(id)
+	if (id == nil or id == '') then return nil end
+	for _, d in ipairs(Alexa.devices or {}) do
+		if (d.serial and Agent.idOf(d.serial) == id) then return d end
+	end
+	return nil
+end
+
 -- Everything a linked driver needs to know about the account.
 local function devicesMessage()
+	local ids = {}
+	for _, d in ipairs(Alexa.devices or {}) do ids[#ids + 1] = Agent.idOf(d.serial) or '' end
 	return {
 		LIST = table.concat(deviceLabels(), ','),
+		IDS = table.concat(ids, ','),
 		STATUS = Properties['Alexa Status'] or '',
 		SIGNED_IN = AlexaRefreshToken() and 'Yes' or 'No',
 		CONNECTED = (Alexa.devices and #Alexa.devices > 0) and 'Yes' or 'No',
@@ -137,6 +165,16 @@ AlexaHost.onDevices = function(list)
 	Agent.devs = fresh
 	Agent.devsLoaded = true
 	for _, d in ipairs(list) do if (Agent.devs[d.label]) then Agent.devs[d.label].name = d.name end end
+	-- linked drivers follow their Echo by id when it was renamed
+	for _, c in pairs(Agent.consumers or {}) do
+		local d = c.echoId and Agent.deviceById(c.echoId)
+		if (d and d.label ~= c.label) then
+			dbg('linked Echo renamed: %s -> %s', tostring(c.label), tostring(d.label))
+			Agent.renamed = Agent.renamed or {}
+			if (c.label) then Agent.renamed[c.label] = d.label end
+			c.label = d.label
+		end
+	end
 	pcall(C4Groups.adopt)
 	C4:UpdateProperty('Echo Devices', (#labels > 0) and table.concat(labels, ', ') or 'none')
 	if (#list > 0) then AlexaStatus('Connected - %d Echo device%s', #list, #list == 1 and '' or 's') end
@@ -161,7 +199,8 @@ AlexaHost.onStatus = function() broadcastDevices() end
 -- The device behind a label, once the device list is known.
 local function withDevice(label, callback)
 	AlexaWithSession(function(ok)
-		callback(ok and Agent.devs[label] or nil)
+		-- a driver that hasn't heard of a rename yet still finds its Echo
+		callback(ok and (Agent.devs[label] or (Agent.renamed and Agent.renamed[label] and Agent.devs[Agent.renamed[label]])) or nil)
 	end)
 end
 
@@ -2958,7 +2997,10 @@ function ExecuteCommand(strCommand, tParams)
 			if (id == nil) then return end
 			local label = tParams.LABEL
 			if (label == '' or label == 'none') then label = nil end
-			Agent.consumers[id] = { label = label, seen = os.time(), np = (tParams.NP == 'Yes'),
+			local echoId = (tParams.ECHO_ID ~= '' and tParams.ECHO_ID) or nil
+			local byId = echoId and Agent.deviceById(echoId)
+			if (byId) then label = byId.label end -- renamed in the Alexa app: the id wins
+			Agent.consumers[id] = { label = label, echoId = echoId, seen = os.time(), np = (tParams.NP == 'Yes'),
 				src = tonumber(tParams.SRC), spk = tonumber(tParams.SPK), room = tonumber(tParams.ROOM),
 				pauseOff = tonumber(tParams.PAUSE_OFF) or 0, dndBypass = (tParams.DND_BYPASS == 'Yes') }
 			updateCounts()
@@ -3082,6 +3124,63 @@ function Agent.echoLabels()
 	table.sort(labels)
 	return labels
 end
+-- Announcement targets: every Echo, then the user's own Alexa groups (not the
+-- groups this agent makes, and not Amazon's automatic ones such as Everywhere).
+-- Shown as "Name [id]": the id is what counts, so a rename in the Alexa app
+-- doesn't break saved programming or settings.
+function Agent.userGroup(d)
+	if (not d.group or d.automatic or d.serial == nil) then return false end
+	local name = tostring(d.name or d.label or '')
+	if (name == 'C4' or string.sub(name, 1, #C4Groups.PREFIX) == C4Groups.PREFIX) then return false end
+	if (C4Groups.all()[d.serial]) then return false end
+	return true
+end
+function Agent.targetItem(d) return tostring(d.label) .. ' [' .. tostring(Agent.idOf(d.serial)) .. ']' end
+function Agent.targetItems()
+	local echos, groups = {}, {}
+	for _, d in ipairs(Alexa.devices or {}) do
+		if (d.serial and d.label) then
+			if (not d.group) then echos[#echos + 1] = Agent.targetItem(d)
+			elseif (Agent.userGroup(d)) then groups[#groups + 1] = Agent.targetItem(d) end
+		end
+	end
+	table.sort(echos) table.sort(groups)
+	local list = { Agent.ALL_ECHOS }
+	for _, l in ipairs(echos) do list[#list + 1] = l end
+	for _, l in ipairs(groups) do list[#list + 1] = l end
+	return list
+end
+-- The Echos a choice stands for, read now (a group's members as they are now).
+-- Accepts "Name [id]", a bare id, or (from before ids) a name in any case.
+-- Returns devs, where (text for the report), or nil, why.
+function Agent.resolveTarget(echo)
+	echo = tostring(echo or ''):gsub('^%s+', ''):gsub('%s+$', '')
+	local echosOnly = {}
+	for _, d in ipairs(Alexa.devices or {}) do if (not d.group and d.serial) then echosOnly[#echosOnly + 1] = d end end
+	if (echo == '' or string.lower(echo) == string.lower(Agent.ALL_ECHOS)) then return echosOnly, 'all ' .. #echosOnly .. ' Echos' end
+	local id = string.match(echo, '%[(%w+)%]%s*$') or (string.match(echo, '^%w%w%w%w$') and echo)
+	local dev = id and Agent.deviceById(id)
+	if (dev == nil) then
+		local want = string.lower(string.gsub(echo, '%s*%[%w+%]%s*$', ''))
+		for _, d in ipairs(Alexa.devices or {}) do
+			local l = string.lower(tostring(d.label or ''))
+			if (d.serial and (l == want or (d.group and string.lower(tostring(d.name or '')) == want))) then
+				if (not d.group or Agent.userGroup(d)) then dev = d break end
+			end
+		end
+	end
+	if (dev == nil) then return nil, 'no Echo or group found for "' .. echo .. '"' end
+	if (not dev.group) then return { dev }, tostring(dev.label) end
+	local devs = {}
+	for _, m in ipairs(dev.members or {}) do
+		if (not m.other) then
+			for _, d in ipairs(echosOnly) do if (d.serial == m.serial) then devs[#devs + 1] = d end end
+		end
+	end
+	if (#devs == 0) then return nil, 'group "' .. tostring(dev.label) .. '" has no Echos' end
+	return devs, tostring(dev.label) .. ' (' .. #devs .. ' Echos)'
+end
+
 -- Values from other drivers in the text: {device:VARIABLE}, where device is the
 -- device id or its name as shown in Composer, and VARIABLE is the variable's name
 -- (as listed in Programming) or its number. "The brisket is at {Traeger
@@ -3093,10 +3192,20 @@ function Agent.findDevice(key)
 	local want = string.lower((tostring(key):gsub('^%s+', ''):gsub('%s+$', '')))
 	local xml
 	pcall(function() xml = C4:GetProjectItems('LIMIT_DEVICE_DATA', 'NO_ROOT_TAGS') end)
+	local seen = {}
 	for item in string.gmatch(tostring(xml or ''), '<item>(.-)</item>') do
 		local n, i = string.match(item, '<name>(.-)</name>'), string.match(item, '<id>(%d+)</id>')
-		if (n and i and string.lower(n) == want) then return tonumber(i) end
+		if (i) then seen[tonumber(i)] = true end
+		if (n and i and string.lower(n) == want) then
+			-- remembered, so the text keeps working after the device is renamed
+			PersistData = PersistData or {}
+			PersistData.placeIds = PersistData.placeIds or {}
+			PersistData.placeIds[want] = tonumber(i)
+			return tonumber(i)
+		end
 	end
+	local kept = PersistData and PersistData.placeIds and PersistData.placeIds[want]
+	if (kept and (xml == nil or seen[kept])) then return kept end -- renamed since: still the same device
 	return nil
 end
 function Agent.fillText(text)
@@ -3134,14 +3243,8 @@ function Agent.announce(text, echo, cb)
 	text, missing = Agent.fillText(text)
 	local gaps = (#missing > 0) and (' (not found: ' .. table.concat(missing, ', ') .. ')') or ''
 	if (string.len(text) > 250) then text = string.sub(text, 1, 250) end
-	local devs = {}
-	echo = tostring(echo or ''):gsub('^%s+', ''):gsub('%s+$', '')
-	if (string.lower(echo) == string.lower(Agent.ALL_ECHOS)) then echo = Agent.ALL_ECHOS end
-	for _, d in ipairs(Alexa.devices or {}) do -- a typed name matches in any case
-		if (not d.group and d.serial and (echo == '' or echo == Agent.ALL_ECHOS or string.lower(tostring(d.label)) == string.lower(echo))) then devs[#devs + 1] = d end
-	end
-	if (#devs == 0) then fin(false, 'no Echo found for "' .. echo .. '"') return end
-	local where = (echo == '' or echo == Agent.ALL_ECHOS) and ('all ' .. #devs .. ' Echos') or echo
+	local devs, where = Agent.resolveTarget(echo)
+	if (devs == nil or #devs == 0) then fin(false, where or 'no Echo found') return end
 	Agent.prepareAnnouncement(devs, text, function(raisedNote)
 		AlexaApi.announce(devs, text, function(code)
 			local ok = code and code >= 200 and code < 300
@@ -3316,11 +3419,14 @@ end
 -- Test Announcement Echo: All Echos + each Echo (a property, because Composer
 -- doesn't fill a dynamic list in an action's parameters).
 function Agent.fillEchoList()
-	local list = { Agent.ALL_ECHOS }
-	for _, l in ipairs(Agent.echoLabels()) do list[#list + 1] = l end
-	local cur = Properties['Test Announcement Echo']
+	local list = Agent.targetItems()
+	local cur = tostring(Properties['Test Announcement Echo'] or '')
+	local curId = string.match(cur, '%[(%w+)%]%s*$')
 	local keep = Agent.ALL_ECHOS
-	for _, l in ipairs(list) do if (l == cur) then keep = cur end end
+	for _, l in ipairs(list) do
+		-- same id (renamed in the Alexa app), or a name saved before ids
+		if (l == cur or (curId and string.match(l, '%[(%w+)%]%s*$') == curId) or (curId == nil and string.lower(string.gsub(l, '%s*%[%w+%]$', '')) == string.lower(cur))) then keep = l end
+	end
 	local key = table.concat(list, ',') .. '|' .. keep
 	if (key == Agent.echoListKey) then return end
 	Agent.echoListKey = key
@@ -3329,9 +3435,7 @@ end
 
 function GetCommandParamList(commandName, paramName)
 	if (paramName == 'Echo') then
-		local list = { Agent.ALL_ECHOS }
-		for _, l in ipairs(Agent.echoLabels()) do list[#list + 1] = l end
-		return list
+		return Agent.targetItems()
 	elseif (paramName == 'Announcement') then
 		return Agent.announcements()
 	end

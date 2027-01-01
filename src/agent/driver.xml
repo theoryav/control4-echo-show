@@ -4,8 +4,8 @@
 	<model>Amazon Alexa account</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/30/2026 19:00</created>
-	<modified>01/01/2027 1:40 PM</modified>
-	<version>2027010112</version>
+	<modified>01/01/2027 4:30 PM</modified>
+	<version>2027010113</version>
 	<control>lua_gen</control>
 	<controlmethod>IP</controlmethod>
 	<driver>DriverWorks</driver>
@@ -86,6 +86,33 @@
 				<readonly>true</readonly>
 			</property>
 			<property>
+				<name>Feedback Refresh</name>
+				<type>LIST</type>
+				<items>
+					<item>Off</item>
+					<item>15 seconds</item>
+					<item>30 seconds</item>
+					<item>60 seconds</item>
+				</items>
+				<default>30 seconds</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Amazon Traffic</name>
+				<type>LIST</type>
+				<items>
+					<item>On</item>
+					<item>Paused</item>
+				</items>
+				<default>On</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Header Speaker Groups</name>
+				<type>LABEL</type>
+				<default>Speaker Groups</default>
+			</property>
+			<property>
 				<name>Make C4 Groups</name>
 				<type>LIST</type>
 				<items>
@@ -93,6 +120,14 @@
 					<item>Off</item>
 				</items>
 				<default>On</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Purge C4 Groups After (days)</name>
+				<type>RANGED_INTEGER</type>
+				<minimum>-1</minimum>
+				<maximum>9999</maximum>
+				<default>30</default>
 				<readonly>false</readonly>
 			</property>
 			<property>
@@ -106,19 +141,16 @@
 				<readonly>false</readonly>
 			</property>
 			<property>
+				<name>Header Music</name>
+				<type>LABEL</type>
+				<default>Music</default>
+			</property>
+			<property>
 				<name>Resume Music After Dropout (minutes)</name>
 				<type>RANGED_INTEGER</type>
 				<minimum>0</minimum>
 				<maximum>120</maximum>
 				<default>10</default>
-				<readonly>false</readonly>
-			</property>
-			<property>
-				<name>Purge C4 Groups After (days)</name>
-				<type>RANGED_INTEGER</type>
-				<minimum>-1</minimum>
-				<maximum>9999</maximum>
-				<default>30</default>
 				<readonly>false</readonly>
 			</property>
 			<property>
@@ -273,28 +305,6 @@
 			<property>
 				<name>Test Announcement Echo</name>
 				<type>DYNAMIC_LIST</type>
-				<readonly>false</readonly>
-			</property>
-			<property>
-				<name>Amazon Traffic</name>
-				<type>LIST</type>
-				<items>
-					<item>On</item>
-					<item>Paused</item>
-				</items>
-				<default>On</default>
-				<readonly>false</readonly>
-			</property>
-			<property>
-				<name>Feedback Refresh</name>
-				<type>LIST</type>
-				<items>
-					<item>Off</item>
-					<item>15 seconds</item>
-					<item>30 seconds</item>
-					<item>60 seconds</item>
-				</items>
-				<default>30 seconds</default>
 				<readonly>false</readonly>
 			</property>
 			<property>

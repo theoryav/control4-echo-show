@@ -2,6 +2,31 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2027.01.01.13",
+      "status": "beta",
+      "critical": false,
+      "published": "2027-01-01",
+      "stable_since": null,
+      "notes": "Announcements to the user's own Alexa groups; Echos and groups kept by id so renames in the Alexa app break nothing; Echo drivers follow a renamed Echo; live values survive a Composer rename; settings regrouped under headers. Includes 2027.01.01.12 (Announcement Volume, DND Bypass). Agent 2027.01.01.13, Echo Device and Echo Show 2027.01.01.5.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2027.01.01.13",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.13/alexa_account_agent.c4z",
+          "sha256": "3c96d366970e4bf0b1aa4856bb8f50093a03d9abdbc6b6be962d3f484abee54e"
+        },
+        "echo_device.c4z": {
+          "version": "2027.01.01.5",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.13/echo_device.c4z",
+          "sha256": "28c353843372cf17615133fce23623f3ad899f6b75116a6025c76f6dc25bfd98"
+        },
+        "echo_show_firetv.c4z": {
+          "version": "2027.01.01.5",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.13/echo_show_firetv.c4z",
+          "sha256": "b8a9e6e593f0774f482fc6a5d517e596e59477883bbc42adc79bf3cc94ac5bf5"
+        }
+      }
+    },
+    {
       "version": "2027.01.01.12",
       "status": "beta",
       "critical": false,

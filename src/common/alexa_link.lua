@@ -4,7 +4,7 @@
 	Echo Device.
 
 	Messages (C4:SendToDevice):
-	  driver -> agent  ALEXA_HELLO   {DEVICE_ID, LABEL, HAS_SIGNIN}
+	  driver -> agent  ALEXA_HELLO   {DEVICE_ID, LABEL, ECHO_ID, HAS_SIGNIN}
 	                   ALEXA_SEND    {DEVICE_ID, REQ, LABEL, KIND, VALUE, PREF}
 	                   ALEXA_READ    {DEVICE_ID, REQ, LABEL}
 	                   ALEXA_NP_READ {DEVICE_ID, REQ, LABEL}
@@ -14,7 +14,9 @@
 	                   ALEXA_ROOM_OFF {DEVICE_ID}  (Echo Device linked to a speaker group: its room turned off)
 	                   ALEXA_BYE     {DEVICE_ID}
 	                   (ALEXA_HELLO from Echo Device adds NP, SRC, SPK, ROOM; ALEXA_SEND adds GROUP_VOL)
-	  agent -> driver  ALEXA_DEVICES {LIST, STATUS, SIGNED_IN, CONNECTED, AGENT_ID}
+	  agent -> driver  ALEXA_DEVICES {LIST, IDS, STATUS, SIGNED_IN, CONNECTED, AGENT_ID}
+	                   (IDS: each Echo's id, in LIST order. The driver keeps its Echo's id in
+	                    PersistData.alexaEchoId and follows it when the Echo is renamed.)
 	                   ALEXA_AGENT_HELLO (same fields; the agent started)
 	                   ALEXA_RESULT  {REQ, CODE, RETRY_MS, METHOD} (browse adds ITEMS, COUNT)
 	                   ALEXA_STATE   {LABEL, VOLUME, MUTED, DND, REQ}
@@ -100,7 +102,13 @@ end
 function L.hello()
 	if (L.agentId() == nil) then L.signedIn = nil L.showAgent() return false end
 	L.showAgent()
-	local p = { LABEL = (L.cfg and L.cfg.label and L.cfg.label()) or '' }
+	local label = (L.cfg and L.cfg.label and L.cfg.label()) or ''
+	-- the id of the Echo chosen by name (a new choice, or from before ids)
+	if (L.idOfLabel and L.idOfLabel[label]) then
+		PersistData = PersistData or {}
+		PersistData.alexaEchoId = L.idOfLabel[label]
+	end
+	local p = { LABEL = label, ECHO_ID = (PersistData and PersistData.alexaEchoId) or '' }
 	if (L.cfg and L.cfg.helloExtra) then
 		for k, v in pairs(L.cfg.helloExtra() or {}) do p[k] = v end
 	end
@@ -234,6 +242,30 @@ function L.playItem(id, done)
 	end)
 end
 
+-- The Echo (or group) renamed in the Alexa app: follow it by id. Both Echo
+-- drivers keep their choice in PersistData.alexaDevice (shown in Alexa Device).
+function L.followRename(p)
+	L.idOfLabel, L.labelOfId = {}, {}
+	local ids = {}
+	for id in string.gmatch((p.IDS or '') .. ',', '([^,]*),') do ids[#ids + 1] = id end
+	if (p.IDS == nil or #ids ~= #L.labelList) then return end
+	for i, l in ipairs(L.labelList) do
+		if (ids[i] ~= '') then L.idOfLabel[l] = ids[i] L.labelOfId[ids[i]] = l end
+	end
+	PersistData = PersistData or {}
+	local id, cur = PersistData.alexaEchoId, PersistData.alexaDevice
+	local now = id and L.labelOfId[id]
+	if (now and cur ~= now) then
+		log('the linked Echo was renamed in the Alexa app: "%s" is now "%s"', tostring(cur), now)
+		PersistData.alexaDevice = now
+		L.renamed = true
+		if (L.cfg and L.cfg.onRenamed) then pcall(L.cfg.onRenamed, now, cur) end
+		L.hello()
+	elseif (now == nil and cur and L.idOfLabel[cur]) then
+		PersistData.alexaEchoId = L.idOfLabel[cur] -- first list since the update: note the id
+	end
+end
+
 -- Messages from the agent. Returns true when handled.
 function L.handle(cmd, p)
 	if (cmd == 'ALEXA_DEVICES' or cmd == 'ALEXA_AGENT_HELLO') then
@@ -245,6 +277,7 @@ function L.handle(cmd, p)
 			L.labels[l] = true
 			L.labelList[#L.labelList + 1] = l
 		end
+		L.followRename(p)
 		L.status = p.STATUS
 		L.showAgent()
 		if (L.cfg and L.cfg.onDevices) then

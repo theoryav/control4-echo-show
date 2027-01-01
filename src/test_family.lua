@@ -361,6 +361,23 @@ check(dot.Properties['Do Not Disturb'] == 'Off', 'volume: Do Not Disturb Off')
 setProp(studio, 'Alexa Device', 'Test Studio')
 run(1000)
 check(studio.Echo.shown == 40, 'second volume driver: Studio at 40')
+-- Renamed in the Alexa app: the Echo Device follows its Echo by id
+do
+	local function msg(renameFrom, renameTo)
+		local labels, ids = {}, {}
+		for _, d in ipairs(agent.Alexa.devices) do
+			labels[#labels + 1] = (d.label == renameFrom) and renameTo or d.label
+			ids[#ids + 1] = agent.Agent.idOf(d.serial)
+		end
+		return { LIST = table.concat(labels, ','), IDS = table.concat(ids, ','), STATUS = 'Connected', SIGNED_IN = 'Yes', CONNECTED = 'Yes' }
+	end
+	check(dot.PersistData.alexaEchoId ~= nil and #dot.PersistData.alexaEchoId == 4, 'ids: the Echo Device keeps its Echo\'s id')
+	dot.ExecuteCommand('ALEXA_DEVICES', msg('Test Dot', 'Kitchen Dot'))
+	check(dot.PersistData.alexaDevice == 'Kitchen Dot' and dot.Properties['Alexa Device'] == 'Kitchen Dot', 'ids: renamed in the Alexa app: the Echo Device follows it (' .. tostring(dot.Properties['Alexa Device']) .. ')')
+	dot.ExecuteCommand('ALEXA_DEVICES', msg())
+	check(dot.PersistData.alexaDevice == 'Test Dot', 'ids: and back')
+	run(1000)
+end
 
 -------------------------------------------------------------------------------
 -- 3. Volume and mute through the agent
@@ -531,7 +548,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2027.01.01.12' and dot.DRIVER_VERSION == '2027.01.01.4' and show.DRIVER_VERSION == '2027.01.01.4', 'versions (agent 2027.01.01.12, Show and Echo Device 2027.01.01.4)')
+check(agent.DRIVER_VERSION == '2027.01.01.13' and dot.DRIVER_VERSION == '2027.01.01.5' and show.DRIVER_VERSION == '2027.01.01.5', 'versions (agent 2027.01.01.13, Show and Echo Device 2027.01.01.5)')
 do
 	local vc = show.Properties['Volume Control']
 	show.Properties['Volume Control'] = 'Fire TV Key' show.OnPropertyChanged('Volume Control')
@@ -1079,12 +1096,13 @@ do
 	local saved = agent.GetCommandParamList('Announce', 'Announcement')
 	check(echos[1] == 'All Echos' and #echos > 1 and saved[1] == 'Dinner is ready' and #saved == 1, 'announce: programming lists All Echos + each Echo, and the saved announcements')
 	local realAnn, sent = A.announce, nil
+	local function lab(item) return (string.gsub(tostring(item), '%s*%[%w+%]$', '')) end
 	A.announce = function(devs, text, done) sent = { n = #devs, text = text, first = devs[1] and devs[1].label } done(200) end
 	agent.ExecuteCommand('Announce', { Announcement = 'Dinner is ready', Echo = 'All Echos' })
 	local all = sent and sent.n
 	check(sent and sent.text == 'Dinner is ready' and all == #echos - 1, 'announce: All Echos speaks on every Echo (not groups)')
 	agent.ExecuteCommand('Announce Text', { Text = 'Hello', Echo = echos[2] })
-	check(sent.text == 'Hello' and sent.n == 1 and sent.first == echos[2], 'announce: typed text on one Echo')
+	check(sent.text == 'Hello' and sent.n == 1 and sent.first == lab(echos[2]), 'announce: typed text on one Echo')
 	agent.ExecuteCommand('ALEXA_ANNOUNCE', { TEXT = 'Water the plants', ECHO = '' })
 	check(sent.text == 'Water the plants' and sent.n == all, 'announce: other drivers can send ALEXA_ANNOUNCE (no Echo = all)')
 	sent = nil
@@ -1096,16 +1114,61 @@ do
 		'announce: Test Announcement Echo lists All Echos + each Echo')
 	ap['Test Announcement Echo'] = echos[2]
 	agent.ExecuteCommand('LUA_ACTION', { ACTION = 'TEST_ANNOUNCEMENT', Announcement = '1' })
-	check(sent and sent.text == 'Dinner is ready' and sent.n == 1 and sent.first == echos[2], 'announce: Test Announcement says the chosen field on the Echo picked in Test Announcement Echo')
+	check(sent and sent.text == 'Dinner is ready' and sent.n == 1 and sent.first == lab(echos[2]), 'announce: Test Announcement says the chosen field on the Echo picked in Test Announcement Echo')
 	sent = nil
-	agent.ExecuteCommand('LUA_ACTION', { ACTION = 'TEST_ANNOUNCEMENT', Announcement = '1', ['Echo name (blank: Test Announcement Echo setting)'] = ' ' .. string.upper(echos[3] or echos[2]) })
-	check(sent and sent.n == 1 and sent.first == (echos[3] or echos[2]), 'announce: an Echo name typed in Test Announcement wins over the setting, any case')
+	agent.ExecuteCommand('LUA_ACTION', { ACTION = 'TEST_ANNOUNCEMENT', Announcement = '1', ['Echo name (blank: Test Announcement Echo setting)'] = ' ' .. string.upper(lab(echos[3] or echos[2])) })
+	check(sent and sent.n == 1 and sent.first == lab(echos[3] or echos[2]), 'announce: an Echo name typed in Test Announcement wins over the setting, any case')
+	-- groups and ids
+	do
+		local AG = agent.Agent
+		local devs0 = agent.Alexa.devices
+		local e1, e2 = devs0[1], nil
+		for _, d in ipairs(devs0) do if (not d.group and d ~= e1 and e2 == nil) then e2 = d end end
+		local list = {}
+		for _, d in ipairs(devs0) do list[#list + 1] = d end
+		local m = { { serial = e1.serial, deviceType = e1.deviceType }, { serial = e2.serial, deviceType = e2.deviceType }, { serial = 'TV1', other = true } }
+		list[#list + 1] = { label = 'Upstairs (group)', name = 'Upstairs', serial = 'UG1', deviceType = 'TG', group = true, members = m }
+		list[#list + 1] = { label = 'C4 - Den + Bed (group)', name = 'C4 - Den + Bed', serial = 'CG1', deviceType = 'TG', group = true, members = m }
+		list[#list + 1] = { label = 'Everywhere (group)', name = 'Everywhere', serial = 'AG1', deviceType = 'TG', group = true, automatic = true, members = m }
+		agent.Alexa.devices = list
+		local items = AG.targetItems()
+		local joined = table.concat(items, '|')
+		check(string.find(joined, 'Upstairs (group) [' .. AG.idOf('UG1') .. ']', 1, true) and not string.find(joined, 'C4 - ', 1, true) and not string.find(joined, 'Everywhere', 1, true),
+			'targets: the user\'s own groups are listed, not ours or Amazon\'s automatic ones: ' .. joined)
+		check(AG.idOf('UG1') == AG.idOf('UG1') and #AG.idOf('UG1') == 4 and AG.idOf('UG1') ~= AG.idOf('UG2') and not string.find(joined, 'UG1', 1, true), 'ids: short, stable, and not the serial')
+		sent = nil
+		agent.ExecuteCommand('Announce Text', { Text = 'Bed time', Echo = 'Upstairs (group) [' .. AG.idOf('UG1') .. ']' })
+		check(sent and sent.n == 2, 'targets: a group speaks on its Echos as they are now (not the TV in it)')
+		-- renamed in the Alexa app: the saved choice still works by id
+		local saved = AG.targetItem(e1)
+		local old = e1.label
+		e1.label = 'Renamed Echo'
+		sent = nil
+		agent.ExecuteCommand('Announce Text', { Text = 'Still here', Echo = saved })
+		check(sent and sent.n == 1 and sent.first == 'Renamed Echo', 'ids: programming saved before a rename still reaches the Echo')
+		sent = nil
+		agent.ExecuteCommand('Announce Text', { Text = 'Old way', Echo = 'Renamed echo' })
+		check(sent and sent.n == 1, 'ids: a plain name (saved before ids) still works')
+		ap['Test Announcement Echo'] = saved
+		AG.echoListKey = nil AG.fillEchoList()
+		check(ap['Test Announcement Echo'] == 'Renamed Echo [' .. AG.idOf(e1.serial) .. ']', 'ids: Test Announcement Echo follows the rename: ' .. tostring(ap['Test Announcement Echo']))
+		e1.label = old
+		agent.Alexa.devices = devs0
+		ap['Test Announcement Echo'] = 'All Echos'
+	end
 	-- values from other drivers in the text
 	agent.C4.GetDeviceVariables = function(_, id) if (id == 712) then return { ['1001'] = { name = 'PROBE_TEMP', value = '195.50' }, ['1002'] = { name = 'STATE', value = 'Cooking' } } end end
 	agent.C4.GetProjectItems = function() return '<item><id>712</id><name>Traeger Grill</name><type>6</type></item><item><id>5</id><name>Kitchen</name></item>' end
 	agent.ExecuteCommand('Announce Text', { Text = 'The brisket is at {Traeger Grill:PROBE_TEMP} degrees, {712:1002}, {Nope:X}', Echo = 'All Echos' })
 	check(sent.text == 'The brisket is at 195.5 degrees, Cooking, unknown' and string.find(agent.Agent.announceNote, 'not found: Nope:X', 1, true),
 		'announce: {device:variable} filled from other drivers by name or number: ' .. tostring(sent.text))
+	agent.C4.GetProjectItems = function() return '<item><id>712</id><name>Backyard Grill</name><type>6</type></item><item><id>5</id><name>Kitchen</name></item>' end
+	agent.ExecuteCommand('Announce Text', { Text = 'Now {Traeger Grill:PROBE_TEMP}', Echo = 'All Echos' })
+	check(sent.text == 'Now 195.5', 'announce: a device renamed in Composer is still found (id remembered from the name): ' .. tostring(sent.text))
+	agent.C4.GetProjectItems = function() return '<item><id>5</id><name>Kitchen</name></item>' end
+	agent.ExecuteCommand('Announce Text', { Text = 'Now {Traeger Grill:PROBE_TEMP}', Echo = 'All Echos' })
+	check(sent.text == 'Now unknown', 'announce: a removed device is not used')
+	agent.C4.GetProjectItems = function() return '<item><id>712</id><name>Traeger Grill</name><type>6</type></item><item><id>5</id><name>Kitchen</name></item>' end
 	-- announcement volume: quiet idle Echos turned up, then back
 	do
 		local devsAll = {}

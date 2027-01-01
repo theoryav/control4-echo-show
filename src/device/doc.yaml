@@ -118,6 +118,7 @@ troubleshooting: |
   <li><strong>Volume or Do Not Disturb change failed</strong>: Amazon rejected one change. Control4 shows the Echo's real state again, and the next press tries again.</li>
   </ul>
 history:
+- '2027.01.01.5: Follows its Echo by id when the Echo is renamed in the Alexa app (Alexa Device updates by itself). Needs Alexa Account Agent 2027.01.01.13.'
 - '2027.01.01.4: New setting DND Bypass under Do Not Disturb: announcements from the Alexa Account Agent get through Do Not Disturb, which is turned back on afterwards. Settings regrouped under their own headers: Volume, Room and Playback, Night Mode, Do Not Disturb (saved values are kept). Needs Alexa Account Agent 2027.01.01.12.'
 - '2027.01.01.3: Settings that only matter when another setting turns them on are hidden until it does: the room playback settings on Volume Only, Room On Volume while Set Volume When Room Turns On is Off, the night settings while Night Mode is Off, and Stable Days while Automatic Updates is Off.'
 - '2027.01.01.2: Documentation: Turn Room Off After Pause says plainly that a room set to 0 still goes off with its group. Nothing else changed.'

@@ -10,7 +10,7 @@ nav a{color:#2a5db0;text-decoration:none}.note{background:#f7f7f7;border-left:3p
 </head><body>
 <!-- Made by tools/docgen.py from doc.yaml, driver.xml and driver.lua. Edit doc.yaml, not this file. -->
 <h1>Echo Show with FireTV</h1>
-<p class="meta">THEORY &middot; Steven Stogrin &middot; version 2027.01.01.4</p>
+<p class="meta">THEORY &middot; Steven Stogrin &middot; version 2027.01.01.5</p>
 <p>Controls an Amazon <strong>Echo Show 15</strong> or <strong>Echo Show 21</strong> as an always-on Control4 television.
 The built-in Fire TV is the TV's input, and Fire TV apps are launched through Control4 Universal Minidrivers bound to the driver's App inputs.</p>
 
@@ -116,7 +116,6 @@ The driver appears in your Amazon account as a registered device named "Control4
 <tr><td class="n"><b>On Power On</b></td><td>Open Fire TV / Do Nothing</td><td>Open Fire TV</td><td><strong>Open Fire TV</strong> (default) or Do Nothing.</td></tr>
 <tr><td class="n"><b>On Power Off</b></td><td>Sleep (Alexa home screen) / Fire TV Home / Do Nothing</td><td>Sleep (Alexa home screen)</td><td><strong>Sleep (Alexa home screen)</strong> (default), Fire TV Home, or Do Nothing.</td></tr>
 <tr class="grp"><td colspan="4">Controls</td></tr>
-<tr><td class="n"><b>Volume Control</b></td><td>Off / Alexa Cloud / Fire TV Key</td><td>Off</td><td><strong>Off</strong> (default): volume buttons are ignored. <strong>Alexa Cloud</strong>: volume through the Alexa web service (see Volume). <strong>Fire TV Key</strong>: sends Fire TV volume keys. The Echo Show ignores these (tested), but other Fire TV devices may not.</td></tr>
 <tr><td class="n"><b>MENU Button</b></td><td>Home / Back / Menu / Guide / Backspace / Play/Pause / Fire TV Settings / Open Fire TV / Sleep / Do Nothing</td><td>Menu</td><td>What each button does: Home, Back, Menu, Guide (Fire TV <code>epg</code>), Backspace, Play/Pause, Fire TV Settings, Open Fire TV, Sleep or Do Nothing. Defaults: MENU Menu, GUIDE Home, INFO Menu, STAR Backspace, the others Do Nothing.</td></tr>
 <tr><td class="n"><b>GUIDE Button</b></td><td>Home / Back / Menu / Guide / Backspace / Play/Pause / Fire TV Settings / Open Fire TV / Sleep / Do Nothing</td><td>Home</td><td>What each button does: Home, Back, Menu, Guide (Fire TV <code>epg</code>), Backspace, Play/Pause, Fire TV Settings, Open Fire TV, Sleep or Do Nothing. Defaults: MENU Menu, GUIDE Home, INFO Menu, STAR Backspace, the others Do Nothing.</td></tr>
 <tr><td class="n"><b>INFO Button</b></td><td>Home / Back / Menu / Guide / Backspace / Play/Pause / Fire TV Settings / Open Fire TV / Sleep / Do Nothing</td><td>Menu</td><td>What each button does: Home, Back, Menu, Guide (Fire TV <code>epg</code>), Backspace, Play/Pause, Fire TV Settings, Open Fire TV, Sleep or Do Nothing. Defaults: MENU Menu, GUIDE Home, INFO Menu, STAR Backspace, the others Do Nothing.</td></tr>
@@ -135,11 +134,13 @@ The driver appears in your Amazon account as a registered device named "Control4
 <tr><td class="n"><b>Alexa Region</b></td><td>amazon.ca / amazon.com / amazon.co.uk / amazon.com.au / amazon.de</td><td>amazon.ca</td><td>The Amazon site of a sign-in this driver still holds from an earlier version. Hidden once the agent has it. <i>Shown only when this driver still holds its own Amazon sign-in (before the Alexa Account Agent takes it).</i></td></tr>
 <tr><td class="n"><b>Alexa Refresh Token</b></td><td>Text</td><td></td><td>Where an earlier version kept its own Amazon sign-in. The sign-in now moves to the Alexa Account Agent. <i>Shown only when an earlier version is installed (this version always hides it).</i></td></tr>
 <tr><td class="n"><b>Alexa Device</b></td><td>List</td><td></td><td>Drop-down of the Echo devices on the Amazon account (Echo, Echo Show, Echo Studio), filled in after sign-in. Choose this Echo Show. The choice is remembered. If the chosen device is removed from the account, the first Echo Show is used and Alexa Status says so.</td></tr>
+<tr><td class="n"><b>Alexa Status</b></td><td>Read-only</td><td></td><td>Sign-in and volume status.</td></tr>
+<tr class="grp"><td colspan="4">Volume</td></tr>
+<tr><td class="n"><b>Volume Control</b></td><td>Off / Alexa Cloud / Fire TV Key</td><td>Off</td><td><strong>Off</strong> (default): volume buttons are ignored. <strong>Alexa Cloud</strong>: volume through the Alexa web service (see Volume). <strong>Fire TV Key</strong>: sends Fire TV volume keys. The Echo Show ignores these (tested), but other Fire TV devices may not.</td></tr>
 <tr><td class="n"><b>Volume Step</b></td><td>1 / 2 / 5 / 10</td><td>5</td><td>Volume change per press: 1, 2, 5 (default) or 10. <i>Shown only when <b>Volume Control</b> is Alexa Cloud.</i></td></tr>
 <tr><td class="n"><b>Volume Method</b></td><td>Auto / Direct / Routine</td><td>Auto</td><td><strong>Auto</strong> (default): direct speaker-volume call, routines if Amazon refuses it. <strong>Direct</strong> or <strong>Routine</strong>: always that method. <i>Shown only when <b>Volume Control</b> is Alexa Cloud.</i></td></tr>
 <tr><td class="n"><b>Volume Refresh</b></td><td>Off / 15 seconds / 30 seconds / 60 seconds</td><td>30 seconds</td><td>How often the driver reads the Echo's volume while the room is on: Off, 15, 30 (default) or 60 seconds. <i>Shown only when <b>Volume Control</b> is Alexa Cloud and this driver still holds its own Amazon sign-in.</i></td></tr>
 <tr><td class="n"><b>Volume Level</b></td><td>Read-only</td><td></td><td>The volume Control4 shows (0-100).</td></tr>
-<tr><td class="n"><b>Alexa Status</b></td><td>Read-only</td><td></td><td>Sign-in and volume status.</td></tr>
 <tr class="grp"><td colspan="4">Do Not Disturb and Keypads</td></tr>
 <tr><td class="n"><b>Do Not Disturb</b></td><td>Read-only</td><td></td><td>On, Off, or Unknown before the first reading.</td></tr>
 <tr><td class="n"><b>DND Bypass</b></td><td>Off / On</td><td>Off</td><td>Off (default) or On. On: when an announcement from the Alexa Account Agent is made on this Echo while Do Not Disturb is on, Do Not Disturb is turned off just before it (and checked), then turned back on once the announcement is over, also after a failed announcement or an agent restart in between. The Do Not Disturb events, variable and keypad LED don't change while that happens. Off: an Echo on Do Not Disturb stays quiet (Alexa doesn't say announcements there).</td></tr>
@@ -254,6 +255,7 @@ The driver appears in your Amazon account as a registered device named "Control4
 
 <h2 id="history">Version history</h2>
 <table><tr><th>Version</th><th>Changes</th></tr>
+<tr><td class="n">2027.01.01.5</td><td>Follows its Echo by id when the Echo is renamed in the Alexa app (Alexa Device updates by itself). Volume settings moved under their own Volume header. Needs Alexa Account Agent 2027.01.01.13.</td></tr>
 <tr><td class="n">2027.01.01.4</td><td>New setting DND Bypass under Do Not Disturb: announcements from the Alexa Account Agent get through Do Not Disturb, which is turned back on afterwards. Needs Alexa Account Agent 2027.01.01.12.</td></tr>
 <tr><td class="n">2027.01.01.3</td><td>Settings that only matter when another setting turns them on are hidden until it does: Volume Step and Volume Method unless Volume Control is Alexa Cloud, and Stable Days while Automatic Updates is Off.</td></tr>
 <tr><td class="n">2026.12.30.24</td><td>The Navigator remote shows only the buttons that work on an Echo Show: arrows and OK, Home, Back, Menu, Play/Pause, Rewind and Fast Forward. Channel, colour and other unused buttons are no longer offered there. Composer may need to refresh, or the driver re-added, for the Navigator to pick up the new layout.</td></tr>

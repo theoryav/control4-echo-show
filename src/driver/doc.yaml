@@ -205,6 +205,7 @@ technical: |
   <li>Sign-in sharing: the Alexa Account Agent sends <code>ALEXA_SHARE_REQUEST</code> {AGENT_ID}; this driver answers <code>ALEXA_SHARE_TOKEN</code> {TOKEN, REGION} with <code>C4:SendToDevice</code>, only to a device running <code>alexa_account_agent.c4z</code>.</li>
   </ul>
 history:
+- '2027.01.01.5: Follows its Echo by id when the Echo is renamed in the Alexa app (Alexa Device updates by itself). Volume settings moved under their own Volume header. Needs Alexa Account Agent 2027.01.01.13.'
 - '2027.01.01.4: New setting DND Bypass under Do Not Disturb: announcements from the Alexa Account Agent get through Do Not Disturb, which is turned back on afterwards. Needs Alexa Account Agent 2027.01.01.12.'
 - '2027.01.01.3: Settings that only matter when another setting turns them on are hidden until it does: Volume Step and Volume Method unless Volume Control is Alexa Cloud, and Stable Days while Automatic Updates is Off.'
 - '2026.12.30.24: The Navigator remote shows only the buttons that work on an Echo Show: arrows and OK, Home, Back, Menu, Play/Pause, Rewind and Fast Forward. Channel, colour and other unused buttons are no longer offered there. Composer may need to refresh, or the driver re-added, for the Navigator to pick up the new layout.'
