@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2027.01.01.19'
+DRIVER_VERSION = '2027.01.01.20'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -3046,6 +3046,7 @@ function ExecuteCommand(strCommand, tParams)
 		elseif (strCommand == 'PURGE_C4_GROUPS') then C4Groups.purge(true, function(m) print(m) end)
 		elseif (strCommand == 'Announce') then Agent.announce(tParams.Announcement, tParams.Echo)
 		elseif (strCommand == 'Announce Text') then Agent.announce(tParams.Text, tParams.Echo)
+		elseif (strCommand == 'Play Captured Station') then Agent.playStation(tParams.Station, tParams.Echo)
 		elseif (strCommand == 'ALEXA_ANNOUNCE') then Agent.announce(tParams.TEXT, tParams.ECHO)
 		elseif (strCommand == 'TEST_ANNOUNCEMENT') then
 			local n = tonumber(tParams.Announcement) or 1
@@ -3066,21 +3067,67 @@ end
 Agent.CAPTURE_MAX = 10
 function Agent.showCaptured()
 	local rows = AlexaApi.captured()
-	while (#rows > Agent.CAPTURE_MAX) do table.remove(rows, 1) end
+	local bySlot = {}
+	for _, c in ipairs(rows) do bySlot[c.slot] = c end
 	for i = 1, Agent.CAPTURE_MAX do
 		local name = 'Captured Station ' .. i
-		local c = rows[i]
+		local c = bySlot[i]
 		local text = c and c.name or ''
 		if (Properties[name] ~= text) then C4:UpdateProperty(name, text) end
 		pcall(function() C4:SetPropertyAttribs(name, c and 0 or 1) end)
 	end
 end
+-- Field numbers are fixed: clearing one leaves it empty (hidden), the others
+-- keep their numbers; editing one renames the row (what plays doesn't change).
 function Agent.capturedEdited(i)
 	local rows = AlexaApi.captured()
 	local v = tostring(Properties['Captured Station ' .. i] or ''):gsub('^%s+', ''):gsub('%s+$', '')
-	if (rows[i] == nil) then Agent.showCaptured() return end
-	if (v == '') then table.remove(rows, i) else rows[i].name = v end
+	for k, c in ipairs(rows) do
+		if (c.slot == i) then
+			if (v == '') then table.remove(rows, k) else c.name = v end
+			break
+		end
+	end
 	Agent.showCaptured()
+end
+-- Play Captured Station (programming): the station by its own id, on one Echo
+-- or one of the user's own groups (by id), through the same request as the
+-- For You row.
+function Agent.stationItems()
+	local list = {}
+	for _, c in ipairs(AlexaApi.captured()) do list[#list + 1] = tostring(c.name) .. ' [' .. tostring(c.cid) .. ']' end
+	return list
+end
+function Agent.resolveOne(echo)
+	echo = tostring(echo or ''):gsub('^%s+', ''):gsub('%s+$', '')
+	local id = string.match(echo, '%[(%w+)%]%s*$')
+	local dev = id and Agent.deviceById(id)
+	if (dev == nil) then
+		local want = string.lower(string.gsub(echo, '%s*%[%w+%]%s*$', ''))
+		for _, d in ipairs(Alexa.devices or {}) do
+			if (d.serial and string.lower(tostring(d.label or '')) == want and (not d.group or Agent.userGroup(d))) then dev = d break end
+		end
+	end
+	return dev
+end
+function Agent.playStation(station, echo, cb)
+	local function fin(msg) if (AlexaHost.onCaptureNote) then AlexaHost.onCaptureNote(msg) end if (cb) then cb(msg) end end
+	local cid = string.match(tostring(station or ''), '%[(S%d+)%]%s*$')
+	local c = cid and AlexaApi.capturedById(cid)
+	if (c == nil) then
+		local want = string.lower(string.gsub(tostring(station or ''), '%s*%[S%d+%]%s*$', ''))
+		if (cid == nil) then for _, r in ipairs(AlexaApi.captured()) do if (string.lower(tostring(r.name)) == want) then c = r end end end
+	end
+	if (c == nil) then fin(string.format('Play Captured Station: "%s" is no longer captured (it was cleared): nothing played', tostring(station))) return end
+	AlexaWithSession(function(ok)
+		if (not ok) then fin('Play Captured Station: Error: not connected to Amazon (not signed in, or no internet connection)') return end
+		local dev = Agent.resolveOne(echo)
+		if (dev == nil) then fin(string.format('Play Captured Station: no Echo or group found for "%s": nothing played', tostring(echo))) return end
+		AlexaApi.playCaptured(dev, c, function(code)
+			if (code and code >= 200 and code < 300) then fin(string.format('Play Captured Station: "%s" started on %s (HTTP %s)', tostring(c.name), tostring(dev.label), tostring(code)))
+			elseif (code ~= 404) then fin(string.format('Play Captured Station: "%s" on %s: Error: Amazon refused it (HTTP %s); play it again and capture it again', tostring(c.name), tostring(dev.label), tostring(code))) end
+		end)
+	end)
 end
 AlexaHost.onCaptured = function() Agent.showCaptured() end
 
@@ -3466,7 +3513,13 @@ function Agent.fillEchoList()
 end
 
 function GetCommandParamList(commandName, paramName)
-	if (paramName == 'Echo') then
+	if (paramName == 'Echo' and commandName == 'Play Captured Station') then
+		local list = Agent.targetItems()
+		table.remove(list, 1) -- one Echo or group, not All Echos
+		return list
+	elseif (paramName == 'Station') then
+		return Agent.stationItems()
+	elseif (paramName == 'Echo') then
 		return Agent.targetItems()
 	elseif (paramName == 'Announcement') then
 		return Agent.announcements()

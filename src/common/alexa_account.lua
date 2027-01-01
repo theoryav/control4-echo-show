@@ -1191,11 +1191,50 @@ function AlexaApi.placement()
 	if (v == AlexaApi.PLACE_TOP or v == AlexaApi.PLACE_OFF) then return v end
 	return AlexaApi.PLACE_SECTION
 end
--- rows captured from what was playing: { {name, provider}, ... }, kept by the agent
+-- Rows captured from what was playing, kept by the agent:
+-- { {name, provider, kind, play, slot, cid}, ... } in slot order. slot is the
+-- Captured Station field number (fixed: clearing one leaves a gap, the next
+-- capture fills the lowest gap). cid is the station's own id ("S1", "S2"...),
+-- never reused, so programming keeps playing the same station whatever is
+-- renamed or cleared.
+function AlexaApi.newCid()
+	PersistData = PersistData or {}
+	PersistData.captureNextId = (tonumber(PersistData.captureNextId) or 0) + 1
+	return 'S' .. PersistData.captureNextId
+end
 function AlexaApi.captured()
 	PersistData = PersistData or {}
 	PersistData.capturedRows = PersistData.capturedRows or {}
-	return PersistData.capturedRows
+	local rows = PersistData.capturedRows
+	local used = {}
+	for _, c in ipairs(rows) do if (c.slot) then used[c.slot] = true end end
+	for _, c in ipairs(rows) do
+		if (c.slot == nil) then local n = 1 while (used[n]) do n = n + 1 end c.slot = n used[n] = true end
+		if (c.cid == nil) then c.cid = AlexaApi.newCid() end
+	end
+	table.sort(rows, function(a, b) return a.slot < b.slot end)
+	return rows
+end
+function AlexaApi.freeSlot(max)
+	local used = {}
+	for _, c in ipairs(AlexaApi.captured()) do used[c.slot] = true end
+	for n = 1, max do if (not used[n]) then return n end end
+	return nil
+end
+function AlexaApi.capturedById(cid)
+	for _, c in ipairs(AlexaApi.captured()) do if (c.cid == cid) then return c end end
+	return nil
+end
+-- Play one captured station on an Echo or group (dev = {serial, deviceType}),
+-- the same request the For You row sends. done(code)
+function AlexaApi.playCaptured(dev, c, done)
+	if (type(c.play) ~= 'table' or not c.play.uri or not c.play.template) then
+		AlexaApi.captureNote = string.format('"%s" has no saved play request: play it again and capture it again', tostring(c.name))
+		if (AlexaHost.onCaptureNote) then pcall(AlexaHost.onCaptureNote, AlexaApi.captureNote) end
+		done(404) return
+	end
+	local id = 'p' .. browseKeep({ method = c.play.method or 'PUT', uri = c.play.uri, template = c.play.template, captured = true, title = c.name })
+	AlexaApi.playItem(dev, id, done)
 end
 
 -- The rows that belong in one place ('section' = Music from Amazon Music,
@@ -1401,7 +1440,9 @@ function AlexaApi.captureNow(max, done)
 				elseif (#rows >= max) then lines[#lines + 1] = string.format('"%s" not captured: all %d Captured Station fields are used, clear one first', row.name, max)
 				else
 					row.play = { method = a.method or 'PUT', uri = a.uri, template = a.payloadTemplate }
+					row.slot, row.cid = AlexaApi.freeSlot(max), AlexaApi.newCid()
 					rows[#rows + 1] = row
+					table.sort(rows, function(x, y) return x.slot < y.slot end)
 					added = added + 1
 					lines[#lines + 1] = string.format('captured "%s" (%s)', row.name, service)
 				end

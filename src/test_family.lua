@@ -556,7 +556,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2027.01.01.19' and dot.DRIVER_VERSION == '2027.01.01.8' and show.DRIVER_VERSION == '2027.01.01.8', 'versions (agent 2027.01.01.19, Show and Echo Device 2027.01.01.8)')
+check(agent.DRIVER_VERSION == '2027.01.01.20' and dot.DRIVER_VERSION == '2027.01.01.8' and show.DRIVER_VERSION == '2027.01.01.8', 'versions (agent 2027.01.01.20, Show and Echo Device 2027.01.01.8)')
 do
 	local vc = show.Properties['Volume Control']
 	show.Properties['Volume Control'] = 'Fire TV Key' show.OnPropertyChanged('Volume Control')
@@ -1120,9 +1120,35 @@ do
 	ap['My Likes and My Soundtrack'] = 'In Music from Amazon Music'
 	-- editing and clearing a field
 	ap['Captured Station 1'] = 'Road Trip Mix' agent.OnPropertyChanged('Captured Station 1')
-	check(A.captured()[1].name == 'Road Trip Mix', 'captured: editing a field changes the name asked for')
+	check(A.captured()[1].name == 'Road Trip Mix' and A.captured()[1].play == roadRow.play, 'captured: editing a field only renames it (same saved request)')
+	local roadCid, boomRow = A.captured()[1].cid, A.captured()[2]
+	local boomCid = boomRow.cid
+	check(roadCid and boomCid and roadCid ~= boomCid and A.captured()[1].slot == 1 and boomRow.slot == 2, 'captured: each station has its own id and a fixed field number')
 	ap['Captured Station 1'] = '' agent.OnPropertyChanged('Captured Station 1')
-	check(#A.captured() == 1 and ap['Captured Station 1'] == 'boom 97.3' and at['Captured Station 2'] == 1, 'captured: clearing a field removes it and the rest move up')
+	check(#A.captured() == 1 and ap['Captured Station 1'] == '' and at['Captured Station 1'] == 1 and ap['Captured Station 2'] == 'boom 97.3' and at['Captured Station 2'] == 0, 'captured: clearing a field leaves it empty and hidden, the others keep their numbers')
+	check(A.freeSlot(10) == 1, 'captured: the next capture fills the lowest empty field')
+	check(A.newCid() ~= roadCid and A.newCid() ~= boomCid, 'captured: ids are never reused')
+	-- Play Captured Station (programming)
+	local st = agent.GetCommandParamList('Play Captured Station', 'Station')
+	local pe = agent.GetCommandParamList('Play Captured Station', 'Echo')
+	check(#st == 1 and st[1] == 'boom 97.3 [' .. boomCid .. ']' and pe[1] ~= 'All Echos' and #pe >= 1, 'play station: programming lists captured stations by id and one Echo or group')
+	local realPI, played = A.playItem, nil
+	A.playItem = function(dev, id, done) played = { dev = dev, e = id } done(200) end
+	boomRow.play = { method = 'PUT', uri = '/api/entertainment/v1/player/queue', template = '{"queueId":"QB"}' }
+	agent.ExecuteCommand('Play Captured Station', { Station = st[1], Echo = pe[1] })
+	run(50)
+	check(played and string.sub(played.e, 1, 1) == 'p' and played.dev and agent.Agent.targetItem(played.dev) == pe[1], 'play station: plays the saved request on the chosen Echo')
+	check(string.find(tostring(ap['Capture Status']), 'started on', 1, true), 'play station: Capture Status says it started')
+	ap['Captured Station 2'] = 'Boom' agent.OnPropertyChanged('Captured Station 2')
+	played = nil
+	agent.ExecuteCommand('Play Captured Station', { Station = st[1], Echo = pe[1] })
+	run(50)
+	check(played ~= nil, 'play station: renaming the station keeps programming working (saved by id)')
+	played = nil
+	agent.ExecuteCommand('Play Captured Station', { Station = 'Road Trip Mix [' .. roadCid .. ']', Echo = pe[1] })
+	run(50)
+	check(played == nil and string.find(tostring(ap['Capture Status']), 'no longer captured', 1, true), 'play station: a cleared station plays nothing and Capture Status says why')
+	A.playItem = realPI
 	agent.PersistData.capturedRows = nil
 	agent.Agent.showCaptured()
 	-- announcements

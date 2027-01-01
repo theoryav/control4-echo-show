@@ -4,8 +4,8 @@
 	<model>Amazon Alexa account</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/30/2026 19:00</created>
-	<modified>01/01/2027 6:45 PM</modified>
-	<version>2027010119</version>
+	<modified>01/01/2027 6:55 PM</modified>
+	<version>2027010120</version>
 	<control>lua_gen</control>
 	<controlmethod>IP</controlmethod>
 	<driver>DriverWorks</driver>
@@ -474,6 +474,20 @@
 					<param>
 						<name>Text</name>
 						<type>STRING</type>
+					</param>
+					<param>
+						<name>Echo</name>
+						<type>DYNAMIC_LIST</type>
+					</param>
+				</params>
+			</command>
+			<command>
+				<name>Play Captured Station</name>
+				<description>Play captured station PARAM1 on PARAM2</description>
+				<params>
+					<param>
+						<name>Station</name>
+						<type>DYNAMIC_LIST</type>
 					</param>
 					<param>
 						<name>Echo</name>

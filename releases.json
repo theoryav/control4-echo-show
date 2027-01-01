@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2027.01.01.21",
+      "status": "beta",
+      "critical": false,
+      "published": "2027-01-01",
+      "stable_since": null,
+      "notes": "Captured Station fields keep their numbers; each station has a permanent id. New programming command Play Captured Station (station and Echo or group by id). Agent 2027.01.01.20 only (includes 2027.01.01.19).",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2027.01.01.20",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.21/alexa_account_agent.c4z",
+          "sha256": "21e7d09b05b44bb3c6331f25109385231e0818d6435188a7d504024f0499da9d"
+        }
+      }
+    },
+    {
       "version": "2027.01.01.20",
       "status": "beta",
       "critical": false,
