@@ -14,7 +14,7 @@ Control4 drivers for Amazon Echo devices.
 |---|---|---|---|---|
 | Echo Show with FireTV | `echo_show_firetv.c4z` | TV proxy, plus a UI Button tile | 2027.01.01.3 | One per Echo Show with Fire TV. Power, Fire TV remote keys, app inputs for minidrivers, an on-screen remote with search, and optional cloud volume and Do Not Disturb through the agent |
 | Echo Device | `echo_device.c4z` | Media service (source) and amplifier (speaker) proxies | 2027.01.01.3 | One per Echo without Fire TV. Volume, mute and Do Not Disturb, with keypad buttons and LEDs; optional For You browsing, transport, now playing with cover art, and room behaviour (follow the Echo, stop on room off, resume and set volume on room on, Night Mode) |
-| Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2027.01.01.4 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
+| Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2027.01.01.5 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
 
 Each driver updates itself from this repo on its own. A release can change one driver without offering an update to the others.
 
@@ -33,7 +33,7 @@ Each driver updates itself from this repo on its own. A release can change one d
 - **Do Not Disturb (both Echo drivers):** On, Off or Toggle from programming or a keypad button. The keypad LED, a variable and events follow it, including changes made by voice or in the Alexa app.
 - **Echo Device as a listen source with a working volume slider:** Echo Device adds two devices. *Echo Device* (media player) is the source you pick under Listen. *Echo Device Speaker* (amplifier) is the Echo's own speaker, and takes the room's Audio End-Point and Audio Volume. The speaker is needed because a Control4 room does not pass the volume slider's exact level to a media player (only volume up/down and mute get through), while an amplifier receives it. The speaker is hidden from the Navigators once when the driver starts, and stays as you set it in Composer after that.
 - **Playback and now playing (Echo Device):** with **Control Mode** set to *Volume and Playback*, the Navigator's transport bar shows play, pause, next and previous (only the buttons the music service allows at that moment), and the Now Playing screen shows the title, "artist - album" and cover art of what the Echo is playing, with thumbs down and thumbs up on the transport bar, and shuffle, repeat and both thumbs in the Queue screen's menu, when the music service offers them (from 2026.12.31.9). A thumb shows solid when Amazon reports it as already given. Amazon offers no way to take a thumb back (the Echo's own screen can't either), so pressing a solid thumb again does nothing. *Volume Only* leaves these out and makes no now-playing requests to Amazon.
-- **For You (Echo Device):** the same suggestions as the Alexa app (Recently Played, local radio, recommendations from linked music services), started on the Echo with one tap. The first row shows what is playing and opens Now Playing. Sections with nothing in them are left out. Rows without a cover from Amazon get a default picture for their music service.
+- **For You (Echo Device):** the same suggestions as the Alexa app (Recently Played, local radio, recommendations from linked music services), started on the Echo with one tap. The first row shows what is playing and opens Now Playing. Sections with nothing in them are left out. Rows without a cover from Amazon get a default picture for their music service. In Music from Amazon Music, My Likes and My Soundtrack are always the first two rows (Alexa Account Agent 2027.01.01.5).
 - **Room behaviour (Echo Device):** *Room Follows Echo* turns the room on when music starts on the Echo by voice or in the Alexa app. *When Room Turns Off* pauses the music (the whole speaker group) and sends the Echo to its home screen. *When Room Turns On* resumes the last music. *Set Volume When Room Turns On* and *Night Mode* (its own volume between a start and end time) set the Echo's volume before the music resumes.
 - **One now-playing check for all Echos:** the agent asks Amazon about every 8 seconds for every Echo at once and passes the answer to each Echo Device.
 - **Keypads (both Echo drivers):** button links for Do Not Disturb, Mute, Volume Up and Volume Down, with LEDs for Do Not Disturb and Mute. Echo Device adds Play/Pause, Next, Previous, Thumbs Up, Thumbs Down, Shuffle and Repeat, with LEDs that follow playing, the thumbs and the modes.
@@ -137,6 +137,10 @@ Built from the published `.c4z` files with `python3 tools/icon_sheet.py`. Run it
 ![Default pictures for music services and sections](docs/browse-icons.png)
 
 Echo Device shows these when Amazon gives no cover: one per music service (drawn for this driver in the service's colours with its name, not the services' own logos), a general one for other services, and ones for Recently Played, radio, books, lists and Now Playing. They are in `src/device/www/icons/browse/` and are loaded from this repo.
+
+![My Likes and My Soundtrack](docs/pinned-icons.png)
+
+My Likes and My Soundtrack have pictures of their own (`my_likes.png`, `my_soundtrack.png`, drawn for this driver). Amazon gives neither a fixed id, so My Likes plays its Recently Played entry when there is one, and otherwise each row asks the Echo to play it from Amazon Music by name.
 
 ## Tested equipment
 

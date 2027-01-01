@@ -81,8 +81,14 @@ When Amazon refuses the direct volume call, the driver falls back to a one-step 
   - `Alexa.DeviceControls.Volume` (device, customer id, locale, value): volume fallback.
   - `Alexa.DeviceControls.Stop`: the same as saying "Alexa, stop" to one Echo.
   - `Alexa.TextCommand` (text, e.g. "go home"): typed as if spoken.
+  - `Alexa.Music.PlaySearchPhrase` (device, customer id, locale, `searchPhrase`, `sanitizedSearchPhrase`, `musicProviderId` e.g. AMAZON_MUSIC): plays music by name, the same as asking Alexa for it. Used for the My Likes and My Soundtrack rows (untested on hardware yet).
 - Returns: 200 with no useful body. Rate limited (429) quickly.
 - Used: yes. Stop confirmed 2026-12-30. "Go home" after a stop: Amazon answers 200 but the screen stays (not working).
+
+### POST <alexa>/api/behaviors/operation/validate
+- Body: `type` (node type) and `operationPayload` (the node's payload as a JSON string).
+- Returns: `result` (VALID when Amazon accepts it) and `operationPayload` (the checked payload, sent on to behaviors/preview). If the check fails, the payload is sent as built.
+- Used: yes, before `Alexa.Music.PlaySearchPhrase`. Untested on hardware yet.
 
 ## Now playing and transport
 
@@ -119,6 +125,8 @@ When Amazon refuses the direct volume call, the driver falls back to a one-step 
 | GET | `/api/entertainment/v1/mediaCollections?contentToken=` | A section's items: title, subtitle, images (sizes), and an action: play (method, path, body template with `$dsn` / `$deviceType`, usually PUT `/api/entertainment/v1/player/queue`), browse (its own content token), or open app (skipped) | yes | 2026-12-30 |
 
 Empty sections are hidden. Tokens stay in the agent; the Echo drivers only see short item keys.
+
+My Likes and My Soundtrack: Amazon gives neither a fixed id. Played by voice, each plays as a queue made for that play (`QueueEverywhereReference` with a `queueId`; `metadataType` PLAYLIST or STATION; the name in `nowPlayingData.infoText.subText2`). After a play, Recently Played lists My Likes by name with a normal play action; My Soundtrack only appears under the song's title. So the agent pins both at the top of the Amazon Music section: My Likes plays its Recently Played entry when there is one, otherwise both ask by name (`Alexa.Music.PlaySearchPhrase`). Confirmed 2027-01-01 (what Amazon returns); playback from the rows untested.
 
 ## Fire TV local service (Echo Show with FireTV)
 

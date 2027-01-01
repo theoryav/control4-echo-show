@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2027.01.01.5",
+      "status": "beta",
+      "critical": false,
+      "published": "2027-01-01",
+      "stable_since": null,
+      "notes": "Agent only: My Likes and My Soundtrack are the first two rows of Music from Amazon Music in For You, with their own pictures.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2027.01.01.5",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.5/alexa_account_agent.c4z",
+          "sha256": "3417b751c5026ec86603fc13cfa52766b7a0f6715d9aeee8e2b5547717efd9f2"
+        }
+      }
+    },
+    {
       "version": "2027.01.01.4",
       "status": "beta",
       "critical": false,

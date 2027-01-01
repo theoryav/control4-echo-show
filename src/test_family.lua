@@ -531,7 +531,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2027.01.01.4' and dot.DRIVER_VERSION == '2027.01.01.3' and show.DRIVER_VERSION == '2027.01.01.3', 'versions (agent 2027.01.01.4, Show and Echo Device 2027.01.01.3)')
+check(agent.DRIVER_VERSION == '2027.01.01.5' and dot.DRIVER_VERSION == '2027.01.01.3' and show.DRIVER_VERSION == '2027.01.01.3', 'versions (agent 2027.01.01.5, Show and Echo Device 2027.01.01.3)')
 do
 	local vc = show.Properties['Volume Control']
 	show.Properties['Volume Control'] = 'Fire TV Key' show.OnPropertyChanged('Volume Control')
@@ -979,6 +979,39 @@ do
 	local bad
 	agent.AlexaApi.playItem({ serial = 'S1', deviceType = 'T1' }, 'p999999', function(code) bad = code end)
 	check(bad == 404, 'browse: unknown item refused')
+	-- Amazon Music: My Likes (from Recently Played) and My Soundtrack pinned on top
+	local screen2 = '{"sections":[{"id":"RECENTLY_PLAYED","title":"Recently Played","mediaCollection":{"contentToken":"TOKA"}},' ..
+		'{"id":"Mobile.ForYou.AmazonMusicRecommendations","title":"Music from Amazon Music","mediaCollection":{"contentToken":"TOKM"}}]}'
+	local recent2 = '[{"items":[{"title":"My Likes","providerId":"AMAZON_MUSIC","defaultActionId":"l1",' ..
+		'"actions":[{"id":"l1","type":"play","method":"PUT","uri":"/api/entertainment/v1/player/queue","payloadTemplate":"{\\"queueId\\":\\"QL\\"}"}]}]}]'
+	local am = '[{"items":[{"title":"Party Mix","providerId":"AMAZON_MUSIC","defaultActionId":"m1",' ..
+		'"actions":[{"id":"m1","type":"play","method":"PUT","uri":"/api/entertainment/v1/player/queue","payloadTemplate":"{\\"queueId\\":\\"QM\\"}"}]}]}]'
+	local recentBody = recent2
+	agent.AlexaApi.get = function(path, cb)
+		if (path == '/api/entertainment/v1/screen') then cb(200, screen2)
+		elseif (string.find(path, 'contentToken=TOKA', 1, true)) then cb(200, recentBody)
+		elseif (string.find(path, 'contentToken=TOKM', 1, true)) then cb(200, am)
+		else cb(404, '') end
+	end
+	local secs2, amList
+	agent.AlexaApi.browse('', function(code, list) secs2 = list end)
+	agent.AlexaApi.browse(secs2[2].id, function(code, list) amList = list end)
+	check(amList and #amList == 3 and amList[1].title == 'My Likes' and amList[2].title == 'My Soundtrack' and amList[3].title == 'Party Mix',
+		'pinned: My Likes and My Soundtrack on top of Amazon Music')
+	check(string.sub(amList[1].id, 1, 1) == 'p' and agent.Alexa.browse.items[string.sub(amList[1].id, 2)].template == '{"queueId":"QL"}',
+		'pinned: My Likes plays its Recently Played entry')
+	check(string.sub(amList[2].id, 1, 1) == 'r' and string.find(amList[2].image, 'browse/my_soundtrack.png', 1, true) and string.find(amList[1].image, 'browse/my_likes.png', 1, true),
+		'pinned: My Soundtrack asks by name; each row has its own picture')
+	recentBody = '[{"items":[]}]'
+	agent.AlexaApi.browse(secs2[2].id, function(code, list) amList = list end)
+	check(string.sub(amList[1].id, 1, 1) == 'r' and amList[1].title == 'My Likes', 'pinned: My Likes asks by name when it is not in Recently Played')
+	local realSearch, searched = agent.AlexaApi.playSearch, nil
+	agent.AlexaApi.playSearch = function(dev, phrase, provider, done) searched = phrase .. '|' .. provider done(200) end
+	local rc
+	agent.AlexaApi.playItem({ serial = 'S1', deviceType = 'T1' }, amList[2].id, function(code) rc = code end)
+	check(rc == 200 and searched == 'My Soundtrack|AMAZON_MUSIC', 'pinned: selecting My Soundtrack plays it from Amazon Music by name')
+	agent.AlexaApi.playSearch = realSearch
+	agent.AlexaApi.get = realGet
 
 	-- device: Browse and SelectItem from the Navigator
 	local w = roomWorld()

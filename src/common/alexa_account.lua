@@ -1091,8 +1091,9 @@ function AlexaApi.browse(id, callback)
 			for _, sec in ipairs(type(data.sections) == 'table' and data.sections or {}) do
 				local token = type(sec) == 'table' and type(sec.mediaCollection) == 'table' and sec.mediaCollection.contentToken
 				if (token and sec.title and sec.title ~= '') then
-					list[#list + 1] = { id = 'c' .. browseKeep({ token = token }), kind = 'folder', title = tostring(sec.title),
+					list[#list + 1] = { id = 'c' .. browseKeep({ token = token, key = tostring(sec.id or '') }), kind = 'folder', title = tostring(sec.title),
 						key = tostring(sec.id or sec.title) }
+					if (sec.id == 'RECENTLY_PLAYED') then Alexa.recentToken = token end
 					tokens[#tokens + 1] = token
 				end
 			end
@@ -1157,7 +1158,86 @@ function AlexaApi.browse(id, callback)
 				end
 			end
 		end
+		if (entry.key == AlexaApi.AMAZON_MUSIC_SECTION) then AlexaApi.pinnedRows(list, function() callback(code, list) end) return end
 		callback(code, list)
+	end)
+end
+
+--[[
+	My Likes and My Soundtrack at the top of the Amazon Music section. Amazon
+	gives neither a fixed id: a voice request plays each as a queue made for that
+	play. My Likes is played from its Recently Played entry (Amazon's own play
+	request) when it is there; otherwise, and always for My Soundtrack, the row
+	asks the Echo to play it from Amazon Music, the same music step an Alexa
+	routine uses (Alexa.Music.PlaySearchPhrase).
+]]
+AlexaApi.AMAZON_MUSIC_SECTION = 'Mobile.ForYou.AmazonMusicRecommendations'
+AlexaApi.ICON_BASE = 'https://raw.githubusercontent.com/theoryav/control4-echo-show/main/src/device/www/icons/browse/'
+AlexaApi.PINNED = {
+	{ title = 'My Likes', icon = 'my_likes', recent = true },
+	{ title = 'My Soundtrack', icon = 'my_soundtrack' },
+}
+function AlexaApi.pinnedRows(list, done)
+	local function add(found)
+		for i = #AlexaApi.PINNED, 1, -1 do
+			local pin = AlexaApi.PINNED[i]
+			local a = found[pin.title]
+			local e
+			if (a) then e = { id = 'p' .. browseKeep({ method = a.method or 'PUT', uri = a.uri, template = a.payloadTemplate }) }
+			else e = { id = 'r' .. browseKeep({ phrase = pin.title, provider = 'AMAZON_MUSIC' }) } end
+			e.kind, e.title, e.subtitle, e.image = 'play', pin.title, 'Amazon Music', AlexaApi.ICON_BASE .. pin.icon .. '.png'
+			-- Amazon's own row of the same name (if it ever lists one) is dropped
+			for j = #list, 1, -1 do if (list[j].title == pin.title) then table.remove(list, j) end end
+			table.insert(list, 1, e)
+		end
+		done()
+	end
+	if (not Alexa.recentToken) then add({}) return end
+	AlexaApi.get('/api/entertainment/v1/mediaCollections?contentToken=' .. urlencode(Alexa.recentToken), function(code, body)
+		local data = (code == 200) and jsonDecode(body or '') or nil
+		if (type(data) == 'table' and data.items) then data = { data } end
+		local found = {}
+		for _, col in ipairs(type(data) == 'table' and data or {}) do
+			for _, item in ipairs(type(col) == 'table' and type(col.items) == 'table' and col.items or {}) do
+				local a = type(item) == 'table' and item.providerId == 'AMAZON_MUSIC' and browseAction(item)
+				for _, pin in ipairs(AlexaApi.PINNED) do
+					if (pin.recent and a and a.type == 'play' and a.uri and a.payloadTemplate and item.title == pin.title and not found[pin.title]) then found[pin.title] = a end
+				end
+			end
+		end
+		add(found)
+	end)
+end
+
+-- Play music on one Echo by name from a music service, the routine music step
+-- (checked with Amazon first, as the Alexa app does when a routine is saved).
+-- done(code)
+function AlexaApi.playSearch(dev, phrase, provider, done, retried)
+	withSession(function(ok)
+		if (not ok) then done(nil) return end
+		local _, r = region()
+		local payload = string.format('{"deviceType":"%s","deviceSerialNumber":"%s","locale":"%s","customerId":"%s","searchPhrase":"%s","sanitizedSearchPhrase":"%s","musicProviderId":"%s"}',
+			jsonEscape(tostring(dev.deviceType)), jsonEscape(tostring(dev.serial)), r.locale, jsonEscape(tostring(Alexa.customerId)),
+			jsonEscape(phrase), jsonEscape(string.lower(phrase)), jsonEscape(provider or 'AMAZON_MUSIC'))
+		local function run(opPayload)
+			local node = '{"@type":"com.amazon.alexa.behaviors.model.OpaquePayloadOperationNode","type":"Alexa.Music.PlaySearchPhrase","operationPayload":' .. opPayload .. '}'
+			local seq = '{"@type":"com.amazon.alexa.behaviors.model.Sequence","startNode":{"@type":"com.amazon.alexa.behaviors.model.ParallelNode","nodesToExecute":[' .. node .. ']}}'
+			local body = '{"behaviorId":"PREVIEW","sequenceJson":"' .. jsonEscape(seq) .. '","status":"ENABLED"}'
+			alexaRequest('POST', alexaBase() .. '/api/behaviors/preview', body, webHeaders(true), function(code, _, responses)
+				if ((code == 401 or code == 403) and not retried) then
+					Alexa.session = nil
+					AlexaApi.playSearch(dev, phrase, provider, done, true)
+					return
+				end
+				done(code, retryAfterMs(responses))
+			end, true)
+		end
+		local check = '{"type":"Alexa.Music.PlaySearchPhrase","operationPayload":"' .. jsonEscape(payload) .. '"}'
+		alexaRequest('POST', alexaBase() .. '/api/behaviors/operation/validate', check, webHeaders(true), function(code, rbody)
+			local d = (code == 200) and jsonDecode(rbody or '') or nil
+			local op = type(d) == 'table' and d.result == 'VALID' and d.operationPayload
+			if (type(op) == 'string' and op ~= '') then run(op) else run(payload) end
+		end, true)
 	end)
 end
 
@@ -1165,6 +1245,7 @@ end
 function AlexaApi.playItem(dev, id, done, retried)
 	id = tostring(id or '')
 	local e = Alexa.browse.items[string.sub(id, 2)]
+	if (string.sub(id, 1, 1) == 'r' and type(e) == 'table' and e.phrase) then AlexaApi.playSearch(dev, e.phrase, e.provider, done) return end
 	if (string.sub(id, 1, 1) ~= 'p' or type(e) ~= 'table' or not e.uri) then done(404) return end
 	local body = string.gsub(e.template, '%$dsn', function() return tostring(dev.serial) end)
 	body = string.gsub(body, '%$deviceType', function() return tostring(dev.deviceType) end)
