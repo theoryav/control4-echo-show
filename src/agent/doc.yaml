@@ -63,6 +63,7 @@ technical: |
   <li>Sign-in sharing: <code>ALEXA_SHARE_REQUEST</code> {AGENT_ID} to Echo Show with FireTV drivers, answered with <code>ALEXA_SHARE_TOKEN</code> {TOKEN, REGION}. Accepted only within 60 seconds of asking, and never over a sign-in made in the agent unless the action asked for it.</li>
   </ul>
 history:
+- '2027.01.01.4: The Now Playing Probe Driver Hub action can list only the titles of what Amazon offers (titles: true). Read only.'
 - '2027.01.01.3: Stable Days is hidden while Automatic Updates is Off. Nothing else changed.'
 - '2027.01.01.2: Documentation: Turn Room Off After Pause says plainly that a room set to 0 still goes off with its group. Nothing else changed.'
 - '2027.01.01.1: Paused timer: music paused for an Echo Device''s Turn Room Off After Pause (minutes) turns its room off, and every room playing with it, on the shortest timer. Report line Paused room off.'

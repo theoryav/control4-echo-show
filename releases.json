@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2027.01.01.4",
+      "status": "beta",
+      "critical": false,
+      "published": "2027-01-01",
+      "stable_since": null,
+      "notes": "Agent only: hidden Stable Days (as 2027.01.01.3), and the Now Playing Probe hub action can list just the titles of what Amazon offers.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2027.01.01.4",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.4/alexa_account_agent.c4z",
+          "sha256": "df5f774b75143f84c04e88d9febc1fb04fdf178979c16638e3f1c62543528637"
+        }
+      }
+    },
+    {
       "version": "2027.01.01.3",
       "status": "beta",
       "critical": false,

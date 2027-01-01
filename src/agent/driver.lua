@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2027.01.01.3'
+DRIVER_VERSION = '2027.01.01.4'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -2618,6 +2618,25 @@ local function probeTwoStep(which, dev, args, finish)
 	return false
 end
 
+-- titles=true: only the title, subtitle, provider and action types of each
+-- item, one per line (a For You section is too long to read whole).
+function Agent.probeTitles(body)
+	local data = AlexaJsonDecode(body or '')
+	if (type(data) ~= 'table') then return body end
+	local out = {}
+	local function walk(t, depth)
+		if (type(t) ~= 'table' or depth > 6) then return end
+		if (type(t.title) == 'string' and (t.providerId or t.actions)) then
+			local kinds = {}
+			for _, a in ipairs(type(t.actions) == 'table' and t.actions or {}) do kinds[#kinds + 1] = tostring(a.type) end
+			out[#out + 1] = string.format('%d. %s | %s | %s | %s', #out + 1, t.title, tostring(t.subtitle or ''), tostring(t.providerId or ''), table.concat(kinds, ','))
+		end
+		for k, v in pairs(t) do if (type(v) == 'table' and k ~= 'actions') then walk(v, depth + 1) end end
+	end
+	walk(data, 0)
+	return table.concat(out, '\n')
+end
+
 function AgentNowPlayingProbe(args, ctx)
 	args = args or {}
 	local which = tostring(args.endpoint or 'player')
@@ -2630,6 +2649,7 @@ function AgentNowPlayingProbe(args, ctx)
 	withDevice(label, function(dev)
 		if (dev == nil) then HubReporter.ActionResult(ctx, 'Echo not found: ' .. tostring(label), false) return end
 		local function finish(code, body)
+			if (args.titles and code == 200) then body = Agent.probeTitles(body) end
 			local text = maskIds(body or '')
 			local total = #text
 			local from = math.max(1, tonumber(args.offset) or 1)
@@ -3039,7 +3059,7 @@ local function addonsSetup()
 			version = DRIVER_VERSION,
 			actions = {
 				{ id = 'np_probe', label = 'Now Playing Probe', readonly = true,
-					description = 'Reads what Amazon reports as playing on one Echo or what it offers to play (args {"label": "...", "endpoint": "player|sessions|sessions_dev|state|queue|history|recent|screen|collections|providers|section|targets", "section": "id or title words", "max": n, "offset": n}); read only, identifiers masked',
+					description = 'Reads what Amazon reports as playing on one Echo or what it offers to play (args {"label": "...", "endpoint": "player|sessions|sessions_dev|state|queue|history|recent|screen|collections|providers|section|targets", "section": "id or title words", "titles": true for one line per item, "max": n, "offset": n}); read only, identifiers masked',
 					run = function(args, ctx) return AgentNowPlayingProbe(args, ctx) end },
 				{ id = 'amazon_traffic', label = 'Pause or Resume Amazon Traffic', readonly = false,
 					description = 'args {"state": "Paused"|"On"}: Paused sends nothing at all to Amazon (reads, polls, moves, commands) until set On again',

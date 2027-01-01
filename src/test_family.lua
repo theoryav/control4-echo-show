@@ -531,7 +531,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2027.01.01.3' and dot.DRIVER_VERSION == '2027.01.01.3' and show.DRIVER_VERSION == '2027.01.01.3', 'versions (all 2027.01.01.3)')
+check(agent.DRIVER_VERSION == '2027.01.01.4' and dot.DRIVER_VERSION == '2027.01.01.3' and show.DRIVER_VERSION == '2027.01.01.3', 'versions (agent 2027.01.01.4, Show and Echo Device 2027.01.01.3)')
 do
 	local vc = show.Properties['Volume Control']
 	show.Properties['Volume Control'] = 'Fire TV Key' show.OnPropertyChanged('Volume Control')
@@ -540,6 +540,8 @@ do
 	check(show.attribs['Volume Step'] == 0 and show.attribs['Volume Method'] == 0, 'hidden: Show volume settings shown on Alexa Cloud')
 	show.Properties['Volume Control'] = vc show.OnPropertyChanged('Volume Control')
 	check(agent.attribs['Stable Days'] == 1, 'hidden: agent Stable Days hidden while Automatic Updates is Off')
+	local tl = agent.Agent.probeTitles('[{"items":[{"title":"My Likes","subtitle":"Amazon Music","providerId":"AMAZON_MUSIC","actions":[{"type":"play"}]},{"title":"Station","actions":[{"type":"browse"}]}]}]')
+	check(tl == '1. My Likes | Amazon Music | AMAZON_MUSIC | play\n2. Station |  |  | browse', 'probe titles: one line per item: ' .. tostring(tl))
 end
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
