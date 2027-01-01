@@ -556,7 +556,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2027.01.01.22' and dot.DRIVER_VERSION == '2027.01.01.9' and show.DRIVER_VERSION == '2027.01.01.8', 'versions (agent 2027.01.01.22, Echo Device 2027.01.01.9, Show 2027.01.01.8)')
+check(agent.DRIVER_VERSION == '2027.01.01.23' and dot.DRIVER_VERSION == '2027.01.01.9' and show.DRIVER_VERSION == '2027.01.01.8', 'versions (agent 2027.01.01.23, Echo Device 2027.01.01.9, Show 2027.01.01.8)')
 do
 	local vc = show.Properties['Volume Control']
 	show.Properties['Volume Control'] = 'Fire TV Key' show.OnPropertyChanged('Volume Control')
@@ -1068,7 +1068,30 @@ do
 	recentBody = '[{"items":[]}]'
 	agent.Agent.capture(function(added, lines) capLines = lines end)
 	check(#A.captured() == 0 and string.find(table.concat(capLines or {}, ' '), 'not in Recently Played yet', 1, true), 'capture: only what Recently Played lists is captured (says to try again shortly)')
-	check(string.find(tostring(agent.Properties['Capture Status']), 'not in Recently Played yet', 1, true), 'capture: Capture Status shows the result')
+	local cs = tostring(agent.Properties['Capture Status'])
+	check(string.find(cs, 'Still capturing:', 1, true) and string.find(cs, '30 s left', 1, true), 'capture: not listed yet -> Capture Status shows it is still capturing, with a countdown: ' .. cs)
+	advance(5000)
+	check(string.find(tostring(agent.Properties['Capture Status']), '25 s left', 1, true), 'capture: the countdown updates every 5 s')
+	advance(30000)
+	cs = tostring(agent.Properties['Capture Status'])
+	check(not string.find(cs, 'Still capturing', 1, true) and string.find(cs, 'did not show up in Recently Played within 30 s', 1, true) and #A.captured() == 0, 'capture: gives up after 30 s and says so: ' .. cs)
+	-- shows up while it waits: captured by itself, with the time it took
+	agent.Agent.capture(function() end)
+	check(string.find(tostring(agent.Properties['Capture Status']), 'Still capturing', 1, true), 'capture: waiting again')
+	local savedRecent = recentBody
+	recentBody = '[{"items":[' ..
+		'{"title":"Road Trip","providerId":"AMAZON_MUSIC","defaultActionId":"r1","actions":[{"id":"r1","type":"play","method":"PUT","uri":"/api/entertainment/v1/player/queue","payloadTemplate":"{\\"queueId\\":\\"QR\\"}"}]},' ..
+		'{"title":"boom 97.3","providerId":"I_HEART_RADIO","defaultActionId":"b1","actions":[{"id":"b1","type":"play","method":"PUT","uri":"/api/entertainment/v1/player/queue","payloadTemplate":"{\\"queueId\\":\\"QB\\"}"}]}]}]'
+	advance(10000)
+	cs = tostring(agent.Properties['Capture Status'])
+	check(not string.find(cs, 'Still capturing', 1, true) and string.find(cs, 'captured "Road Trip"', 1, true) and #A.captured() == 2 and string.find(tostring(agent.Agent.captureNote), 'in Recently Played after 10 s', 1, true), 'capture: saved by itself once it shows up, time logged: ' .. cs)
+	agent.PersistData.capturedRows = nil
+	agent.Agent.showCaptured()
+	recentBody = savedRecent
+	-- a restart while still capturing doesn't leave it on the field
+	agent.Properties['Capture Status'] = '2027-01-01 18:45: Still capturing: X'
+	agent.Agent.captureRestartCheck()
+	check(string.find(tostring(agent.Properties['Capture Status']), 'driver restart', 1, true), 'capture: a restart clears "still capturing"')
 	recentBody = '[{"items":[' ..
 		'{"title":"Road Trip","providerId":"AMAZON_MUSIC","defaultActionId":"r1","actions":[{"id":"r1","type":"play","method":"PUT","uri":"/api/entertainment/v1/player/queue","payloadTemplate":"{\\"queueId\\":\\"QR\\"}"}]},' ..
 		'{"title":"boom 97.3","providerId":"I_HEART_RADIO","defaultActionId":"b1","actions":[{"id":"b1","type":"play","method":"PUT","uri":"/api/entertainment/v1/player/queue","payloadTemplate":"{\\"queueId\\":\\"QB\\"}"}]}]}]'

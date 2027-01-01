@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2027.01.01.22'
+DRIVER_VERSION = '2027.01.01.23'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -3164,13 +3164,105 @@ function Agent.captureStatus(text)
 	pcall(function() C4:UpdateProperty('Capture Status', line) end)
 end
 AlexaHost.onCaptureNote = function(note) Agent.captureNote = os.date('%H:%M:%S') .. ' ' .. tostring(note) Agent.captureStatus(note) end
+-- Capture keeps checking by itself while something playing is not in Recently
+-- Played yet: Recently Played asked every CAPTURE_CHECK_S, Capture Status
+-- counts down every 5 s, gives up after CAPTURE_WAIT_S. The items are the ones
+-- playing when capture was pressed; pressing it again starts over.
+Agent.CAPTURE_WAIT_S = 30
+Agent.CAPTURE_CHECK_S = 10
+Agent.CAPTURE_TICK_S = 5
 function Agent.capture(cb)
-	AlexaApi.captureNow(Agent.CAPTURE_MAX, function(added, lines)
-		Agent.captureNote = os.date('%H:%M:%S') .. ' ' .. table.concat(lines, ' | ')
-		dbg('capture: %s', Agent.captureNote)
-		Agent.captureStatus(table.concat(lines, '; '))
+	Agent.captureGen = (Agent.captureGen or 0) + 1
+	local gen = Agent.captureGen
+	local pressed = os.time()
+	AlexaApi.captureNow(Agent.CAPTURE_MAX, function(added, lines, pending)
+		if (gen ~= Agent.captureGen) then return end
 		if (cb) then cb(added, lines) end
+		Agent.captureLog = {}
+		if (pending == nil or #pending == 0) then Agent.captureDone(lines) return end
+		-- keep the results of this first check, minus the "not yet" lines
+		local keep, names = {}, {}
+		for _, cd in ipairs(pending) do names[#names + 1] = cd.row.name end
+		for _, l in ipairs(lines) do
+			local isPending = false
+			for _, n in ipairs(names) do if (string.find(l, '"' .. n .. '"', 1, true) == 1 and string.find(l, 'not in Recently Played yet', 1, true)) then isPending = true end end
+			if (not isPending) then keep[#keep + 1] = l end
+		end
+		local st = { gen = gen, pending = pending, keep = keep, pressed = pressed, ends = pressed + Agent.CAPTURE_WAIT_S, checks = 1, nextCheck = os.time() + Agent.CAPTURE_CHECK_S }
+		Agent.capturing = st
+		Agent.captureShowWaiting()
+		Agent.captureTick(st)
 	end)
+end
+function Agent.captureShowWaiting()
+	local st = Agent.capturing
+	if (st == nil) then return end
+	local names = {}
+	for _, cd in ipairs(st.pending) do names[#names + 1] = cd.row.name end
+	local left = math.max(0, st.ends - os.time())
+	local text = string.format('Still capturing: %s, waiting for Recently Played (%d s left, checked %d time%s)', table.concat(names, ', '), left, st.checks, st.checks == 1 and '' or 's')
+	if (#st.keep > 0) then text = text .. '; ' .. table.concat(st.keep, '; ') end
+	Agent.captureStatus(text)
+end
+function Agent.captureTick(st)
+	C4:SetTimer(Agent.CAPTURE_TICK_S * 1000, function()
+		if (Agent.capturing ~= st or st.gen ~= Agent.captureGen) then return end
+		local now = os.time()
+		if (st.busy or now < st.nextCheck) then
+			if (now >= st.ends and not st.busy) then Agent.captureGiveUp(st) return end
+			Agent.captureShowWaiting()
+			Agent.captureTick(st)
+			return
+		end
+		st.busy = true
+		AlexaApi.captureCands(st.pending, nil, Agent.CAPTURE_MAX, function(added, lines, pending, failed)
+			st.busy = false
+			if (Agent.capturing ~= st or st.gen ~= Agent.captureGen) then return end
+			st.checks = st.checks + 1
+			st.nextCheck = os.time() + Agent.CAPTURE_CHECK_S
+			if (not failed) then
+				local still = {}
+				for _, cd in ipairs(pending or {}) do still[cd.row.name] = true end
+				for _, cd in ipairs(st.pending) do
+					if (not still[cd.row.name]) then
+						dbg('capture: "%s" showed up in Recently Played %d s after capture was pressed', cd.row.name, os.time() - st.pressed)
+						Agent.captureLog[#Agent.captureLog + 1] = string.format('"%s" in Recently Played after %d s', cd.row.name, os.time() - st.pressed)
+					end
+				end
+				for _, l in ipairs(lines) do
+					if (not string.find(l, 'not in Recently Played yet', 1, true)) then st.keep[#st.keep + 1] = l end
+				end
+				st.pending = pending or {}
+			end
+			if (#st.pending == 0) then Agent.capturing = nil Agent.captureDone(st.keep) return end
+			if (os.time() >= st.ends) then Agent.captureGiveUp(st) return end
+			Agent.captureShowWaiting()
+			Agent.captureTick(st)
+		end)
+	end)
+end
+function Agent.captureGiveUp(st)
+	Agent.capturing = nil
+	local lines = {}
+	for _, cd in ipairs(st.pending) do
+		dbg('capture: "%s" not in Recently Played %d s after capture was pressed', cd.row.name, os.time() - st.pressed)
+		Agent.captureLog[#Agent.captureLog + 1] = string.format('"%s" not in Recently Played after %d s', cd.row.name, os.time() - st.pressed)
+		lines[#lines + 1] = string.format('"%s" not captured: it did not show up in Recently Played within %d s; let it play a little longer and capture again', cd.row.name, Agent.CAPTURE_WAIT_S)
+	end
+	for _, l in ipairs(st.keep) do lines[#lines + 1] = l end
+	Agent.captureDone(lines)
+end
+function Agent.captureRestartCheck()
+	if (string.find(tostring(Properties['Capture Status'] or ''), 'Still capturing', 1, true)) then
+		Agent.captureStatus('capture stopped by a driver restart before it finished; press Capture What\'s Playing again')
+	end
+end
+function Agent.captureDone(lines)
+	Agent.capturing = nil
+	Agent.captureNote = os.date('%H:%M:%S') .. ' ' .. table.concat(lines, ' | ')
+	if (Agent.captureLog and #Agent.captureLog > 0) then Agent.captureNote = Agent.captureNote .. ' | timing: ' .. table.concat(Agent.captureLog, ', ') end
+	dbg('capture: %s', Agent.captureNote)
+	Agent.captureStatus(table.concat(lines, '; '))
 end
 
 -- Announcements: fixed fields "Announcement 1".."N"; the next empty one shows
@@ -3663,6 +3755,7 @@ end
 
 function OnDriverLateInit()
 	addonsSetup()
+	Agent.captureRestartCheck()
 	-- the pause and the sign-in as last set (not as a reload may have restored them)
 	local keptPause = AgentKept('AgentTrafficPaused')
 	if (keptPause == 'Paused') then AgentSetPaused(true)

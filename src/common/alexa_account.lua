@@ -1422,44 +1422,53 @@ function AlexaApi.captureNow(max, done)
 			done(0, lines)
 			return
 		end
-		-- only what Recently Played lists is captured, with Amazon's own play
-		-- request for that entry (never a search by name)
-		AlexaApi.recentActions(function(found, rcode)
-			if (rcode ~= 200) then
-				lines[#lines + 1] = (rcode == nil) and 'Error: no answer from Amazon when reading Recently Played (not signed in, or no internet connection)'
-					or string.format('Error: Amazon refused the request to read Recently Played (HTTP %s)', tostring(rcode))
-				done(0, lines)
-				return
+		AlexaApi.captureCands(cands, skips, max, done)
+	end)
+end
+-- Match candidates (what was playing) against Recently Played and save them.
+-- done(added, lines, pending): pending = candidates not in Recently Played yet
+-- (their lines are in lines too), so the agent can check again later.
+function AlexaApi.captureCands(cands, skips, max, done)
+	local lines = {}
+	-- only what Recently Played lists is captured, with Amazon's own play
+	-- request for that entry (never a search by name)
+	AlexaApi.recentActions(function(found, rcode)
+		if (rcode ~= 200) then
+			lines[#lines + 1] = (rcode == nil) and 'Error: no answer from Amazon when reading Recently Played (not signed in, or no internet connection)'
+				or string.format('Error: Amazon refused the request to read Recently Played (HTTP %s)', tostring(rcode))
+			done(0, lines, cands, true)
+			return
+		end
+		local rows, added, updated, pending = AlexaApi.captured(), 0, 0, {}
+		for _, cd in ipairs(cands) do
+			local row, service = cd.row, cd.service
+			local a = found[row.name]
+			local have
+			for _, c in ipairs(rows) do if ((c.title or c.name) == row.name and c.provider == row.provider) then have = c end end
+			if (have and a) then
+				-- captured again: refresh its saved request, keep its field and id
+				local same = type(have.play) == 'table' and have.play.uri == a.uri and have.play.template == a.payloadTemplate
+				have.play = { method = a.method or 'PUT', uri = a.uri, template = a.payloadTemplate }
+				have.kind = row.kind or have.kind
+				if (same) then lines[#lines + 1] = string.format('"%s" (%s) was already captured (Captured Station %d, play request unchanged)', have.name, service, have.slot)
+				else updated = updated + 1 lines[#lines + 1] = string.format('updated "%s" (%s): Captured Station %d has a fresh play request, same field and id', have.name, service, have.slot) end
+			elseif (a == nil) then
+				pending[#pending + 1] = cd
+				lines[#lines + 1] = string.format('"%s" (%s) not captured: it is not in Recently Played yet (it can take a minute to show up there); try again shortly', row.name, service)
+			elseif (#rows >= max) then lines[#lines + 1] = string.format('"%s" not captured: all %d Captured Station fields are used, clear one first', row.name, max)
+			else
+				local new = { name = row.name, provider = row.provider, kind = row.kind }
+				new.play = { method = a.method or 'PUT', uri = a.uri, template = a.payloadTemplate }
+				new.slot, new.cid, new.title = AlexaApi.freeSlot(max), AlexaApi.newCid(), row.name
+				rows[#rows + 1] = new
+				table.sort(rows, function(x, y) return x.slot < y.slot end)
+				added = added + 1
+				lines[#lines + 1] = string.format('captured "%s" (%s)', row.name, service)
 			end
-			local rows, added, updated = AlexaApi.captured(), 0, 0
-			for _, cd in ipairs(cands) do
-				local row, service = cd.row, cd.service
-				local a = found[row.name]
-				local have
-				for _, c in ipairs(rows) do if ((c.title or c.name) == row.name and c.provider == row.provider) then have = c end end
-				if (have and a) then
-					-- captured again: refresh its saved request, keep its field and id
-					local same = type(have.play) == 'table' and have.play.uri == a.uri and have.play.template == a.payloadTemplate
-					have.play = { method = a.method or 'PUT', uri = a.uri, template = a.payloadTemplate }
-					have.kind = row.kind or have.kind
-					if (same) then lines[#lines + 1] = string.format('"%s" (%s) was already captured (Captured Station %d, play request unchanged)', have.name, service, have.slot)
-					else updated = updated + 1 lines[#lines + 1] = string.format('updated "%s" (%s): Captured Station %d has a fresh play request, same field and id', have.name, service, have.slot) end
-				elseif (have) then lines[#lines + 1] = string.format('"%s" (%s) was already captured (Captured Station %d); it is not in Recently Played yet, so its play request was not refreshed: try again shortly', have.name, service, have.slot)
-				elseif (a == nil) then lines[#lines + 1] = string.format('"%s" (%s) not captured: it is not in Recently Played yet (it can take a minute to show up there); try again shortly', row.name, service)
-				elseif (#rows >= max) then lines[#lines + 1] = string.format('"%s" not captured: all %d Captured Station fields are used, clear one first', row.name, max)
-				else
-					row.play = { method = a.method or 'PUT', uri = a.uri, template = a.payloadTemplate }
-					row.slot, row.cid, row.title = AlexaApi.freeSlot(max), AlexaApi.newCid(), row.name
-					rows[#rows + 1] = row
-					table.sort(rows, function(x, y) return x.slot < y.slot end)
-					added = added + 1
-					lines[#lines + 1] = string.format('captured "%s" (%s)', row.name, service)
-				end
-			end
-			for _, l in ipairs(skips) do lines[#lines + 1] = l end -- results first, skipped songs last
-			if ((added > 0 or updated > 0) and AlexaHost.onCaptured) then pcall(AlexaHost.onCaptured) end
-			done(added, lines)
-		end)
+		end
+		for _, l in ipairs(skips or {}) do lines[#lines + 1] = l end -- results first, skipped songs last
+		if ((added > 0 or updated > 0) and AlexaHost.onCaptured) then pcall(AlexaHost.onCaptured) end
+		done(added, lines, pending)
 	end)
 end
 
