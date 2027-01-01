@@ -556,7 +556,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2027.01.01.18' and dot.DRIVER_VERSION == '2027.01.01.8' and show.DRIVER_VERSION == '2027.01.01.8', 'versions (agent 2027.01.01.18, Show and Echo Device 2027.01.01.8)')
+check(agent.DRIVER_VERSION == '2027.01.01.19' and dot.DRIVER_VERSION == '2027.01.01.8' and show.DRIVER_VERSION == '2027.01.01.8', 'versions (agent 2027.01.01.19, Show and Echo Device 2027.01.01.8)')
 do
 	local vc = show.Properties['Volume Control']
 	show.Properties['Volume Control'] = 'Fire TV Key' show.OnPropertyChanged('Volume Control')
@@ -1064,6 +1064,14 @@ do
 	end
 	agent.PersistData.capturedRows = nil
 	local capLines
+	-- first, nothing in Recently Played yet: nothing captured, and it says why
+	recentBody = '[{"items":[]}]'
+	agent.Agent.capture(function(added, lines) capLines = lines end)
+	check(#A.captured() == 0 and string.find(table.concat(capLines or {}, ' '), 'not in Recently Played yet', 1, true), 'capture: only what Recently Played lists is captured (says to try again shortly)')
+	check(string.find(tostring(agent.Properties['Capture Status']), 'not in Recently Played yet', 1, true), 'capture: Capture Status shows the result')
+	recentBody = '[{"items":[' ..
+		'{"title":"Road Trip","providerId":"AMAZON_MUSIC","defaultActionId":"r1","actions":[{"id":"r1","type":"play","method":"PUT","uri":"/api/entertainment/v1/player/queue","payloadTemplate":"{\\"queueId\\":\\"QR\\"}"}]},' ..
+		'{"title":"boom 97.3","providerId":"I_HEART_RADIO","defaultActionId":"b1","actions":[{"id":"b1","type":"play","method":"PUT","uri":"/api/entertainment/v1/player/queue","payloadTemplate":"{\\"queueId\\":\\"QB\\"}"}]}]}]'
 	agent.Agent.capture(function(added, lines) capLines = lines end)
 	local ap, at = agent.Properties, agent.attribs
 	check(#A.captured() == 2 and ap['Captured Station 1'] == 'Road Trip' and ap['Captured Station 2'] == 'boom 97.3' and at['Captured Station 2'] == 0 and at['Captured Station 3'] == 1,
@@ -1085,27 +1093,29 @@ do
 	A.browse('', function(_, l) top = l end)
 	A.browse(top[#top].id, function(_, l) sec = l end)
 	check(top[1].title == 'Road Trip' and top[2].title == 'boom 97.3' and sec[1].title == 'Party Mix', 'placement: Off hides only My Likes and My Soundtrack')
-	check(string.sub(top[1].id, 1, 1) == 'r', 'captured: not in Recently Played: asked for by name')
-	local said
-	local realPS = A.playSearch
-	A.playSearch = function(dev, phrase, provider, done) said = phrase done(200) end
-	A.playItem({ serial = 'X', deviceType = 'Y' }, top[1].id, function() end)
-	check(said == 'Road Trip station', 'captured: by name says it is a station (or playlist), so a search does not pick a song: ' .. tostring(said))
-	A.playSearch = realPS
-	recentBody = (string.gsub(recent2, 'My Likes', 'Road Trip'))
-	A.browse('', function(_, l) top = l end)
-	check(top[1].title == 'Road Trip' and string.sub(top[1].id, 1, 1) == 'p', 'captured: an Amazon Music playlist or station in Recently Played is played from there (Amazon\'s own request for that exact item)')
-	recentBody = '[{"items":[]}]'
+	check(string.sub(top[1].id, 1, 1) == 'p' and string.sub(top[2].id, 1, 1) == 'p', 'captured: played with Amazon\'s own request from Recently Played (Amazon Music and other services)')
 	local roadRow
 	for _, c in ipairs(A.captured()) do if (c.name == 'Road Trip') then roadRow = c end end
 	check(roadRow and roadRow.play and roadRow.play.uri and roadRow.play.template, 'captured: Amazon\'s request from Recently Played is saved with the row')
+	recentBody = '[{"items":[]}]'
 	A.browse('', function(_, l) top = l end)
 	check(top[1].title == 'Road Trip' and string.sub(top[1].id, 1, 1) == 'p', 'captured: after it drops off Recently Played, the saved request is still used')
+	-- captured before requests were saved, and gone from Recently Played: plays nothing, says so
+	local keepPlay = roadRow.play
 	roadRow.play = nil
+	local said
+	local realPS = A.playSearch
+	A.playSearch = function(dev, phrase, provider, done) said = phrase done(200) end
+	A.browse('', function(_, l) top = l end)
+	local code
+	A.playItem({ serial = 'X', deviceType = 'Y' }, top[1].id, function(c) code = c end)
+	check(said == nil and code == 404 and string.find(tostring(A.captureNote), 'capture it again', 1, true), 'captured: never a search by name; says to capture it again')
+	check(string.find(tostring(agent.Properties['Capture Status']), 'capture it again', 1, true), 'captured: Capture Status says it needs capturing again')
+	A.playSearch = realPS
 	recentBody = (string.gsub(recent2, 'My Likes', 'Road Trip'))
 	local savedN
 	A.saveRecentPlays(function(n) savedN = n end)
-	check(savedN == 1 and roadRow.play ~= nil, 'capture: saves Recently Played requests for new Amazon rows at once')
+	check(savedN == 1 and roadRow.play ~= nil, 'captured: a row from before picks up its request while still in Recently Played')
 	recentBody = '[{"items":[]}]'
 	ap['My Likes and My Soundtrack'] = 'In Music from Amazon Music'
 	-- editing and clearing a field

@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2027.01.01.18'
+DRIVER_VERSION = '2027.01.01.19'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -3086,10 +3086,19 @@ AlexaHost.onCaptured = function() Agent.showCaptured() end
 
 -- Capture What's Playing (agent action): every playlist or station playing now
 -- on any Echo is added as a captured station.
+-- Capture Status (read only, always shown): the last capture, or a captured
+-- row that could not be played, with the controller's local time
+function Agent.captureStatus(text)
+	local line = os.date('%Y-%m-%d %H:%M') .. ': ' .. tostring(text or '')
+	if (#line > 250) then line = string.sub(line, 1, 247) .. '...' end
+	pcall(function() C4:UpdateProperty('Capture Status', line) end)
+end
+AlexaHost.onCaptureNote = function(note) Agent.captureNote = os.date('%H:%M:%S') .. ' ' .. tostring(note) Agent.captureStatus(note) end
 function Agent.capture(cb)
 	AlexaApi.captureNow(Agent.CAPTURE_MAX, function(added, lines)
 		Agent.captureNote = os.date('%H:%M:%S') .. ' ' .. table.concat(lines, ' | ')
 		dbg('capture: %s', Agent.captureNote)
+		Agent.captureStatus(table.concat(lines, '; '))
 		if (cb) then cb(added, lines) end
 	end)
 end

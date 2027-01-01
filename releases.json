@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2027.01.01.20",
+      "status": "beta",
+      "critical": false,
+      "published": "2027-01-01",
+      "stable_since": null,
+      "notes": "Capture only what Recently Played lists, saving Amazon's own play request; captured rows never searched by name. New read-only Capture Status with results and errors. Agent 2027.01.01.19 only (includes 2027.01.01.18).",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2027.01.01.19",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.20/alexa_account_agent.c4z",
+          "sha256": "913646206b8e72795d295dc0318d7751ff359eaeb406922d5f6eda39b4bf347f"
+        }
+      }
+    },
+    {
       "version": "2027.01.01.19",
       "status": "beta",
       "critical": false,
