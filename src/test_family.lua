@@ -531,7 +531,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2027.01.01.10' and dot.DRIVER_VERSION == '2027.01.01.3' and show.DRIVER_VERSION == '2027.01.01.3', 'versions (agent 2027.01.01.10, Show and Echo Device 2027.01.01.3)')
+check(agent.DRIVER_VERSION == '2027.01.01.11' and dot.DRIVER_VERSION == '2027.01.01.3' and show.DRIVER_VERSION == '2027.01.01.3', 'versions (agent 2027.01.01.11, Show and Echo Device 2027.01.01.3)')
 do
 	local vc = show.Properties['Volume Control']
 	show.Properties['Volume Control'] = 'Fire TV Key' show.OnPropertyChanged('Volume Control')
@@ -1087,10 +1087,15 @@ do
 	agent.ExecuteCommand('ALEXA_ANNOUNCE', { TEXT = 'Water the plants', ECHO = '' })
 	check(sent.text == 'Water the plants' and sent.n == all, 'announce: other drivers can send ALEXA_ANNOUNCE (no Echo = all)')
 	sent = nil
-	agent.ExecuteCommand('LUA_ACTION', { ACTION = 'TEST_ANNOUNCEMENT', Announcement = '2', Echo = 'All Echos' })
+	ap['Test Announcement Echo'] = 'All Echos'
+	agent.ExecuteCommand('LUA_ACTION', { ACTION = 'TEST_ANNOUNCEMENT', Announcement = '2' })
 	check(sent == nil and string.find(tostring(agent.Agent.announceNote), 'empty', 1, true), 'announce: an empty announcement is not sent')
-	agent.ExecuteCommand('LUA_ACTION', { ACTION = 'TEST_ANNOUNCEMENT', Announcement = '1', Echo = 'All Echos' })
-	check(sent and sent.text == 'Dinner is ready', 'announce: Test Announcement says the chosen field')
+	agent.Agent.echoListKey = nil agent.Agent.fillEchoList()
+	check(agent.lists and agent.lists['Test Announcement Echo'] and string.find(agent.lists['Test Announcement Echo'], '^All Echos,') and ap['Test Announcement Echo'] == 'All Echos',
+		'announce: Test Announcement Echo lists All Echos + each Echo')
+	ap['Test Announcement Echo'] = echos[2]
+	agent.ExecuteCommand('LUA_ACTION', { ACTION = 'TEST_ANNOUNCEMENT', Announcement = '1' })
+	check(sent and sent.text == 'Dinner is ready' and sent.n == 1 and sent.first == echos[2], 'announce: Test Announcement says the chosen field on the Echo picked in Test Announcement Echo')
 	-- values from other drivers in the text
 	agent.C4.GetDeviceVariables = function(_, id) if (id == 712) then return { ['1001'] = { name = 'PROBE_TEMP', value = '195.50' }, ['1002'] = { name = 'STATE', value = 'Cooking' } } end end
 	agent.C4.GetProjectItems = function() return '<item><id>712</id><name>Traeger Grill</name><type>6</type></item><item><id>5</id><name>Kitchen</name></item>' end

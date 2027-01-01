@@ -90,6 +90,7 @@ properties:
   My Likes and My Soundtrack: '<b>In Music from Amazon Music</b> (default): the two rows come first in For You, Music from Amazon Music. <b>First Page, under Now Playing</b>: they come first on the For You page itself. <b>Off</b>: not shown (captured stations still are). My Likes plays its Recently Played entry when Amazon lists one; otherwise each row asks the Echo to play it from Amazon Music by name.'
   'Captured Station #': 'One field per station captured with <i>Capture What''s Playing</i> (up to 10); empty fields are hidden. It shows in For You under Music from Amazon Music with My Likes and My Soundtrack when it is from Amazon Music and that setting is In Music from Amazon Music, otherwise on the first page under Now Playing. Pressing it asks the Echo to play that name from its music service. Edit the name to change what Alexa is asked for; clear it to remove the station (the ones below move up).'
   'Announcement #': 'Saved announcements: typed text Alexa says on the Echos (up to 10, 250 characters each). Announcement 1 always shows; the next field shows once the one before it is filled in. Use them with the <i>Announce</i> programming command or <i>Test Announcement</i>. Put another driver''s value in the text with <code>{device:VARIABLE}</code>: the device''s name as shown in Composer (or its id) and the variable''s name as listed in Programming (or its number), e.g. <code>The brisket is at {Traeger Grill:PROBE_TEMP_F} degrees</code>. The value is read when the announcement is made; one that can''t be found is said as "unknown" and named in the agent report.'
+  Test Announcement Echo: 'Where <i>Test Announcement</i> speaks: <b>All Echos</b> (default) or one Echo on the account.'
   Feedback Refresh: 'How often volume, mute and Do Not Disturb are read for the linked Echos: Off, 15, 30 (default) or 60 seconds. Now playing is read every 8 seconds while an Echo Device shows playback.'
 shown_when:
   'Captured Station #': "a station has been captured into it"
@@ -103,7 +104,7 @@ actions:
   Move Music to the Rooms Still On: Moves the music now playing to the Echos whose rooms are on (the same move a room turning off makes).
   Purge C4 Groups: Removes every idle speaker group the agent made. Groups made in the Alexa app are never removed.
   Capture What's Playing: 'Adds every playlist or station playing now on any Echo as a <i>Captured Station</i>, so it can be played again from For You. A song or album played on its own has no name Alexa can be asked for, and some services (e.g. Audible) can not be asked by name: those are not captured, and the log and agent report say why. A station already captured is not added twice.'
-  Test Announcement: 'Says one saved announcement (1-10) on the chosen Echo, or on every Echo with <b>All Echos</b>. It is heard in the house. The result is in the log and the agent report.'
+  Test Announcement: 'Says one saved announcement (1-10) on the Echo chosen in <i>Test Announcement Echo</i>. It is heard in the house. The result is in the log and the agent report.'
   Speaker Group Timing Test: Makes a test speaker group from two linked Echos, times it, and removes it. For troubleshooting.
 commands:
   Announce: 'Says a saved announcement (pick it from the list) on one Echo or on <b>All Echos</b>.'
@@ -119,6 +120,7 @@ technical: |
   <li>Sign-in sharing: <code>ALEXA_SHARE_REQUEST</code> {AGENT_ID} to Echo Show with FireTV drivers, answered with <code>ALEXA_SHARE_TOKEN</code> {TOKEN, REGION}. Accepted only within 60 seconds of asking, and never over a sign-in made in the agent unless the action asked for it.</li>
   </ul>
 history:
+- '2027.01.01.11: Test Announcement speaks on the Echo chosen in the new Test Announcement Echo setting (its own Echo list stayed empty in Composer). First announcement confirmed on hardware.'
 - '2027.01.01.10: Documentation: new section Ideas and examples (announcement ideas with other drivers and with Control4 alone, music). Nothing else changed.'
 - '2027.01.01.9: Documentation: new section Live values in announcements, with worked examples. Nothing else changed.'
 - '2027.01.01.8: Announcements can include other drivers'' values: {device:VARIABLE} in the text is replaced by that variable''s value when it is said.'

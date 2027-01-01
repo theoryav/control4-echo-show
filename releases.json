@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2027.01.01.11",
+      "status": "beta",
+      "critical": false,
+      "published": "2027-01-01",
+      "stable_since": null,
+      "notes": "Agent only: Test Announcement speaks on the Echo chosen in the new Test Announcement Echo setting (the action's own Echo list stayed empty). Includes the Ideas and examples docs from 2027.01.01.10.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2027.01.01.11",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.11/alexa_account_agent.c4z",
+          "sha256": "35a9b0dd3af3794a6cd9b226e0c62ae57c0f1640de759cd89d81a1896ca1e637"
+        }
+      }
+    },
+    {
       "version": "2027.01.01.10",
       "status": "beta",
       "critical": false,

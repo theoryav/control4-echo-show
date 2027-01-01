@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2027.01.01.10'
+DRIVER_VERSION = '2027.01.01.11'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -103,6 +103,7 @@ end
 
 local lastBroadcast
 local function broadcastDevices(force)
+	if (Agent.fillEchoList) then pcall(Agent.fillEchoList) end
 	local msg = devicesMessage()
 	local key = msg.LIST .. '|' .. msg.STATUS .. '|' .. msg.SIGNED_IN .. '|' .. msg.CONNECTED
 	if (not force and key == lastBroadcast) then return end
@@ -3002,7 +3003,7 @@ function ExecuteCommand(strCommand, tParams)
 		elseif (strCommand == 'ALEXA_ANNOUNCE') then Agent.announce(tParams.TEXT, tParams.ECHO)
 		elseif (strCommand == 'TEST_ANNOUNCEMENT') then
 			local n = tonumber(tParams.Announcement) or 1
-			Agent.announce(Properties['Announcement ' .. n], tParams.Echo, function(_, note) print('Test Announcement: ' .. note) end)
+			Agent.announce(Properties['Announcement ' .. n], Properties['Test Announcement Echo'] or Agent.ALL_ECHOS, function(_, note) print('Test Announcement: ' .. note) end)
 		elseif (strCommand == 'CAPTURE_NOW') then Agent.capture(function(_, lines) print('Capture What\'s Playing: ' .. table.concat(lines, ' | ')) end)
 		else
 			dbg('unhandled command: %s', tostring(strCommand))
@@ -3138,6 +3139,20 @@ function Agent.announce(text, echo, cb)
 		local ok = code and code >= 200 and code < 300
 		fin(ok, string.format('"%s" on %s: HTTP %s%s', text, where, tostring(code), gaps))
 	end)
+end
+
+-- Test Announcement Echo: All Echos + each Echo (a property, because Composer
+-- doesn't fill a dynamic list in an action's parameters).
+function Agent.fillEchoList()
+	local list = { Agent.ALL_ECHOS }
+	for _, l in ipairs(Agent.echoLabels()) do list[#list + 1] = l end
+	local cur = Properties['Test Announcement Echo']
+	local keep = Agent.ALL_ECHOS
+	for _, l in ipairs(list) do if (l == cur) then keep = cur end end
+	local key = table.concat(list, ',') .. '|' .. keep
+	if (key == Agent.echoListKey) then return end
+	Agent.echoListKey = key
+	C4:UpdatePropertyList('Test Announcement Echo', table.concat(list, ','), keep)
 end
 
 function GetCommandParamList(commandName, paramName)
