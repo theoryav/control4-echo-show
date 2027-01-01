@@ -22,7 +22,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.35'
+DRIVER_VERSION = '2027.01.01.1'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -182,7 +182,8 @@ AlexaLink.setup({
 		local src, spk = RoomConnect.proxies()
 		local room = spk and roomOf(spk)
 		return { NP = EchoPlayback.playbackOn() and 'Yes' or 'No', SRC = src and tostring(src) or '',
-			SPK = spk and tostring(spk) or '', ROOM = room and tostring(room) or '' }
+			SPK = spk and tostring(spk) or '', ROOM = room and tostring(room) or '',
+			PAUSE_OFF = tostring(tonumber(Properties['Turn Room Off After Pause (minutes)']) or 0) }
 	end,
 	onNp = function(p) EchoPlayback.pushed(p) end,
 	groupVolume = function() return Properties['Volume Controls'] == 'All Echos Playing Together' end,
@@ -304,6 +305,8 @@ function OnPropertyChanged(strProperty)
 	elseif (strProperty == 'Control Mode') then
 		EchoPlayback.modeChanged()
 		AlexaLink.hello() -- tells the agent whether to push now playing
+	elseif (strProperty == 'Turn Room Off After Pause (minutes)') then
+		AlexaLink.hello() -- the agent runs the paused-room timer
 	elseif (strProperty == 'Night Mode') then
 		pcall(function() C4:SetVariable('NIGHT_MODE', Properties['Night Mode'] == 'On' and '1' or '0') end)
 	elseif (strProperty == 'Room Follows Echo') then

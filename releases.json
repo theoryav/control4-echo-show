@@ -2,6 +2,26 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2027.01.01.1",
+      "status": "beta",
+      "critical": false,
+      "published": "2027-01-01",
+      "stable_since": null,
+      "notes": "Turn Room Off After Pause (minutes) on each Echo Device (default 10, 0 = off); rooms playing together go off on the shortest timer. Also includes agent Playback gaps report line.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2027.01.01.1",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.1/alexa_account_agent.c4z",
+          "sha256": "ae35040df18c174e767964fcfb8d4aa93a300dc176566bed2aa37444daa562d2"
+        },
+        "echo_device.c4z": {
+          "version": "2027.01.01.1",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.1/echo_device.c4z",
+          "sha256": "a030b02f5b08d359db394cc2fa358858494c461251b3da17fe3ac5ae10701346"
+        }
+      }
+    },
+    {
       "version": "2026.12.31.71",
       "status": "beta",
       "critical": false,

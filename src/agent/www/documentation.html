@@ -10,7 +10,7 @@ nav a{color:#2a5db0;text-decoration:none}.note{background:#f7f7f7;border-left:3p
 </head><body>
 <!-- Made by tools/docgen.py from doc.yaml, driver.xml and driver.lua. Edit doc.yaml, not this file. -->
 <h1>Alexa Account Agent</h1>
-<p class="meta">THEORY &middot; Steven Stogrin &middot; version 2026.12.31.50</p>
+<p class="meta">THEORY &middot; Steven Stogrin &middot; version 2027.01.01.1</p>
 <p>Holds the Amazon sign-in for every Echo driver in the project: <strong>Echo Show with FireTV</strong> and <strong>Echo Device</strong>. Add one agent, sign in once, and each Echo driver picks its Echo from a list.</p>
 <ul>
 <li>Every request to Amazon from the Echo drivers goes through the agent one at a time, so they are paced in one place.</li>
@@ -34,6 +34,7 @@ nav a{color:#2a5db0;text-decoration:none}.note{background:#f7f7f7;border-left:3p
 <li>One group change at a time: making a group, a move, a retry or a put-back finishes (the session read back on exactly the wanted Echos, or 30 s) before the next starts. Rooms added or turned off meanwhile wait and become one move to the newest set of rooms. Every room off stops the music at once and drops what waits. Nothing is sent before the first read after a start.</li>
 <li>A group the agent makes is used only once Amazon lists it with exactly the wanted Echos. After a move, an Echo that wasn't asked for in the session, or a session that never settles, counts as a failed move.</li>
 <li>A failed move: the session is read again; if Amazon lists the target with it the move is sent once more, otherwise the music goes back to the group it was on before. A group with a move pending or failed, or that a session plays on, is never deleted.</li>
+<li>Paused timer: each Echo Device's <em>Turn Room Off After Pause (minutes)</em> (0 = off, default 10). When music stays paused that long its room goes off; rooms playing together (on one source) all go off on whichever room's timer is shortest. Report line "Paused room off".</li>
 <li>A zone is off until its Echo is seen playing. Paused or leftover Amazon sessions never link rooms; after an init, update or reboot rooms link again on the first read of music that is playing. A room turned on in Control4 counts straight away.</li>
 <li>A room whose selected source is an Echo Device (in Volume and Playback) is turned off in Control4 when that Echo is not playing, after a 30 s grace, also after an init. It stays on while its music is only paused after playing in that room. A room on another source, or with an Echo Device in Volume Only, is never touched. Report line "Room cleanup". So a room set to Do Nothing when it turns on goes off again after 30 s unless its Echo plays.</li>
 <li>Turning a room off drops its Echo from the music (one move to the Echos still on); when every room is off the music stops (see When All Rooms Are Off).</li>
@@ -100,6 +101,7 @@ nav a{color:#2a5db0;text-decoration:none}.note{background:#f7f7f7;border-left:3p
 
 <h2 id="history">Version history</h2>
 <table><tr><th>Version</th><th>Changes</th></tr>
+<tr><td class="n">2027.01.01.1</td><td>Paused timer: music paused for an Echo Device's Turn Room Off After Pause (minutes) turns its room off, and every room playing with it, on the shortest timer. Report line Paused room off.</td></tr>
 <tr><td class="n">2026.12.31.50</td><td>Report line Playback gaps: each time a session stops and plays again, when, how long, the Echos and track before and after, and which Echos were offline. Nothing else changed.</td></tr>
 <tr><td class="n">2026.12.31.49</td><td>One group change at a time (adds and drops wait and become one move), a new group is used only when Amazon lists it with exactly the wanted Echos, a failed or wrong move is put back on the group the music was on, and groups are never deleted while a move to them is pending or failed. Rooms paused on a leftover session (our failed move, or the source playing something else) are turned off by room cleanup. Report lines Group changes and Move history.</td></tr>
 <tr><td class="n">2026.12.31.48</td><td>Documentation moved to the shared layout used by every THEORY driver: every property, action and connection listed in one place. Nothing else changed.</td></tr>

@@ -529,7 +529,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2026.12.31.50' and dot.DRIVER_VERSION == '2026.12.31.35' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2026.12.31.50, Show .24, Echo Device 2026.12.31.35)')
+check(agent.DRIVER_VERSION == '2027.01.01.1' and dot.DRIVER_VERSION == '2027.01.01.1' and show.DRIVER_VERSION == '2026.12.30.24', 'versions (agent 2027.01.01.1, Show .24, Echo Device 2027.01.01.1)')
 setProp(dot, 'Debug Mode', 'On')
 advance(10 * 60 * 1000 + 10)
 check(dot.Properties['Debug Mode'] == 'Off', 'volume: debug off after 10 minutes')
@@ -2114,6 +2114,35 @@ do
 	A.Agent.roomCleanup(t + 1110) A.Agent.roomCleanup(t + 1145)
 	check(#offs == 2, 'room cleanup: music paused by our own failed move -> rooms turned off (not kept as a person\'s pause)')
 	A.Agent.failedTasks = {}
+	-- paused timer: two rooms on one source, timers 0 and 5 min -> both off after 5 min
+	offs = {} A.Agent.roomWatch = {} A.Agent.pausedSince = {}
+	A.Agent.consumers[801].pauseOff, A.Agent.consumers[802].pauseOff = 0, 5
+	d.npState, d.npTask, dd.npState, dd.npTask = 'PLAYING', 'T4', 'PLAYING', 'T4'
+	A.Agent.roomCleanup(t + 2000)
+	d.npState, dd.npState = 'PAUSED', 'PAUSED'
+	A.Agent.roomCleanup(t + 2010) A.Agent.roomCleanup(t + 2200)
+	check(#offs == 0, 'paused timer: nothing before the shortest timer')
+	A.Agent.roomCleanup(t + 2311)
+	check(#offs == 2, 'paused timer: rooms playing together all go off on the shortest timer (5 min), also the room set to 0')
+	-- every room set to 0: never
+	offs = {} A.Agent.roomWatch = {} A.Agent.pausedSince = {}
+	A.Agent.consumers[802].pauseOff = 0
+	d.npState, dd.npState = 'PLAYING', 'PLAYING'
+	A.Agent.roomCleanup(t + 3000)
+	d.npState, dd.npState = 'PAUSED', 'PAUSED'
+	A.Agent.roomCleanup(t + 3010) A.Agent.roomCleanup(t + 9000)
+	check(#offs == 0, 'paused timer: 0 on every room -> never turned off')
+	-- playing again resets the timer
+	offs = {} A.Agent.roomWatch = {} A.Agent.pausedSince = {}
+	A.Agent.consumers[801].pauseOff = 10
+	d.npState, dd.npState = 'PLAYING', 'PLAYING' A.Agent.roomCleanup(t + 10000)
+	d.npState, dd.npState = 'PAUSED', 'PAUSED' A.Agent.roomCleanup(t + 10010) A.Agent.roomCleanup(t + 10500)
+	d.npState, dd.npState = 'PLAYING', 'PLAYING' A.Agent.roomCleanup(t + 10550)
+	d.npState, dd.npState = 'PAUSED', 'PAUSED' A.Agent.roomCleanup(t + 10560) A.Agent.roomCleanup(t + 11000)
+	check(#offs == 0, 'paused timer: playing again starts the timer over')
+	A.Agent.roomCleanup(t + 11161)
+	check(#offs == 2, 'paused timer: 10 min after the last pause both rooms go off')
+	A.Agent.pausedSince = {}
 	A.Agent.consumers[802], A.Agent.devs['Echo D'] = nil, nil
 	d.npTask = nil
 	A.Agent.movingSince = nil

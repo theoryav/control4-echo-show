@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2026.12.31.50'
+DRIVER_VERSION = '2027.01.01.1'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -2014,6 +2014,7 @@ function Agent.roomCleanup(now)
 	if (Agent.parkingUntil and now < Agent.parkingUntil) then return end
 	if (next(Agent.resumeWait or {}) ~= nil) then return end
 	local bySrc = {}
+	local paused = {} -- source -> { rooms = {}, min = minutes } for music paused on that source
 	-- only Echo Devices that read now playing (Volume and Playback); a Volume
 	-- Only one has no playing state to go by, so its room is never touched
 	for cid, o in pairs(Agent.consumers or {}) do if (o.src and o.np) then bySrc[o.src] = o end end
@@ -2039,6 +2040,12 @@ function Agent.roomCleanup(now)
 				w.seen, w.quietSince = now, nil
 			elseif (st == 'PAUSED' and w.seen and not leftover) then
 				w.quietSince = nil -- paused after playing here: a person's pause, room stays on
+				-- ...until the paused timer: rooms sharing this source form one group
+				local p = paused[sel] or { rooms = {}, min = nil }
+				p.rooms[#p.rooms + 1] = c.room
+				local m = tonumber(c.pauseOff) or 0
+				if (m > 0 and (p.min == nil or m < p.min)) then p.min = m end
+				paused[sel] = p
 			else
 				w.quietSince = w.quietSince or now
 				if (now - w.quietSince >= Agent.ROOM_CLEANUP_S and now - w.onAt >= Agent.ROOM_CLEANUP_S) then
@@ -2053,6 +2060,28 @@ function Agent.roomCleanup(now)
 			end
 		end
 	end
+	-- Paused timer (Steven): music paused for "Turn Room Off After Pause
+	-- (minutes)" turns its room off; rooms playing together (same source) all
+	-- go off on whichever room's timer is shortest (0 = that room has none).
+	Agent.pausedSince = Agent.pausedSince or {}
+	for sel, p in pairs(paused) do
+		local since = Agent.pausedSince[sel] or now
+		Agent.pausedSince[sel] = since
+		if (p.min and now - since >= p.min * 60) then
+			local names = {}
+			for _, room in ipairs(p.rooms) do
+				local rn
+				pcall(function() rn = C4:GetDeviceDisplayName(room) end)
+				names[#names + 1] = tostring(rn or room)
+				C4:SendToDevice(room, 'ROOM_OFF', {})
+			end
+			Agent.pausedOffNote = string.format('%s %s turned off: music paused for %d min', os.date('%H:%M:%S', now), table.concat(names, ', '), p.min)
+			dbg('%s', Agent.pausedOffNote)
+			Agent.pausedSince[sel] = nil
+			for cid, w in pairs(Agent.roomWatch) do if (w.sel == sel) then Agent.roomWatch[cid] = nil end end
+		end
+	end
+	for sel in pairs(Agent.pausedSince) do if (paused[sel] == nil) then Agent.pausedSince[sel] = nil end end
 end
 
 -- Resume after a dropout. Amazon pauses a group's music when one of its Echos
@@ -2835,6 +2864,11 @@ function AgentReport()
 			for _, g in pairs(Agent.gapState) do if (g.gap) then return ' | stopped now since ' .. os.date('%H:%M:%S', g.gap.at) end end
 			return ''
 		end)(),
+		'Paused room off : ' .. tostring(Agent.pausedOffNote or 'nothing yet') .. (function()
+			local parts = {}
+			for sel, t in pairs(Agent.pausedSince or {}) do parts[#parts + 1] = 'source ' .. tostring(sel) .. ' paused since ' .. os.date('%H:%M:%S', t) end
+			return (#parts > 0) and (' | ' .. table.concat(parts, ', ')) or ''
+		end)(),
 		'Move history    : ' .. ((#Agent.moveHistory > 0) and table.concat(Agent.moveHistory, ' | ') or 'none'),
 		'Combinations    : \n  ' .. table.concat(Combos.reportLines(), '\n  '),
 		'C4 groups       : ' .. ((#C4Groups.reportLines() > 0) and ('\n  ' .. table.concat(C4Groups.reportLines(), '\n  ')) or 'none') .. ' (' .. ((C4Groups.days() < 0) and 'removed when their music ends' or (C4Groups.days() == 0 and 'kept' or ('purged after ' .. C4Groups.days() .. ' unused days'))) .. ')',
@@ -2898,7 +2932,8 @@ function ExecuteCommand(strCommand, tParams)
 			local label = tParams.LABEL
 			if (label == '' or label == 'none') then label = nil end
 			Agent.consumers[id] = { label = label, seen = os.time(), np = (tParams.NP == 'Yes'),
-				src = tonumber(tParams.SRC), spk = tonumber(tParams.SPK), room = tonumber(tParams.ROOM) }
+				src = tonumber(tParams.SRC), spk = tonumber(tParams.SPK), room = tonumber(tParams.ROOM),
+				pauseOff = tonumber(tParams.PAUSE_OFF) or 0 }
 			updateCounts()
 			Agent.peersSent = nil
 			Agent.broadcastPeers()
