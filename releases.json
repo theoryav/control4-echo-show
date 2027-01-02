@@ -3,7 +3,7 @@
   "releases": [
     {
       "version": "2027.01.01.28",
-      "status": "beta",
+      "status": "rc",
       "critical": false,
       "published": "2027-01-02",
       "stable_since": null,
@@ -48,7 +48,7 @@
     },
     {
       "version": "2027.01.01.25",
-      "status": "beta",
+      "status": "rc",
       "critical": false,
       "published": "2027-01-01",
       "stable_since": null,
