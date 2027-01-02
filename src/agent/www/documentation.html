@@ -10,7 +10,7 @@ nav a{color:#2a5db0;text-decoration:none}.note{background:#f7f7f7;border-left:3p
 </head><body>
 <!-- Made by tools/docgen.py from doc.yaml, driver.xml and driver.lua. Edit doc.yaml, not this file. -->
 <h1>Alexa Account Agent</h1>
-<p class="meta">THEORY &middot; Steven Stogrin &middot; version 2027.01.01.27</p>
+<p class="meta">THEORY &middot; Steven Stogrin &middot; version 2027.01.01.28</p>
 <p>Holds the Amazon sign-in for every Echo driver in the project: <strong>Echo Show with FireTV</strong> and <strong>Echo Device</strong>. Add one agent, sign in once, and each Echo driver picks its Echo from a list.</p>
 <ul>
 <li>Every request to Amazon from the Echo drivers goes through the agent one at a time, so they are paced in one place.</li>
@@ -171,6 +171,7 @@ nav a{color:#2a5db0;text-decoration:none}.note{background:#f7f7f7;border-left:3p
 
 <h2 id="history">Version history</h2>
 <table><tr><th>Version</th><th>Changes</th></tr>
+<tr><td class="n">2027.01.01.28</td><td>Adds the MIT licence notice (Steven Stogrin and THEORY) to the code, driver.xml and Documentation tab. No other changes.</td></tr>
 <tr><td class="n">2027.01.01.27</td><td>Shuffle is only ever used for what Amazon reported as a playlist at capture: stations, and anything of unknown type, never get a shuffle word or command, whichever way they are played.</td></tr>
 <tr><td class="n">2027.01.01.26</td><td>Shuffle (On by default) for each captured playlist and for My Likes, so a recalled playlist doesn't always start on the same song. Voice Request asks Alexa to shuffle it (or play it in order when Off); shuffle is then set on the Echo or group as chosen. With Saved Request the first song stays the same. Not shown for stations.</td></tr>
 <tr><td class="n">2027.01.01.25</td><td>My Likes and My Soundtrack are asked for in words (the same typed Voice Request as captured stations), no longer from the Recently Played entry, so Alexa keeps My Likes as a playlist with its name.</td></tr>

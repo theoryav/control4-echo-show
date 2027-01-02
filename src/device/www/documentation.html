@@ -10,7 +10,7 @@ nav a{color:#2a5db0;text-decoration:none}.note{background:#f7f7f7;border-left:3p
 </head><body>
 <!-- Made by tools/docgen.py from doc.yaml, driver.xml and driver.lua. Edit doc.yaml, not this file. -->
 <h1>Echo Device</h1>
-<p class="meta">THEORY &middot; Steven Stogrin &middot; version 2027.01.01.9</p>
+<p class="meta">THEORY &middot; Steven Stogrin &middot; version 2027.01.01.10</p>
 <p>An Amazon Echo without Fire TV (Echo, Echo Dot, Echo Studio, Echo Show...) as a listen source in its Control4 room, with volume, mute and Do Not Disturb. Selecting the Echo turns the room's audio on, and the room's volume slider, buttons and mute then control the Echo. With Control Mode set to Volume and Playback it also shows and controls what the Echo plays. It uses Amazon's Alexa web service through the <strong>Alexa Account Agent</strong>, which holds the Amazon sign-in.</p>
 <div class="note">This uses Amazon's Alexa web service, which Amazon does not publish. An Amazon change can stop it working.</div>
 <nav><a href="#setup">Setup</a> &middot; <a href="#s1">How it works</a> &middot; <a href="#properties">Properties</a> &middot; <a href="#actions">Actions</a> &middot; <a href="#programming">Programming</a> &middot; <a href="#connections">Connections</a> &middot; <a href="#troubleshooting">Troubleshooting</a> &middot; <a href="#updates">Updates</a> &middot; <a href="#technical">Technical reference</a> &middot; <a href="#history">Version history</a></nav>
@@ -169,6 +169,7 @@ nav a{color:#2a5db0;text-decoration:none}.note{background:#f7f7f7;border-left:3p
 
 <h2 id="history">Version history</h2>
 <table><tr><th>Version</th><th>Changes</th></tr>
+<tr><td class="n">2027.01.01.10</td><td>Adds the MIT licence notice (Steven Stogrin and THEORY) to the code, driver.xml and Documentation tab. No other changes.</td></tr>
 <tr><td class="n">2027.01.01.9</td><td>When the Alexa Account Agent's Play Captured Station command plays on this Echo (or a group it is in), the room turns on to this driver once the Echo is seen playing, even with Room Follows Echo Off; no resume, no room-on volume, and a room on another source is left alone. Volume and Playback only.</td></tr>
 <tr><td class="n">2027.01.01.8</td><td>DND Bypass moved under the Announcements header, with the other announcement settings. Nothing else changed.</td></tr>
 <tr><td class="n">2027.01.01.7</td><td>New setting Use Announcement Volume, Off by default: the Echo's volume is left alone around announcements unless it is On (Announcement Volume shows only then). A volume saved as 0 comes up as Off. Needs Alexa Account Agent 2027.01.01.15.</td></tr>

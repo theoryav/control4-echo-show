@@ -121,6 +121,7 @@ troubleshooting: |
   <li><strong>Volume or Do Not Disturb change failed</strong>: Amazon rejected one change. Control4 shows the Echo's real state again, and the next press tries again.</li>
   </ul>
 history:
+- '2027.01.01.10: Adds the MIT licence notice (Steven Stogrin and THEORY) to the code, driver.xml and Documentation tab. No other changes.'
 - '2027.01.01.9: When the Alexa Account Agent''s Play Captured Station command plays on this Echo (or a group it is in), the room turns on to this driver once the Echo is seen playing, even with Room Follows Echo Off; no resume, no room-on volume, and a room on another source is left alone. Volume and Playback only.'
 - '2027.01.01.8: DND Bypass moved under the Announcements header, with the other announcement settings. Nothing else changed.'
 - '2027.01.01.7: New setting Use Announcement Volume, Off by default: the Echo''s volume is left alone around announcements unless it is On (Announcement Volume shows only then). A volume saved as 0 comes up as Off. Needs Alexa Account Agent 2027.01.01.15.'
