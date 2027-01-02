@@ -1177,8 +1177,8 @@ AlexaApi.PINNED = {
 	-- asked for in words (the typed Voice Request), so Alexa keeps them as a
 	-- playlist / station with their name; their Recently Played entries load
 	-- the songs but Alexa no longer knows them as a playlist
-	{ title = 'My Likes', icon = 'my_likes', provider = 'AMAZON_MUSIC', voice = { title = 'My Likes', kind = 'PLAYLIST', provider = 'AMAZON_MUSIC' } },
-	{ title = 'My Soundtrack', icon = 'my_soundtrack', provider = 'AMAZON_MUSIC', voice = { title = 'My Soundtrack', provider = 'AMAZON_MUSIC' } },
+	{ title = 'My Likes', icon = 'my_likes', provider = 'AMAZON_MUSIC', voice = { title = 'My Likes', kind = 'PLAYLIST', provider = 'AMAZON_MUSIC', myLikes = true } },
+	{ title = 'My Soundtrack', icon = 'my_soundtrack', provider = 'AMAZON_MUSIC', voice = { title = 'My Soundtrack', provider = 'AMAZON_MUSIC', noShuffle = true } },
 }
 AlexaApi.PLACE_SECTION, AlexaApi.PLACE_TOP, AlexaApi.PLACE_OFF = 'In Music from Amazon Music', 'First Page, under Now Playing', 'Off'
 -- music services Alexa can be asked to play from by name: service name -> id
@@ -1242,6 +1242,28 @@ AlexaApi.METHOD_SAVED = 'Saved Request'
 function AlexaApi.playMethod(c)
 	return (c and c.method == AlexaApi.METHOD_SAVED) and AlexaApi.METHOD_SAVED or AlexaApi.METHOD_VOICE
 end
+-- Shuffle (playlists only; stations have no order). c.shuffle: nil/true = On.
+-- My Likes follows the agent's My Likes Shuffle setting.
+function AlexaApi.canShuffle(c)
+	return c ~= nil and not c.noShuffle and c.kind ~= 'STATION'
+end
+function AlexaApi.shuffleOn(c)
+	if (not AlexaApi.canShuffle(c)) then return nil end
+	if (c.myLikes) then return (Properties and Properties['My Likes Shuffle']) ~= 'Off' end
+	return c.shuffle ~= false
+end
+-- A few seconds after the music started: set shuffle as chosen (Off really
+-- plays in order, even if shuffle was left on before). Sent to the Echo or
+-- group it plays on.
+function AlexaApi.applyShuffle(dev, c)
+	local on = AlexaApi.shuffleOn(c)
+	if (on == nil) then return end
+	C4:SetTimer(5000, function()
+		AlexaApi.npCommand(dev, on and 'ShuffleOn' or 'ShuffleOff', function(code)
+			AlexaApi.lastShuffle = string.format('shuffle %s (HTTP %s)', on and 'on' or 'off', tostring(code))
+		end)
+	end)
+end
 -- The words for a Voice Request; dev is the Echo or group it plays on.
 function AlexaApi.voicePhrase(c, dev)
 	local title = tostring(c.title or c.name)
@@ -1250,7 +1272,7 @@ function AlexaApi.voicePhrase(c, dev)
 	if (c.kind == 'PLAYLIST' and not string.find(low, 'playlist', 1, true)) then what = ' playlist'
 	elseif (c.kind == 'STATION' and not string.find(low, 'station', 1, true) and not string.find(low, 'radio', 1, true)) then what = ' station' end
 	local service = AlexaApi.SERVICE_NAMES[c.provider or 'AMAZON_MUSIC'] or 'Amazon Music'
-	local text = 'play ' .. title .. what .. ' from ' .. service
+	local text = ((AlexaApi.shuffleOn(c) == true) and 'shuffle ' or 'play ') .. title .. what .. ' from ' .. service
 	if (dev and dev.group) then text = text .. ' on ' .. tostring(dev.name or string.gsub(tostring(dev.label or ''), '%s*%(group%)$', '')) end
 	return text
 end
@@ -1270,6 +1292,7 @@ function AlexaApi.playVoice(dev, c, done)
 		if (AlexaHost.onCaptureNote) then pcall(AlexaHost.onCaptureNote, sent .. '; checking what started...') end
 		done(code)
 		if (code and code >= 200 and code < 300) then
+			AlexaApi.applyShuffle(dev, c)
 			C4:SetTimer(8000, function()
 				AlexaApi.get(AlexaApi.allSessionsPath(), function(c2, body)
 					local data = (c2 == 200) and jsonDecode(body or '') or nil
@@ -1308,7 +1331,7 @@ function AlexaApi.playCaptured(dev, c, done)
 		if (AlexaHost.onCaptureNote) then pcall(AlexaHost.onCaptureNote, AlexaApi.captureNote) end
 		done(404) return
 	end
-	local id = 'p' .. browseKeep({ method = c.play.method or 'PUT', uri = c.play.uri, template = c.play.template, captured = true, title = c.name })
+	local id = 'p' .. browseKeep({ method = c.play.method or 'PUT', uri = c.play.uri, template = c.play.template, captured = true, title = c.name, row = c })
 	AlexaApi.playItem(dev, id, done)
 end
 
@@ -1359,10 +1382,10 @@ function AlexaApi.pinnedRows(list, done, where)
 				-- Voice Request: Alexa is asked in words, so it keeps the playlist's name
 				e = { id = 'v' .. browseKeep({ captured = true, row = pin.row, title = pin.title }) }
 			elseif (a) then
-				e = { id = 'p' .. browseKeep({ method = a.method or 'PUT', uri = a.uri, template = a.payloadTemplate, captured = pin.captured, title = pin.title }) }
+				e = { id = 'p' .. browseKeep({ method = a.method or 'PUT', uri = a.uri, template = a.payloadTemplate, captured = pin.captured, title = pin.title, row = pin.row }) }
 			elseif (saved and saved.uri and saved.template) then
 				-- Amazon's request saved from Recently Played (never a search by name)
-				e = { id = 'p' .. browseKeep({ method = saved.method or 'PUT', uri = saved.uri, template = saved.template, captured = true, title = pin.title }) }
+				e = { id = 'p' .. browseKeep({ method = saved.method or 'PUT', uri = saved.uri, template = saved.template, captured = true, title = pin.title, row = pin.row }) }
 			elseif (pin.captured) then
 				-- captured before requests were saved and no longer listed: nothing to play
 				e = { id = 'x' .. browseKeep({ captured = true, title = pin.title }) }
@@ -1635,6 +1658,7 @@ function AlexaApi.playItem(dev, id, done, retried)
 				AlexaApi.playItem(dev, id, done, true)
 				return
 			end
+			if (code and code >= 200 and code < 300 and e.row) then AlexaApi.applyShuffle(dev, e.row) end
 			if ((code == nil or code < 200 or code >= 300) and e.captured) then
 				AlexaApi.captureNote = string.format('"%s" could not be played (HTTP %s): Amazon no longer accepts its saved request; play it again and capture it again', tostring(e.title), tostring(code))
 		if (AlexaHost.onCaptureNote) then pcall(AlexaHost.onCaptureNote, AlexaApi.captureNote) end

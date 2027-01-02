@@ -4,8 +4,8 @@
 	<model>Amazon Alexa account</model>
 	<creator>Steven Stogrin</creator>
 	<created>12/30/2026 19:00</created>
-	<modified>01/01/2027 8:15 PM</modified>
-	<version>2027010125</version>
+	<modified>01/01/2027 8:25 PM</modified>
+	<version>2027010126</version>
 	<control>lua_gen</control>
 	<controlmethod>IP</controlmethod>
 	<driver>DriverWorks</driver>
@@ -165,6 +165,16 @@
 				<readonly>false</readonly>
 			</property>
 			<property>
+				<name>My Likes Shuffle</name>
+				<type>LIST</type>
+				<items>
+					<item>On</item>
+					<item>Off</item>
+				</items>
+				<default>On</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
 				<name>Header Captured Stations</name>
 				<type>LABEL</type>
 				<default>Captured Stations (Capture What's Playing on an Echo Device)</default>
@@ -192,6 +202,16 @@
 				<readonly>false</readonly>
 			</property>
 			<property>
+				<name>Captured Station 1 Shuffle</name>
+				<type>LIST</type>
+				<items>
+					<item>On</item>
+					<item>Off</item>
+				</items>
+				<default>On</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
 				<name>Captured Station 2</name>
 				<type>STRING</type>
 				<default></default>
@@ -205,6 +225,16 @@
 					<item>Saved Request</item>
 				</items>
 				<default>Voice Request</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Captured Station 2 Shuffle</name>
+				<type>LIST</type>
+				<items>
+					<item>On</item>
+					<item>Off</item>
+				</items>
+				<default>On</default>
 				<readonly>false</readonly>
 			</property>
 			<property>
@@ -224,6 +254,16 @@
 				<readonly>false</readonly>
 			</property>
 			<property>
+				<name>Captured Station 3 Shuffle</name>
+				<type>LIST</type>
+				<items>
+					<item>On</item>
+					<item>Off</item>
+				</items>
+				<default>On</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
 				<name>Captured Station 4</name>
 				<type>STRING</type>
 				<default></default>
@@ -237,6 +277,16 @@
 					<item>Saved Request</item>
 				</items>
 				<default>Voice Request</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Captured Station 4 Shuffle</name>
+				<type>LIST</type>
+				<items>
+					<item>On</item>
+					<item>Off</item>
+				</items>
+				<default>On</default>
 				<readonly>false</readonly>
 			</property>
 			<property>
@@ -256,6 +306,16 @@
 				<readonly>false</readonly>
 			</property>
 			<property>
+				<name>Captured Station 5 Shuffle</name>
+				<type>LIST</type>
+				<items>
+					<item>On</item>
+					<item>Off</item>
+				</items>
+				<default>On</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
 				<name>Captured Station 6</name>
 				<type>STRING</type>
 				<default></default>
@@ -269,6 +329,16 @@
 					<item>Saved Request</item>
 				</items>
 				<default>Voice Request</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Captured Station 6 Shuffle</name>
+				<type>LIST</type>
+				<items>
+					<item>On</item>
+					<item>Off</item>
+				</items>
+				<default>On</default>
 				<readonly>false</readonly>
 			</property>
 			<property>
@@ -288,6 +358,16 @@
 				<readonly>false</readonly>
 			</property>
 			<property>
+				<name>Captured Station 7 Shuffle</name>
+				<type>LIST</type>
+				<items>
+					<item>On</item>
+					<item>Off</item>
+				</items>
+				<default>On</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
 				<name>Captured Station 8</name>
 				<type>STRING</type>
 				<default></default>
@@ -301,6 +381,16 @@
 					<item>Saved Request</item>
 				</items>
 				<default>Voice Request</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Captured Station 8 Shuffle</name>
+				<type>LIST</type>
+				<items>
+					<item>On</item>
+					<item>Off</item>
+				</items>
+				<default>On</default>
 				<readonly>false</readonly>
 			</property>
 			<property>
@@ -320,6 +410,16 @@
 				<readonly>false</readonly>
 			</property>
 			<property>
+				<name>Captured Station 9 Shuffle</name>
+				<type>LIST</type>
+				<items>
+					<item>On</item>
+					<item>Off</item>
+				</items>
+				<default>On</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
 				<name>Captured Station 10</name>
 				<type>STRING</type>
 				<default></default>
@@ -333,6 +433,16 @@
 					<item>Saved Request</item>
 				</items>
 				<default>Voice Request</default>
+				<readonly>false</readonly>
+			</property>
+			<property>
+				<name>Captured Station 10 Shuffle</name>
+				<type>LIST</type>
+				<items>
+					<item>On</item>
+					<item>Off</item>
+				</items>
+				<default>On</default>
 				<readonly>false</readonly>
 			</property>
 			<property>

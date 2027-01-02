@@ -556,7 +556,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2027.01.01.25' and dot.DRIVER_VERSION == '2027.01.01.9' and show.DRIVER_VERSION == '2027.01.01.8', 'versions (agent 2027.01.01.25, Echo Device 2027.01.01.9, Show 2027.01.01.8)')
+check(agent.DRIVER_VERSION == '2027.01.01.26' and dot.DRIVER_VERSION == '2027.01.01.9' and show.DRIVER_VERSION == '2027.01.01.8', 'versions (agent 2027.01.01.26, Echo Device 2027.01.01.9, Show 2027.01.01.8)')
 do
 	local vc = show.Properties['Volume Control']
 	show.Properties['Volume Control'] = 'Fire TV Key' show.OnPropertyChanged('Volume Control')
@@ -1031,7 +1031,7 @@ do
 	agent.AlexaApi.playSearch = function(dev, phrase, provider, done) searched = phrase done(200) end
 	agent.AlexaApi.playItem({ serial = 'S1', deviceType = 'T1' }, amList[1].id, function() end)
 	agent.AlexaApi.playItem({ serial = 'S1', deviceType = 'T1' }, amList[2].id, function() end)
-	check(typedB[1] == 'play My Likes playlist from Amazon Music' and typedB[2] == 'play My Soundtrack from Amazon Music' and searched == nil, 'pinned: typed as a person would say them: ' .. tostring(typedB[1]) .. ' / ' .. tostring(typedB[2]))
+	check(typedB[1] == 'shuffle My Likes playlist from Amazon Music' and typedB[2] == 'play My Soundtrack from Amazon Music' and searched == nil, 'pinned: typed as a person would say them: ' .. tostring(typedB[1]) .. ' / ' .. tostring(typedB[2]))
 	agent.AlexaApi.playSearch, agent.AlexaApi.textCommand = realSearch, realTC
 	recentBody = '[{"items":[]}]'
 	-- capture what is playing, captured stations and where the rows go
@@ -1201,7 +1201,21 @@ do
 		A.playCaptured(g, boomRow, function() end)
 		check(typed[1] and typed[1].dev.serial == 'M1' and typed[1].text == 'play boom 97.3 station from iHeartRadio on Upstairs', 'voice: for a group, typed on one of its Echos, naming the group')
 		local rr = { name = 'Road Trip Mix', title = 'Road Trip', kind = 'PLAYLIST', provider = 'AMAZON_MUSIC' }
-		check(A.voicePhrase(rr) == 'play Road Trip playlist from Amazon Music', 'voice: uses Amazon\'s original title, not a renamed one')
+		check(A.voicePhrase(rr) == 'shuffle Road Trip playlist from Amazon Music', 'voice: uses Amazon\'s original title, not a renamed one; shuffle on by default for a playlist')
+		rr.shuffle = false
+		check(A.voicePhrase(rr) == 'play Road Trip playlist from Amazon Music', 'shuffle: Off plays it in order')
+		local realNp, npSent = A.npCommand, {}
+		A.npCommand = function(dev, cmd, done) npSent[#npSent + 1] = cmd done(200) end
+		A.playVoice({ serial = 'E5', deviceType = 'T5' }, rr, function() end)
+		advance(6000)
+		check(npSent[1] == 'ShuffleOff', 'shuffle: Off also turns shuffle off once it plays (it may have been left on)')
+		npSent = {}
+		A.playVoice({ serial = 'E5', deviceType = 'T5' }, boomRow, function() end)
+		advance(6000)
+		check(#npSent == 0, 'shuffle: never sent for a station')
+		A.npCommand = realNp
+		agent.Agent.showCaptured()
+		check(at['Captured Station 2 Shuffle'] == 1, 'shuffle: hidden for a station')
 		-- For You row with Voice Request
 		ap['My Likes and My Soundtrack'] = 'Off'
 		local vtop

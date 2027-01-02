@@ -2,6 +2,21 @@
   "family": "echo-show",
   "releases": [
     {
+      "version": "2027.01.01.27",
+      "status": "beta",
+      "critical": false,
+      "published": "2027-01-02",
+      "stable_since": null,
+      "notes": "Shuffle setting (On by default) for each captured playlist and for My Likes. Agent 2027.01.01.26 only.",
+      "files": {
+        "alexa_account_agent.c4z": {
+          "version": "2027.01.01.26",
+          "url": "https://raw.githubusercontent.com/theoryav/control4-echo-show/main/c4z/2027.01.01.27/alexa_account_agent.c4z",
+          "sha256": "ba7fa86602e19312582e7c87be8e779fd84b19756cb4c7c64c90db66544c277b"
+        }
+      }
+    },
+    {
       "version": "2027.01.01.26",
       "status": "beta",
       "critical": false,

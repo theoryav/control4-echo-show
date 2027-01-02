@@ -27,7 +27,7 @@
 	Manufacturer: THEORY   Creator: Steven Stogrin
 ]]
 
-DRIVER_VERSION = '2027.01.01.25'
+DRIVER_VERSION = '2027.01.01.26'
 UPDATE_REPO = 'theoryav/control4-echo-show'
 
 require('hub_reporter')
@@ -3079,7 +3079,21 @@ function Agent.showCaptured()
 		local m = c and AlexaApi.playMethod(c) or AlexaApi.METHOD_VOICE
 		if (Properties[mname] ~= m) then C4:UpdateProperty(mname, m) end
 		pcall(function() C4:SetPropertyAttribs(mname, c and 0 or 1) end)
+		-- Shuffle: playlists only (a station has no order)
+		local sname = name .. ' Shuffle'
+		local sh = c and AlexaApi.shuffleOn(c)
+		local sv = (sh == false) and 'Off' or 'On'
+		if (Properties[sname] ~= sv) then C4:UpdateProperty(sname, sv) end
+		pcall(function() C4:SetPropertyAttribs(sname, (sh ~= nil) and 0 or 1) end)
 	end
+	pcall(function() C4:SetPropertyAttribs('My Likes Shuffle', (AlexaApi.placement() ~= AlexaApi.PLACE_OFF) and 0 or 1) end)
+end
+function Agent.shuffleEdited(i)
+	local v = Properties['Captured Station ' .. i .. ' Shuffle']
+	for _, c in ipairs(AlexaApi.captured()) do
+		if (c.slot == i) then c.shuffle = (v ~= 'Off') break end
+	end
+	Agent.showCaptured()
 end
 -- Each station's own play method (Voice Request / Saved Request), kept with it.
 function Agent.methodEdited(i)
@@ -3686,6 +3700,10 @@ function OnPropertyChanged(strProperty)
 		Agent.capturedEdited(tonumber(string.match(strProperty, '(%d+)$')))
 	elseif (string.match(strProperty, '^Captured Station %d+ Play Method$')) then
 		Agent.methodEdited(tonumber(string.match(strProperty, '(%d+)')))
+	elseif (string.match(strProperty, '^Captured Station %d+ Shuffle$')) then
+		Agent.shuffleEdited(tonumber(string.match(strProperty, '(%d+)')))
+	elseif (strProperty == 'My Likes and My Soundtrack') then
+		Agent.showCaptured()
 	end
 end
 
