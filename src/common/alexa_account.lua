@@ -1,3 +1,4 @@
+-- Copyright (c) 2026-2027 Steven Stogrin and THEORY. MIT licence, see LICENSE in the source repository.
 --[[
 	Alexa account: sign-in, session and Amazon requests for THEORY Echo drivers.
 	Shared by the Alexa Account Agent and the Echo Show with FireTV driver.

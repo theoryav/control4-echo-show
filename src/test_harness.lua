@@ -1,3 +1,4 @@
+-- Copyright (c) 2026-2027 Steven Stogrin and THEORY. MIT licence, see LICENSE in the source repository.
 -- Simulated Control4 environment for the Echo Show driver.
 -- Run from the repo root:  lua src/test_harness.lua
 -- Covers the cloud volume model: instant feedback, holds, pacing, 429 back-off,

@@ -1,3 +1,4 @@
+-- Copyright (c) 2026-2027 Steven Stogrin and THEORY. MIT licence, see LICENSE in the source repository.
 --[[
 	Echo volume, mute and Do Not Disturb model for THEORY Echo drivers.
 	Shared by the Echo Show with FireTV driver and the Echo Device

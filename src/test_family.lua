@@ -1,3 +1,4 @@
+-- Copyright (c) 2026-2027 Steven Stogrin and THEORY. MIT licence, see LICENSE in the source repository.
 -- Simulated Control4 project with several THEORY Echo drivers at once:
 -- Alexa Account Agent, two Echo Device drivers and an Echo Show
 -- with FireTV. Each driver runs in its own sandbox with its own C4 object,

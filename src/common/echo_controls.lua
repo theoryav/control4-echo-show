@@ -1,3 +1,4 @@
+-- Copyright (c) 2026-2027 Steven Stogrin and THEORY. MIT licence, see LICENSE in the source repository.
 --[[
 	Keypad buttons, variables, events and programming commands for Do Not
 	Disturb, mute and volume. Shared by the THEORY Echo drivers.

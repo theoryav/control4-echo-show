@@ -1,3 +1,4 @@
+-- Copyright (c) 2026-2027 Steven Stogrin and THEORY. MIT licence, see LICENSE in the source repository.
 --[[
 	Link from an Echo driver to the Alexa Account Agent, which holds the Amazon
 	sign-in for the project. Shared by Echo Show with FireTV and Echo Device -
