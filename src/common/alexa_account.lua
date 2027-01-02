@@ -1174,8 +1174,11 @@ end
 AlexaApi.AMAZON_MUSIC_SECTION = 'Mobile.ForYou.AmazonMusicRecommendations'
 AlexaApi.ICON_BASE = 'https://raw.githubusercontent.com/theoryav/control4-echo-show/main/src/device/www/icons/browse/'
 AlexaApi.PINNED = {
-	{ title = 'My Likes', icon = 'my_likes', recent = true, provider = 'AMAZON_MUSIC' },
-	{ title = 'My Soundtrack', icon = 'my_soundtrack', provider = 'AMAZON_MUSIC' },
+	-- asked for in words (the typed Voice Request), so Alexa keeps them as a
+	-- playlist / station with their name; their Recently Played entries load
+	-- the songs but Alexa no longer knows them as a playlist
+	{ title = 'My Likes', icon = 'my_likes', provider = 'AMAZON_MUSIC', voice = { title = 'My Likes', kind = 'PLAYLIST', provider = 'AMAZON_MUSIC' } },
+	{ title = 'My Soundtrack', icon = 'my_soundtrack', provider = 'AMAZON_MUSIC', voice = { title = 'My Soundtrack', provider = 'AMAZON_MUSIC' } },
 }
 AlexaApi.PLACE_SECTION, AlexaApi.PLACE_TOP, AlexaApi.PLACE_OFF = 'In Music from Amazon Music', 'First Page, under Now Playing', 'Off'
 -- music services Alexa can be asked to play from by name: service name -> id
@@ -1329,10 +1332,10 @@ end
 
 --[[
 	My Likes and My Soundtrack (and captured rows). Amazon gives neither a fixed
-	id: a voice request plays each as a queue made for that play. My Likes is
-	played from its Recently Played entry (Amazon's own play request) when it is
-	there, and so is a captured Amazon Music playlist or station (by its exact
-	title). Otherwise the Echo is asked to play it from its music service by
+	id: a voice request plays each as a queue made for that play. Both are
+	asked for in words (Voice Request), like a captured row set to Voice
+	Request; a captured row set to Saved Request plays its Recently Played
+	entry (by its exact title). Otherwise the Echo is asked to play it from its music service by
 	name, the music step an Alexa routine uses (Alexa.Music.PlaySearchPhrase);
 	a captured row adds "playlist" or "station" so the search doesn't pick a song.
 ]]
@@ -1350,7 +1353,9 @@ function AlexaApi.pinnedRows(list, done, where)
 			elseif (pin.kind == 'STATION' and not string.find(string.lower(phrase), 'station', 1, true)) then phrase = phrase .. ' station' end
 			local saved = pin.row and type(pin.row.play) == 'table' and pin.row.play or nil
 			if (a and pin.row) then pin.row.play = { method = a.method or 'PUT', uri = a.uri, template = a.payloadTemplate } end -- kept for when it drops off Recently Played
-			if (pin.captured and pin.row and AlexaApi.playMethod(pin.row) == AlexaApi.METHOD_VOICE) then
+			if (pin.voice) then
+				e = { id = 'v' .. browseKeep({ row = pin.voice, title = pin.title }) }
+			elseif (pin.captured and pin.row and AlexaApi.playMethod(pin.row) == AlexaApi.METHOD_VOICE) then
 				-- Voice Request: Alexa is asked in words, so it keeps the playlist's name
 				e = { id = 'v' .. browseKeep({ captured = true, row = pin.row, title = pin.title }) }
 			elseif (a) then

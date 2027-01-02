@@ -556,7 +556,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2027.01.01.24' and dot.DRIVER_VERSION == '2027.01.01.9' and show.DRIVER_VERSION == '2027.01.01.8', 'versions (agent 2027.01.01.24, Echo Device 2027.01.01.9, Show 2027.01.01.8)')
+check(agent.DRIVER_VERSION == '2027.01.01.25' and dot.DRIVER_VERSION == '2027.01.01.9' and show.DRIVER_VERSION == '2027.01.01.8', 'versions (agent 2027.01.01.25, Echo Device 2027.01.01.9, Show 2027.01.01.8)')
 do
 	local vc = show.Properties['Volume Control']
 	show.Properties['Volume Control'] = 'Fire TV Key' show.OnPropertyChanged('Volume Control')
@@ -1023,19 +1023,17 @@ do
 	agent.AlexaApi.browse(secs2[2].id, function(code, list) amList = list end)
 	check(amList and #amList == 3 and amList[1].title == 'My Likes' and amList[2].title == 'My Soundtrack' and amList[3].title == 'Party Mix',
 		'pinned: My Likes and My Soundtrack on top of Amazon Music')
-	check(string.sub(amList[1].id, 1, 1) == 'p' and agent.Alexa.browse.items[string.sub(amList[1].id, 2)].template == '{"queueId":"QL"}',
-		'pinned: My Likes plays its Recently Played entry')
-	check(string.sub(amList[2].id, 1, 1) == 'r' and string.find(amList[2].image, 'browse/my_soundtrack.png', 1, true) and string.find(amList[1].image, 'browse/my_likes.png', 1, true),
-		'pinned: My Soundtrack asks by name; each row has its own picture')
-	recentBody = '[{"items":[]}]'
-	agent.AlexaApi.browse(secs2[2].id, function(code, list) amList = list end)
-	check(string.sub(amList[1].id, 1, 1) == 'r' and amList[1].title == 'My Likes', 'pinned: My Likes asks by name when it is not in Recently Played')
+	check(string.sub(amList[1].id, 1, 1) == 'v' and string.sub(amList[2].id, 1, 1) == 'v' and string.find(amList[2].image, 'browse/my_soundtrack.png', 1, true) and string.find(amList[1].image, 'browse/my_likes.png', 1, true),
+		'pinned: My Likes and My Soundtrack are asked for in words (even when Recently Played lists them); each row has its own picture')
+	local realTC, typedB = agent.AlexaApi.textCommand, {}
+	agent.AlexaApi.textCommand = function(dev, text, done) typedB[#typedB + 1] = text done(200) end
 	local realSearch, searched = agent.AlexaApi.playSearch, nil
-	agent.AlexaApi.playSearch = function(dev, phrase, provider, done) searched = phrase .. '|' .. provider done(200) end
-	local rc
-	agent.AlexaApi.playItem({ serial = 'S1', deviceType = 'T1' }, amList[2].id, function(code) rc = code end)
-	check(rc == 200 and searched == 'My Soundtrack|AMAZON_MUSIC', 'pinned: selecting My Soundtrack plays it from Amazon Music by name')
-	agent.AlexaApi.playSearch = realSearch
+	agent.AlexaApi.playSearch = function(dev, phrase, provider, done) searched = phrase done(200) end
+	agent.AlexaApi.playItem({ serial = 'S1', deviceType = 'T1' }, amList[1].id, function() end)
+	agent.AlexaApi.playItem({ serial = 'S1', deviceType = 'T1' }, amList[2].id, function() end)
+	check(typedB[1] == 'play My Likes playlist from Amazon Music' and typedB[2] == 'play My Soundtrack from Amazon Music' and searched == nil, 'pinned: typed as a person would say them: ' .. tostring(typedB[1]) .. ' / ' .. tostring(typedB[2]))
+	agent.AlexaApi.playSearch, agent.AlexaApi.textCommand = realSearch, realTC
+	recentBody = '[{"items":[]}]'
 	-- capture what is playing, captured stations and where the rows go
 	local A = agent.AlexaApi
 	local function np(service, title, sub1, sub2, meta, state)

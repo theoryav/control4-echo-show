@@ -14,7 +14,7 @@ Control4 drivers for Amazon Echo devices.
 |---|---|---|---|---|
 | Echo Show with FireTV | `echo_show_firetv.c4z` | TV proxy, plus a UI Button tile | 2027.01.01.8 | One per Echo Show with Fire TV. Power, Fire TV remote keys, app inputs for minidrivers, an on-screen remote with search, and optional cloud volume and Do Not Disturb through the agent |
 | Echo Device | `echo_device.c4z` | Media service (source) and amplifier (speaker) proxies | 2027.01.01.9 | One per Echo without Fire TV. Volume, mute and Do Not Disturb, with keypad buttons and LEDs; optional For You browsing, transport, now playing with cover art, and room behaviour (follow the Echo, stop on room off, resume and set volume on room on, Night Mode) |
-| Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2027.01.01.24 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
+| Alexa Account Agent | `alexa_account_agent.c4z` | Agent | 2027.01.01.25 | One per project. Holds the Amazon sign-in for every Echo driver and paces their requests to Amazon |
 
 Each driver updates itself from this repo on its own. A release can change one driver without offering an update to the others.
 
@@ -193,7 +193,7 @@ Echo Device shows these when Amazon gives no cover: one per music service (drawn
 
 ![My Likes and My Soundtrack](docs/pinned-icons.png)
 
-My Likes and My Soundtrack have pictures of their own (`my_likes.png`, `my_soundtrack.png`, drawn for this driver). Amazon gives neither a fixed id, so My Likes plays its Recently Played entry when there is one, and otherwise each row asks the Echo to play it from Amazon Music by name. Both rows confirmed playing on an Echo Show 10 with Alexa Account Agent 2027.01.01.5.
+My Likes and My Soundtrack have pictures of their own (`my_likes.png`, `my_soundtrack.png`, drawn for this driver). Amazon gives neither a fixed id. From 2027.01.01.25 both rows ask Alexa in words ("play My Likes playlist from Amazon Music", "play My Soundtrack from Amazon Music"), so Alexa keeps them as a playlist or station with their name; playing My Likes from its Recently Played entry loads the songs, but Alexa no longer knows them as a playlist. Both rows confirmed playing on an Echo Show 10 with Alexa Account Agent 2027.01.01.5 (the typed request is not confirmed yet).
 
 ## Tested equipment
 

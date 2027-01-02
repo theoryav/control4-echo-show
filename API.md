@@ -80,9 +80,9 @@ When Amazon refuses the direct volume call, the driver falls back to a one-step 
 - Body: `behaviorId` PREVIEW, `status` ENABLED, `sequenceJson` (a Sequence with one ParallelNode holding an OpaquePayloadOperationNode). Node types used:
   - `Alexa.DeviceControls.Volume` (device, customer id, locale, value): volume fallback.
   - `Alexa.DeviceControls.Stop`: the same as saying "Alexa, stop" to one Echo.
-  - `Alexa.TextCommand` (text, e.g. "go home"): typed as if spoken.
+  - `Alexa.TextCommand` (text, e.g. "go home"): typed as if spoken. Also used for Voice Request (captured stations set to Voice Request, My Likes and My Soundtrack from agent 2027.01.01.25): "play <title> playlist|station from <service>[ on <group>]". Not confirmed for music yet.
   - `AlexaAnnouncement` (skill `amzn1.ask.1p.routines.messaging`; `expireAfter`, `content[]` with locale, display title/body and speak text, `target` customer id + devices by serial and `deviceTypeId`): says typed text on the chosen Echos. Used for Announcements. Confirmed 2027-01-01 (heard on the Echos); one-Echo targeting not confirmed yet.
-  - `Alexa.Music.PlaySearchPhrase` (device, customer id, locale, `searchPhrase`, `sanitizedSearchPhrase`, `musicProviderId` e.g. AMAZON_MUSIC): plays music by name, the same as asking Alexa for it. Used for the My Likes and My Soundtrack rows. Confirmed 2027-01-01 (My Soundtrack played from its row).
+  - `Alexa.Music.PlaySearchPhrase` (device, customer id, locale, `searchPhrase`, `sanitizedSearchPhrase`, `musicProviderId` e.g. AMAZON_MUSIC): plays music by name, the same as asking Alexa for it. Used for the My Likes and My Soundtrack rows until agent 2027.01.01.24. Confirmed 2027-01-01 (My Soundtrack played from its row).
 - Returns: 200 with no useful body. Rate limited (429) quickly.
 - Used: yes. Stop confirmed 2026-12-30. "Go home" after a stop: Amazon answers 200 but the screen stays (not working).
 
