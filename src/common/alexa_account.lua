@@ -1242,10 +1242,11 @@ AlexaApi.METHOD_SAVED = 'Saved Request'
 function AlexaApi.playMethod(c)
 	return (c and c.method == AlexaApi.METHOD_SAVED) and AlexaApi.METHOD_SAVED or AlexaApi.METHOD_VOICE
 end
--- Shuffle (playlists only; stations have no order). c.shuffle: nil/true = On.
--- My Likes follows the agent's My Likes Shuffle setting.
+-- Shuffle: only for what Amazon reported as a PLAYLIST at capture. Stations,
+-- and anything of unknown type, never get a shuffle word or command (on or
+-- off). c.shuffle: nil/true = On. My Likes follows My Likes Shuffle.
 function AlexaApi.canShuffle(c)
-	return c ~= nil and not c.noShuffle and c.kind ~= 'STATION'
+	return c ~= nil and not c.noShuffle and c.kind == 'PLAYLIST'
 end
 function AlexaApi.shuffleOn(c)
 	if (not AlexaApi.canShuffle(c)) then return nil end

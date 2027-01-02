@@ -556,7 +556,7 @@ drivers[30] = agent
 -------------------------------------------------------------------------------
 local all = agent.AgentReport() .. dot.EchoDeviceReport() .. show.EchoReport()
 check(not all:find('Atnr', 1, true) and not all:find('DOT00001', 1, true) and not all:find('SHOW0001', 1, true), 'reports: no token or serial')
-check(agent.DRIVER_VERSION == '2027.01.01.26' and dot.DRIVER_VERSION == '2027.01.01.9' and show.DRIVER_VERSION == '2027.01.01.8', 'versions (agent 2027.01.01.26, Echo Device 2027.01.01.9, Show 2027.01.01.8)')
+check(agent.DRIVER_VERSION == '2027.01.01.27' and dot.DRIVER_VERSION == '2027.01.01.9' and show.DRIVER_VERSION == '2027.01.01.8', 'versions (agent 2027.01.01.27, Echo Device 2027.01.01.9, Show 2027.01.01.8)')
 do
 	local vc = show.Properties['Volume Control']
 	show.Properties['Volume Control'] = 'Fire TV Key' show.OnPropertyChanged('Volume Control')
@@ -1213,6 +1213,16 @@ do
 		A.playVoice({ serial = 'E5', deviceType = 'T5' }, boomRow, function() end)
 		advance(6000)
 		check(#npSent == 0, 'shuffle: never sent for a station')
+		local unknown = { name = 'Mystery', title = 'Mystery', provider = 'AMAZON_MUSIC' }
+		check(A.voicePhrase(unknown) == 'play Mystery from Amazon Music' and A.shuffleOn(unknown) == nil, 'shuffle: unknown type is treated as a station (no shuffle word)')
+		A.playVoice({ serial = 'E5', deviceType = 'T5' }, unknown, function() end)
+		advance(6000)
+		check(#npSent == 0, 'shuffle: no shuffle command for an unknown type')
+		local st2 = { name = 'Hits Radio', title = 'Hits Radio', kind = 'STATION', provider = 'AMAZON_MUSIC', shuffle = false, play = { uri = '/q', template = '{}' }, method = 'Saved Request' }
+		local realPI2 = A.playItem
+		A.playCaptured({ serial = 'E5', deviceType = 'T5' }, st2, function() end)
+		advance(6000)
+		check(#npSent == 0, 'shuffle: no shuffle command for a station played by Saved Request, even with Shuffle Off saved')
 		A.npCommand = realNp
 		agent.Agent.showCaptured()
 		check(at['Captured Station 2 Shuffle'] == 1, 'shuffle: hidden for a station')
