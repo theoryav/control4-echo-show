@@ -6,6 +6,8 @@ Control4 drivers for Amazon Echo devices.
 - **Echo Device** makes any other Echo (Echo, Echo Dot, Echo Studio, Echo Show without Fire TV) a listen source in its room, with volume, mute and Do Not Disturb through Amazon's Alexa cloud, plus optional playback: browse music suggestions from the Alexa app, see what is playing with cover art, and let the room follow the Echo.
 - **Alexa Account Agent** holds the Amazon sign-in for all the Echo drivers, and sends their requests to Amazon one at a time.
 
+**New here? Start with the [Getting started guide](docs/GETTING_STARTED.md):** which driver to pick, how to add it in Composer, signing in to Amazon, a first test, and common problems.
+
 > This driver is unofficial. It is not made, endorsed or supported by Amazon or by Snap One / Control4. Amazon, Echo, Alexa, Fire TV and the product names are trademarks of their owners. Amazon does not publish the interfaces this driver uses, so an Amazon software update can stop parts of it working.
 
 ## Drivers in this repo
@@ -238,6 +240,10 @@ These have not been confirmed on an Echo yet. Reports are welcome.
 | Fire TV Key volume | Not working on Echo Show 15 | The Echo ignores the Fire TV volume keys |
 | Speaker groups as linked rooms, group connections, saved groups as one Echo Device, Volume Controls, playback keypad buttons (2026.12.31.23) | Untested | Simulated tests pass. Needs Echo Device deleted and re-added |
 | Alexa regions other than amazon.ca | Untested | amazon.com, amazon.co.uk, amazon.com.au and amazon.de are in the list |
+
+## Planned improvements
+
+1. **A much easier Amazon sign-in.** Signing the Alexa Account Agent in to Amazon takes several manual steps today: sign in in a browser, then paste the address of the page you land on back into Composer. Making this much simpler is the top priority.
 
 ## Known limitations
 
